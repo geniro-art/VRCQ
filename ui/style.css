@@ -376,9 +376,9 @@ textarea{resize:vertical;width:100%;min-height:86px}
 #log .line code:last-child{max-width:44%}
 dialog{max-width:94vw;width:510px;border:0;border-radius:var(--panel-radius);padding:24px;color:inherit;background:var(--surface);box-shadow:0 15px 90px #00151d33}
 dialog:has(#keyList){width:540px;padding:20px}
-#fields:has(#keyList){gap:10px}
+#fields:has(#keyList){gap:10px;max-height:calc(100vh - 80px);grid-template-rows:auto auto minmax(0,1fr) auto}
 #keyProfile{min-width:115px;max-width:50%}
-#keyList{overflow:auto;max-height:min(calc(100vh - 200px),580px);overscroll-behavior:contain;border-block:1px solid var(--line)}
+#keyList{overflow:auto;max-height:580px;overscroll-behavior:contain;border-block:1px solid var(--line)}
 .keyRow{display:grid;grid-template-columns:minmax(0,1fr) minmax(132px,39%) 36px;align-items:center;gap:10px;padding:4px 3px}
 .keyRow+.keyRow{border-top:1px solid var(--line)}
 .keyRow label{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1px 6px;overflow-wrap:anywhere;cursor:pointer}
@@ -389,9 +389,9 @@ dialog:has(#keyList){width:540px;padding:20px}
 .keyRow button:disabled{opacity:.25}
 @media(max-height:580px){
  dialog:has(#keyList){padding:14px}
- #keyList{max-height:calc(100vh - 175px)}
+ #fields:has(#keyList){gap:8px;max-height:calc(100vh - 66px)}
  .keyRow{padding-block:2px}
- .keyRow :is(select,button){min-height:32px}
+ .keyRow :is(select,button){min-height:30px;padding-block:5px}
 }
 dialog::backdrop{background:#0d272c66}
 #alert{padding:12px;background:var(--warn-bg);border-radius:var(--panel-radius);margin-bottom:15px;color:var(--warning);overflow-wrap:anywhere}
