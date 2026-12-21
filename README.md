@@ -2,7 +2,7 @@
 
 [Windows x64 インストーラー](https://github.com/geniro-art/VRCQ/releases/latest/download/VRCQ-Setup.exe) ｜ [ポータブル版](https://github.com/geniro-art/VRCQ/releases/latest/download/VRCQ.zip) ｜ [Releases](https://github.com/geniro-art/VRCQ/releases)
 
-Run **VRCQ-Setup.exe** and open VRCQ from Start. Check for signed releases in **Settings → Updates**. The portable ZIP also works without installation. OSC is on by default in VRCQ. In VRChat, press **R** on desktop or hold the menu button in VR to open the [Action Menu](https://wiki.vrchat.com/wiki/Action_Menu). Select **Options → OSC → Enabled**. If you previously turned OSC off in VRCQ, enable **Settings → Advanced → OSC connection**. The bundled Bloom and longrun profiles work without VRCQ for Unity.
+Run **VRCQ-Setup.exe** and open VRCQ from Start. Check for signed releases in **Settings → Updates**. The portable ZIP also works without installation. OSC is on by default in VRCQ. In VRChat, press **R** on desktop or hold the menu button in VR to open the [Action Menu](https://wiki.vrchat.com/wiki/Action_Menu). Select **Options → OSC → Enabled**. If you previously turned OSC off in VRCQ, enable **Settings → Advanced → OSC connection**. The bundled Bloom and longrun profiles work without VRCQ for Unity. Open **Settings → General → Edit keys** to change, clear or reset bindings. Only your changes are saved on this PC.
 
 Windows x64 向けの VRChat OSC 操作アプリ。Rust の通信部と WebView2 に埋め込む日英の画面、任意の Unity 連携を同じフォルダーで管理する。別のアバター製品やビルドツールには依存しない。
 
@@ -20,7 +20,7 @@ VRCQ の OSC 通信は初期状態でオン。VRChat の[アクションメニ�
 
 アバター ID ごとに Prefab の操作を自動登録する場合は、ポータブル版に同梱の `VPM/dev.vrcq.unity` を [VCC のローカルパッケージ](https://vcc.docs.vrchat.com/guides/faq/)に登録し、プロジェクトに VRCQ for Unity を追加する。Windows 向けのアップロード中は VRCQ を閉じていてもよい。
 
-longrun のデスクトップ版では、銃を装備して「設定 → 一般 → マウス・キー操作」をオンにすると右クリック長押しで ADS、左クリックで単発、T キーでリロードできる。対応するライフルの倍率は Alt で4倍と8倍を切り替える。数字キーでの装備変更、Q/E のリーン、Alt の倍率変更は同梱の `Longrun.vrcq.json` に定義されている。キーを変更する場合は「設定 → 一般 → マウス・キー操作 → 割り当て」を開く。
+longrun のデスクトップ版では、銃を装備して「設定 → 一般 → マウス・キー操作」をオンにすると右クリック長押しで ADS、左クリックで単発、T キーでリロードできる。対応するライフルの倍率は Alt で4倍と8倍を切り替える。数字キーでの装備変更、Q/E のリーン、Alt の倍率変更は同梱の `Longrun.vrcq.json` に定義されている。「設定 → 一般 → マウス・キー操作 → 割り当て」でキーを変更・解除・初期化できる。変更した操作だけを PC に保存するため、配布ファイルを更新しても個人の割り当てを引き継げる。
 
 `LR_LeanOffset` を備えた longrun では、立ち・中腰で静止して ADS 中に Q/E を長押しすると、約 0.16 秒後に本人が立ちで約 15 cm、中腰で約 11 cm 横移動する。VRChat の [OSC 横移動入力](https://docs.vrchat.com/docs/osc-as-input-controller) を使い、横速度から推定した移動量だけ足の位置を逆に補正する。キーを離すと同じ推定距離を戻る。ワールドの速度・壁・段差・遅延でずれが残る場合がある。対戦中の該当操作時だけ WASD、矢印、スペースの状態も確認し、手動移動・フォーカス喪失・通信切断・操作の無効化で中止する。旧版のアバターやパネル操作では自動移動しない。
 

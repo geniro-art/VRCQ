@@ -70,6 +70,7 @@ VRCQ-Windows.zip はデスクトップ単体版です。Manifests と VPM の手
   Bloom の同梱設定は Unity 連携なしでも使えます。VRCQ-Windows.zip は本体のみの汎用版です。
 ・longrun は LongrunDesktop.prefab を導入したアバターで使います。
   同梱の Longrun.vrcq.json を使い、「設定 → 一般 → マウス・キー操作 → 割り当て」でキーを変更できます。
+  「割り当てなし」でキーを解除し、行末の矢印で初期値に戻せます。保存すると変更分だけがこの PC に残ります。
   デスクトップモードで Expressions → longrun VR → Battle をオンにし、
   1 でライフル、2 でリボルバーを装備し、3 で収納します。
   右クリック長押しで ADS、左クリックで単発、T キーでリロードします。
@@ -212,6 +213,7 @@ Profiles
   Bloom works without the Unity package. VRCQ-Windows.zip is desktop only.
 • For weapon selection, Q/E leaning and Alt zoom with LongrunDesktop.prefab,
   use the bundled Longrun.vrcq.json. Remap keys under Settings → General → Edit keys.
+  Choose Unassigned to clear a key or the arrow to reset it. Save stores only changes on this PC.
   In desktop mode, enable Expressions → longrun VR → Battle. Press 1 for the
   rifle, 2 for the revolver or 3 to holster. Hold right click for ADS, left-click to fire
   once and press T to reload. Press Alt to switch between 4x and 8x on a

@@ -12,10 +12,14 @@
   "name": "Lantern",
   "requires": ["Lantern/Light"],
   "controls": [
-    {"label":"Light", "kind":"toggle", "address":"/avatar/parameters/Lantern/Light", "key":"F8"},
-    {"label":"Lift", "kind":"hold", "address":"/avatar/parameters/Lantern/Lift", "key":"MouseLeft"},
+    {"label":"Light", "kind":"toggle", "address":"/avatar/parameters/Lantern/Light"},
+    {"label":"Lift", "kind":"hold", "address":"/avatar/parameters/Lantern/Lift"},
     {"label":"Glow", "kind":"float", "address":"/avatar/parameters/Lantern/Glow", "min":0, "max":1}
-  ]
+  ],
+  "bindings": {
+    "Lantern/Light": "F8",
+    "Lantern/Lift": "MouseLeft"
+  }
 }
 ```
 
@@ -28,16 +32,26 @@
 | controls | 1〜64 件。1ファイル内のアドレスの重複は禁止 |
 | address | ビルド後の完全な /avatar/parameters/… の名前。大文字小文字を区別する。ワイルドカード不可 |
 | kind | hold は押下中だけ true、toggle は押すたびに bool が反転。int と float はスライダー |
-| key | hold と toggle のみ。MouseLeft、MouseRight、MouseMiddle、Mouse4、Mouse5、Space、Alt（左右共通）、F1〜F12、Q、E、Digit1〜Digit3（数字列の 1〜3）。未指定なら画面だけで操作 |
+| optional | hold と toggle で `true` にすると、対応する Bool を確認した場合だけ操作を表示。旧版アバターにない機能に使用 |
+| bindings | 初期の割り当て。キーは `/avatar/parameters/` を除いたパラメーター名。hold と toggle はキー名、int は下記の整数操作を指定。controls にない名前や float は指定不可 |
+| キー名 | MouseLeft、MouseRight、MouseMiddle、Mouse4、Mouse5、Space、Alt（左右共通）、F1〜F12、Q、E、Digit1〜Digit3（数字列の 1〜3）。未指定なら画面だけで操作 |
 | min と max | 数値の下限と上限。既定は 0 と 1。int では両方を整数にする |
 
 この形式は操作の定義だけを受け付ける。送信先、外部プログラム、スクリプト、起動設定、入力の許可は指定できない。マウスとキーの利用は PC 側で一度だけ許可する。同じキーを複数の異なるパラメーターに割り当てた場合は同時に動作する。
 
 物理入力は VRChat が最前面で接続中のときに限り、現在のアバターで確認できた割り当てだけを読み取る。Unity 登録や「常に優先」で画面に操作が表示されていても、指定した `avatar` と `requires` がすべて一致し、操作先ごとに OSC または OSCQuery で型を確認するまでキーを読まない。hold と toggle の操作先には Bool が必要。手動送信した値は確認に使わない。
 
+## 個人のキー変更
+
+「設定 → 一般 → マウス・キー操作 → 割り当て」で操作ごとにキーを変更する。個人設定では上記に加えて A〜Z と数字列 0〜9 を選べる。「割り当てなし」でキー操作を無効にしてもパネルから操作できる。行末の矢印でその操作を、「この設定を初期化」で選択中の製品を配布時の設定に戻す。「保存」で確定する。
+
+変更分だけを PC の `settings.json` の `keyOverrides` に保存する。識別には `name`、明示された `avatar`、パラメーター名、操作の種類とパルスの `value` を使う。表示名や順序を変えても割り当ては引き継がれる。新しい操作には配布ファイルの初期値が使われる。
+
+以前の hold と toggle の `controls[].key` も読める。同じ操作の `bindings` との併記は不可。従来の `*.bindings.json` は `bindings` が空で整数操作が 1 件だけの同名プロファイルで読み込む。
+
 ## デスクトップの整数操作
 
-[Longrun.vrcq.json](../examples/Longrun.vrcq.json) は、`bindings` にパラメーターごとの初期キーと整数操作をまとめる。`optional: true` の hold と toggle は、アバターに対応するパラメーターがあるときだけ使う。従来の整数操作用の別ファイルも読み込める。個人の変更は「設定 → 一般 → マウス・キー操作 → 割り当て」で保存する。
+[Longrun.vrcq.json](../examples/Longrun.vrcq.json) では `bindings.LR_Desktop` に ADS、発砲、リロードの初期キーと送信値をまとめ、装備・リーン・倍率の操作にそれぞれ初期キーを指定している。1 つの整数操作でキーとパルスの `value` は重複させない。
 
 - `when` は requires に含まれる別の整数パラメーター。値が `enabled` のいずれかで、操作先が整数かつ VRMode が未受信または 0 のときに操作できる。
 - longrun 専用のマウスとキーはデスクトップ用。VR モード中や、アバターから `LR_Battle` がオフと通知されたときには読み取らない。ほかの設定で必要なボタンは引き続き利用できる。
