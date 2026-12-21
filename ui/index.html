@@ -1,0 +1,50 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none';">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>VRCQ</title>
+<style>/*STYLES*/</style></head>
+<body>
+<svg aria-hidden="true" width="0" height="0" style="position:absolute">
+  <defs><filter id="glass-lens" x="0%" y="0%" width="100%" height="100%" color-interpolation-filters="sRGB">
+    <!-- Red and green bend the backdrop at horizontal and vertical edges. -->
+    <feImage preserveAspectRatio="none" result="edges" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3ClinearGradient id='h'%3E%3Cstop stop-color='%23f00'/%3E%3Cstop offset='.06' stop-color='%23800000'/%3E%3Cstop offset='.94' stop-color='%23800000'/%3E%3Cstop offset='1'/%3E%3C/linearGradient%3E%3ClinearGradient id='v' x2='0' y2='1'%3E%3Cstop stop-color='%230f0'/%3E%3Cstop offset='.1' stop-color='%23008000'/%3E%3Cstop offset='.9' stop-color='%23008000'/%3E%3Cstop offset='1'/%3E%3C/linearGradient%3E%3Crect width='100' height='100' fill='url(%23h)'/%3E%3Crect width='100' height='100' fill='url(%23v)' style='mix-blend-mode:screen'/%3E%3C/svg%3E"/>
+    <feDisplacementMap in="SourceGraphic" in2="edges" scale="14" xChannelSelector="R" yChannelSelector="G"/>
+  </filter></defs>
+</svg>
+<div id="titlebar" hidden>
+  <div id="caption" title="VRCQ /*VERSION*/">
+    <svg aria-hidden="true" width="17" height="17" viewBox="0 0 64 64" fill="white" stroke="black" stroke-linejoin="round">
+      <path d="M9 5 55 10Q62 11 62 18V42Q62 47 55 48V60L44 49 10 51Q2 51 2 43V13Q2 4 9 5Z" stroke-width="4"/>
+      <path d="M41 25a9 9 0 0 0-18 0v3a9 9 0 0 0 18 0ZM35 32l7 7" stroke-width="5.5" stroke-linecap="round"/>
+    </svg>VRCQ
+  </div>
+  <button type="button" data-action="window:pin" aria-pressed="false">
+    <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M7 3h10l-1 2v5l3 4v1H5v-1l3-4V5Z"/><path d="M12 15v7"/>
+    </svg>
+  </button>
+  <button type="button" data-action="window:minimize">
+    <svg aria-hidden="true" width="12" height="12"><path d="M1 6.5h10"/></svg>
+  </button>
+  <button type="button" data-action="window:maximize">
+    <svg aria-hidden="true" width="12" height="12"><path d="M1.5 1.5h9v9h-9Z"/></svg>
+    <svg aria-hidden="true" width="12" height="12"><path d="M1.5 3.5h7v7h-7ZM3.5 3.5v-2h7v7h-2"/></svg>
+  </button>
+  <button type="button" data-action="window:close">
+    <svg aria-hidden="true" width="12" height="12"><path d="M1 1l10 10M11 1 1 11"/></svg>
+  </button>
+  <div id="top-edge"><div data-resize="nw"></div><div data-resize="n"></div><div data-resize="ne"></div></div>
+</div>
+<header>
+  <nav></nav>
+  <div id="connection"></div>
+</header>
+<main>
+  <div id="alert" role="alert" hidden></div>
+  <div id="content"></div>
+</main>
+<input type="file" id="file" accept=".json,.vrcq" hidden>
+<dialog><form id="editor"><div id="fields"></div></form></dialog>
+<output id="toast" role="status" hidden></output>
+<template id="osc-menus">/*OSC_GUIDE*/</template>
+<script>/*CODE*/</script>
+</body></html>

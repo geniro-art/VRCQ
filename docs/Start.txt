@@ -1,0 +1,241 @@
+VRCQ   •   Windows x64
+日本語 / English
+
+VRCQ-Setup.exe を実行すると、現在の Windows ユーザー向けにインストールされます。
+スタートメニューから VRCQ を起動します。Unity 連携は必要な場合のみ別途導入します。
+「設定 → 更新」で最新版を確認できます。「更新して再起動」を選ぶと、更新情報と
+インストーラーの署名を検証してから開き直します。MCP は一時的に切断されます。
+Windows の「インストールされているアプリ」から削除できます。個人設定と作例は残ります。
+
+VRCQ.zip には Bloom・longrun の設定と、任意で導入できる Unity 連携が入っています。
+VRCQ-Windows.zip はデスクトップ単体版です。Manifests と VPM の手順は省略できます。
+どちらもアバター操作、カメラ、MCP を Unity なしで使えます。
+
+ポータブル版から更新する場合
+・自動起動を使っている場合は旧版でオフにします。
+  VRCQ を終了し、インストーラーを実行するか、新しい ZIP を別のフォルダーに展開します。
+  設定と手動登録は同じ Windows ユーザーの %LOCALAPPDATA%\VRCQ から引き継ぎます。
+  追加した Manifests は必要なものだけ新しいフォルダーへコピーします。
+・必要に応じて新版で自動起動を設定します。
+  MCP を使う場合は、新しい VRCQ.exe を指定してクライアントを再接続します。
+
+初回だけ
+1. インストール版はスタートメニューから、ZIP 版は展開後の VRCQ.exe から起動します。
+   普段の起動に WSL や PowerShell は不要です。
+   Manifests が同梱されている場合は EXE の隣に置いたままにします。
+   Windows の WebView2 Runtime を使用します。デスクトップ版の .NET は不要です。
+   「設定 → 一般 → 表示言語」で「自動」「日本語」「English」を選べます。
+   「自動」では端末の言語が日本語なら日本語、それ以外なら英語で表示します。
+   「設定 → 外観」でシステム・ライト・ダークを選び、配色、スタイル、効果を組み合わせます。
+   例えば配色に Neon、効果に Liquid Glass を選べます。次回の起動にも反映されます。
+   アクセントは色見本やカラーコードで変更できます。「自動」で配色の色に戻ります。
+   最小化ボタンの左にあるピンを押すと、VRCQ を常に前面に表示できます。
+   もう一度押すと固定が解除されます。起動時はオフです。
+2. アバター ID ごとに Prefab の操作を自動登録したい場合のみ、VRCQ for Unity を追加します。
+   VRChat Creator Companion の Settings → Packages → User Packages で
+   展開先の VPM → dev.vrcq.unity フォルダーをローカルパッケージとして登録します。
+   各プロジェクトの Manage Project で VRCQ for Unity を一度追加します。
+   既に .unitypackage 版を使っている場合は、重複して追加しないでください。
+3. VRChat で R キーを押すか、VR ではメニューボタンを長押ししてアクションメニューを開きます。
+   「オプション → OSC → Enabled」をオンにすると、VRCQ が自動で接続します。
+   VRCQ の OSC 通信は初期状態でオンです。以前オフにした場合は、
+   「設定 → 詳細設定→ OSC 通信」でオンに戻せます。
+4. マウスで Bloom や longrun を操作する場合は「設定 → 一般」で「マウス・キー操作」をオンにします。
+   VRChat が最前面のとき、今のアバターで操作先を確認できたキーとボタンを読みます。
+   クリックやキー入力はゲームにも届きます。着替え直後は確認が済むまで割り当てが無効です。
+   オフのままでも、「ギミック操作」でボタンを押せます。
+
+次回から
+・VRCQ を起動し、VRChat で対応アバターに着替えると操作が表示されます。
+・VRCQ for Unity を使う場合、対応する Prefab をアバターの子に置いて Windows 向けにアップロードします。
+  成功すると同じ Windows ユーザーのローカル設定に保存されます。アップロード中は VRCQ を閉じていても構いません。
+・VRCQ.exe を直接開くと、いつでも画面を表示できます。終了するにはウィンドウを閉じます。
+・「設定 → 一般 → 自動起動」で Unity と VRChat の起動方法を個別に選べます。
+  初期状態は両方「オフ」です。変更は次の自動起動から有効です。
+  「UIあり」は最小化して起動します。タスクバーから画面を開けます。
+  「UIなし」は画面を作らずに動作します。OSC 通信やキー操作の許可は変わりません。
+  途中で VRCQ.exe を開くと、動作中の VRCQ に画面が表示されます。
+・Unity Editor に合わせて起動した場合、Editor を閉じても VRCQ は残ります。
+  Unity Hub だけでは起動しません。VRChat に合わせて起動した場合は通常ゲーム終了時に閉じます。
+・いずれかの自動起動をオンにすると、この Windows ユーザーのサインイン時から
+  起動を待つプログラムが動きます。手動起動だけなら両方オフのまま使えます。
+  EXE の移動や削除の前に両方をオフにすると、Run キーの登録を解除できます。
+
+対応する操作
+・VRCQ は VRChat が現在のアバターの情報を送ったときに操作を切り替えます。
+  VRCQ for Unity を使っていて既にアップロード済みなら、Unity でアバターを選択して
+  Geniro → longrun → VRCQ → Sync selected avatar で設定だけ登録できます。
+・VRCQ.zip には Bloom の設定が入っています。LastnoteBloomMouseDown が Bool の
+  アバターに着替え、「ギミック操作」に Bloom が表示されることを確認します。
+  Bloom の同梱設定は Unity 連携なしでも使えます。VRCQ-Windows.zip は本体のみの汎用版です。
+・longrun は LongrunDesktop.prefab を導入したアバターで使います。
+  同梱の Longrun.vrcq.json を使い、「設定 → 一般 → マウス・キー操作 → 割り当て」でキーを変更できます。
+  デスクトップモードで Expressions → longrun VR → Battle をオンにし、
+  1 でライフル、2 でリボルバーを装備し、3 で収納します。
+  右クリック長押しで ADS、左クリックで単発、T キーでリロードします。
+  対応するライフルでは Alt を押すたびに4倍と8倍を切り替えます。
+  対応版では立ち・中腰の ADS 中に静止して Q/E を長押しすると、傾いたあと立ちで約 15 cm、中腰で約 11 cm 横移動します。
+  離すと横速度から見積もった距離を戻ります。壁や段差、ワールドの移動設定でずれが残ることがあります。
+  自動移動のために WASD・矢印・スペースも押下中か確認し、手動移動またはフォーカスが外れた時点で中止します。
+  「ギミック操作」の ADS は押すたびに切り替わります。銃をしまうと左クリックは Bloom に戻ります。
+  longrun の横の ON/OFF は longrun の操作だけを切り替えます。起動時は ON です。
+・「ギミック操作」に現在のアバターで使える登録が表示されます。
+  「設定 → 詳細設定 → 手動登録」で別の .vrcq.json を追加したり、操作を作成したりできます。
+  「設定 → 一般」の「対応アバターを自動検出」は初期状態でオンです。
+・操作が表示されない場合は両方の OSC を確認し、着替え直して右上の「再検出」を押します。
+  同じ操作を送るほかの OSC アプリがあれば、割り当ての重複を確認してください。
+・「アバター操作」には移動やメニュー、AFK、セーフモード、身長、チャットが並びます。
+  身長のバーや数値欄を変えると目の高さ（m）が VRChat に反映されます。
+  「入力中を同期」がオンの間は、文字を打つと VRChat に入力中の表示が出ます。
+  本文を送るには「下書きを送る」または「今すぐ送信」を押します。
+  下には軸、目線、トラッカーの操作とパラメーター検索があります。
+・送信ポートと通信モニターは「設定 → 詳細設定」にあります。
+・「一時停止」は送信を止めます。受信も止めるには「設定 → 詳細設定 → OSC 通信」をオフにします。
+・OSC は 127.0.0.1 のみを使います。別のアプリが UDP 9001 を使用していると
+  着替えや装備の変更が届かない場合があります。そのアプリを閉じ、VRCQ の
+  「設定 → 詳細設定 → OSC 通信」をオフにしてからオンに戻してください。
+・設定は %LOCALAPPDATA%\VRCQ に保存されます。OSC の通信先はこの PC 内だけです。
+  Windows の Authenticode 署名はありません。アバターやワールドによって一部の操作は制限されます。
+
+アバターのホットリロード（任意）
+・「設定 → ホットリロード」で自動再読み込みをオンにし、「VRChat と連携」を押します。
+  「VRChat で承認」を開き、表示されたコードを確認して承認します。
+・VRChat からの通知で Windows 版の更新を確認します。通知の取りこぼしに備えて定期的にも確認します。
+  検知前の更新には「再読み込み」を使います。反映されないときはゲーム内で着替え直してください。
+・VRChat の非公式 Web API を使用します。セッションは Windows 資格情報マネージャーに保存されます。
+  「連携解除」でこの PC に保存したセッションを削除できます。
+
+カメラ操作（任意）
+・「カメラ操作」で「ストリーム」を選び、「設定 → 一般」で「ストリーム出力」をオンにします。
+  同じ PC の VRChat が Spout で共有する映像が「カメラ操作」に表示されます。
+・右側でタイマーを 0〜10 秒に設定し、「撮影」を押します。0 秒ならすぐに写真を撮ります。
+  ズームと露出も右側で調整できます。動画録画には VRChat 側で Camera Dolly の設定が必要です。
+・下段の「撮影計画」で録画方法と開始日時を選べます。
+  画面のみで使う場合は MCP をオンにする必要はありません。
+
+MCP（任意）
+・「設定 → 詳細設定 → MCP」でオン・オフを切り替えます。初期状態はオフです。
+  操作やチャットを送信できるため、信頼できるクライアントだけを接続してください。
+・stdio の実行ファイルに VRCQ.exe の絶対パス、引数に --mcp-stdio を指定します。
+  vrc_state で状態を確認し、vrc_stop で移動などを解除できます。mcp.token は共有しないでください。
+・ドリー、演技、録画の一括予約は docs/Studio.md を参照してください。
+  録画対象の映像・音声を事前に確認してください。「カメラ操作」の停止ボタンで撮影を中止できます。
+
+English
+
+Run VRCQ-Setup.exe to install for the current user. Open VRCQ from Start.
+Settings → Updates checks GitHub Releases. Update and restart verifies both
+the manifest and installer signatures. MCP disconnects during restart.
+Uninstall through Installed apps in Windows. Settings and examples are kept.
+
+VRCQ.zip includes Bloom and longrun profiles and the optional Unity integration.
+VRCQ-Windows.zip is the desktop edition. Skip the Manifests and VPM steps.
+Both editions support avatar controls, the camera and MCP without Unity.
+
+Updating
+• Turn off automatic startup in the old app if enabled, close it and extract
+  the new ZIP to a separate folder. Your settings and manual registrations
+  stay in %LOCALAPPDATA%\VRCQ. Copy any custom manifests you want to keep.
+• Set up automatic startup again in the new app if needed. For MCP, update
+  the executable path to the new VRCQ.exe and reconnect your client.
+
+First use
+1. Open VRCQ from Start, or run VRCQ.exe from the extracted ZIP.
+   Launching the app requires neither WSL nor PowerShell.
+   If included, keep Manifests next to the EXE. VRCQ uses Windows WebView2 Runtime.
+   No separate .NET desktop installation is required.
+   Under Settings → General → Display language, choose Auto, 日本語 or English.
+   Auto uses Japanese on a Japanese system and English otherwise.
+   In Settings → Appearance, select System, Light or Dark, then choose colors, a style and an effect.
+   Try Neon with Liquid Glass. VRCQ remembers your choices.
+   Pick an accent or enter a hex color. Select Auto to use the palette's accent again.
+   Click the pin to the left of Minimize to keep VRCQ on top. Click again to unpin.
+   Always on top starts off each time you launch VRCQ.
+2. Optional. To register prefab controls by avatar ID, add VRCQ for Unity.
+   In VRChat Creator Companion, open Settings → Packages → User Packages.
+   Register the extracted VPM/dev.vrcq.unity folder as a local package.
+   Add VRCQ for Unity once per project under Manage Project. Skip this step
+   if the project already uses the .unitypackage version.
+3. In VRChat, press R on desktop or hold the menu button in VR to open the Action Menu.
+   Go to Options → OSC and turn on Enabled. VRCQ connects automatically.
+   VRCQ's OSC connection is on by default. If you previously turned it off,
+   turn it back on under Settings → Advanced → OSC connection.
+4. For Bloom or longrun, enable Mouse & key bindings in Settings → General. VRCQ reads
+   a binding only while VRChat is in front and the current avatar exposes its target parameter.
+   After changing avatars, bindings wait for confirmation. Input still reaches the game.
+   You can also use Gimmicks with mouse bindings disabled.
+
+Avatar hot reload (optional)
+• Under Settings → Hot reload, enable Reload on cloud updates, then select Link VRChat.
+  Choose Approve in VRChat and verify the code on the VRChat site before approving.
+• VRCQ checks for new Windows builds on VRChat notifications and periodically
+  catches missed updates. Use Reload for prior updates. If needed, re-equip in game.
+• This uses the unofficial VRChat Web API. Unlink removes the linked session
+  from Windows Credential Manager on this PC.
+
+Camera (optional)
+• In Camera, select Stream. In Settings → General, turn on Stream output.
+  Camera shows the VRChat Spout feed from this PC.
+• Set the timer to 0–10 seconds and choose Take photo. Zero takes a photo immediately.
+  Adjust zoom and exposure on the right. Video requires Camera Dolly setup in VRChat.
+• Scroll to Shot plan to load a plan, choose a recording mode and set a start time.
+  You can use the Camera tab with MCP off.
+
+MCP (optional)
+• Toggle MCP under Settings → Advanced. It starts off. Only connect trusted clients
+  because they can control inputs and send chat messages.
+• For stdio, set the command to the full path to VRCQ.exe with the argument --mcp-stdio.
+  Use vrc_state to check the avatar and vrc_stop to release timed inputs. Keep mcp.token private.
+• See docs/Studio.md for camera paths, animations and scheduled recording.
+  Check the video and audio sources first. Use Stop in Camera to cancel a take.
+
+Next time
+• Run VRCQ and wear a compatible avatar in VRChat to load its controls.
+• With VRCQ for Unity, place a supported prefab under your avatar and upload for Windows.
+  The package saves the controls locally on success, even with VRCQ closed.
+• Open VRCQ.exe directly at any time to show the window. Close the window to exit.
+• In Settings → General → Automatic startup, choose a mode for Unity and VRChat separately.
+  Both default to Off. Changes take effect on the next automatic launch.
+  With UI starts minimized. Restore the window from the taskbar.
+  No UI runs without a window and keeps your OSC and input permissions.
+  Open VRCQ.exe to show the running session without restarting it.
+• VRCQ stays open after Unity Editor closes. Unity Hub alone does not trigger a launch.
+  When started by VRChat, VRCQ normally closes with the game.
+• Either option registers a lightweight watcher at Windows sign-in for this
+  user. Turn both off before moving or removing VRCQ to clear the Run entry.
+
+Profiles
+• With VRCQ for Unity and an existing avatar ID, select the avatar in Unity and choose
+  Geniro → longrun → VRCQ → Sync selected avatar to sync without uploading.
+• VRCQ.zip includes Bloom. Equip an avatar with a Bool named
+  LastnoteBloomMouseDown and check for Bloom in Gimmicks.
+  Bloom works without the Unity package. VRCQ-Windows.zip is desktop only.
+• For weapon selection, Q/E leaning and Alt zoom with LongrunDesktop.prefab,
+  use the bundled Longrun.vrcq.json. Remap keys under Settings → General → Edit keys.
+  In desktop mode, enable Expressions → longrun VR → Battle. Press 1 for the
+  rifle, 2 for the revolver or 3 to holster. Hold right click for ADS, left-click to fire
+  once and press T to reload. Press Alt to switch between 4x and 8x on a
+  compatible rifle. ADS in Gimmicks toggles
+  aim. Holster the weapon to use the left button for Bloom again.
+  With a compatible avatar, hold Q/E while aiming and stationary, standing or crouched.
+  After leaning, the player moves about 15 cm standing or 11 cm crouched. Releasing the key retraces the
+  estimated travel. Walls, ledges and world movement settings can leave a residual offset.
+  VRCQ checks WASD, arrows and Space during this step. Manual movement or focus loss cancels it.
+  The ON/OFF button next to longrun affects only longrun. It starts ON each session.
+• Gimmicks shows profiles for the current avatar.
+  Use Settings → Advanced → Manual registration to import .vrcq.json files or add controls.
+  Settings → General → Detect compatible avatars is on by default.
+• If controls are missing, check both OSC switches, re-equip the avatar and
+  choose Scan again at the top right. Avoid duplicate bindings in other OSC programs.
+• Open Avatar for movement, menus, AFK, Safe mode, height and chat.
+  Moving the height slider or editing its value updates eye height in metres.
+  Sync typing shows when you type. Use Send draft or Send now to send the text.
+  Scroll down for axes, eyes, trackers and parameter search.
+• Open Settings → Advanced for the send port and Monitor.
+• OSC uses 127.0.0.1 only. If another app owns UDP port 9001, changes to
+  your avatar or weapon may not reach VRCQ. Close the other app and turn
+  OSC connection off and back on under Settings → Advanced.
+• Pause stops output. Turn off OSC connection in Settings → Advanced to stop both
+  sending and receiving. VRCQ stores settings in %LOCALAPPDATA%\VRCQ.
+  OSC traffic stays on this PC. There is no Windows Authenticode signature. In-game
+  support varies by avatar, platform and world.

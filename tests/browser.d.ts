@@ -1,0 +1,14 @@
+// Globals available to Playwright callbacks inside the app's WebView.
+declare const state: UiState
+declare const snapshot: UiState
+declare const bridge: Bridge
+declare const busy: boolean
+declare const edits: Map<string, unknown>
+declare const preview: unknown
+declare function poll(): Promise<void>
+declare function $(selector: string): HTMLElement
+interface Window {
+  exchange(message: unknown): Promise<Reply>
+  beforeStyleEdit?: boolean
+  newScript?: boolean
+}

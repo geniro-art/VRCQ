@@ -1,0 +1,337 @@
+# Run on an interactive desktop. Use a temporary profile and never change startup.
+param([Parameter(Mandatory=$true)][string]$Archive, [switch]$Loopback, [switch]$Headless)
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName UIAutomationClient
+Add-Type -AssemblyName UIAutomationTypes
+if (Get-Process -Name VRCQ -ErrorAction SilentlyContinue) {
+    throw 'Close VRCQ before running the isolated release test.'
+}
+$archivePath = (Resolve-Path -LiteralPath $Archive).ProviderPath
+$work = Join-Path ([IO.Path]::GetDirectoryName($archivePath)) ('smoke-' + [guid]::NewGuid().ToString('N'))
+$profile = Join-Path $work 'Profile'
+$folder = Join-Path $profile 'VRCQ'
+$exe = Join-Path $work 'VRCQ.exe'
+$process = $null
+$peer = $null
+function ConvertTo-VrcqOscString([string]$Text) {
+    $bytes = [Text.Encoding]::ASCII.GetBytes($Text)
+    return [byte[]]($bytes + [byte[]]::new(4 - ($bytes.Length % 4)))
+}
+function Send-VrcqTestMessage([string]$Address, [string]$Tag, [string]$Argument) {
+    [byte[]]$data = (ConvertTo-VrcqOscString $Address) + (ConvertTo-VrcqOscString $Tag)
+    if ($Tag -eq ',i') { $data += [BitConverter]::GetBytes([Net.IPAddress]::HostToNetworkOrder([int]$Argument)) }
+    elseif ($Argument) { $data += ConvertTo-VrcqOscString $Argument }
+    [void]$peer.Send($data, $data.Length, '127.0.0.1', 9001)
+}
+function Test-VrcqLongrunButton([string]$Name, [int[]]$Values) {
+    $button = Wait-VrcqElement $Name -Button
+    $pattern = $null
+    if ($button.TryGetCurrentPattern([Windows.Automation.TogglePattern]::Pattern, [ref]$pattern)) {
+        $pattern.Toggle()
+    } else {
+        $button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+    }
+    $from = [Net.IPEndPoint]::new([Net.IPAddress]::Loopback, 0)
+    foreach ($value in $Values) {
+        $packet = $peer.Receive([ref]$from)
+        [byte[]]$expected = (ConvertTo-VrcqOscString '/avatar/parameters/LR_Desktop') + (ConvertTo-VrcqOscString ',i') + [BitConverter]::GetBytes([Net.IPAddress]::HostToNetworkOrder($value))
+        if ($from.Port -ne 9001 -or [BitConverter]::ToString($packet) -ne [BitConverter]::ToString($expected)) {
+            throw "Wrong OSC packet for $Name. Expected $value from port 9001, received $($packet[-1]) from port $($from.Port)."
+        }
+        Write-Output "PASS $Name LR_Desktop=$value"
+    }
+}
+function Start-VrcqTestProcess([string]$Arguments) {
+    $info = New-Object System.Diagnostics.ProcessStartInfo
+    $info.FileName = $exe
+    $info.UseShellExecute = $false
+    $info.Arguments = $Arguments
+    $info.WorkingDirectory = $work
+    $info.EnvironmentVariables['LOCALAPPDATA'] = $profile
+    $info.EnvironmentVariables['WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS'] = '--force-renderer-accessibility --disable-background-networking --disable-sync --no-first-run'
+    return [Diagnostics.Process]::Start($info)
+}
+function Test-VrcqMcp {
+    (Wait-VrcqElement 'Settings' -Button).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+    (Wait-VrcqElement 'Advanced' -Button).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $toggle = (Wait-VrcqElement 'MCP' -Toggle).GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern)
+    $toggle.Toggle()
+    $until = [DateTime]::UtcNow.AddSeconds(5)
+    while ((Wait-VrcqElement 'MCP' -Toggle).GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Current.ToggleState -ne 'On') {
+        if ([DateTime]::UtcNow -ge $until) { throw 'MCP did not start' }
+        Start-Sleep -Milliseconds 100
+    }
+    $info = New-Object System.Diagnostics.ProcessStartInfo
+    $info.FileName = $exe
+    $info.Arguments = '--mcp-stdio'
+    $info.UseShellExecute = $false
+    $info.EnvironmentVariables['LOCALAPPDATA'] = $profile
+    $info.RedirectStandardInput = $true
+    $info.RedirectStandardOutput = $true
+    $conn = [Diagnostics.Process]::Start($info)
+    try {
+        $conn.StandardInput.WriteLine('{"jsonrpc":"2.0","method":"initialize","id":1,"params":{"protocolVersion":"2025-11-25"}}')
+        $conn.StandardInput.WriteLine('{"jsonrpc":"2.0","method":"notifications/initialized"}')
+        $conn.StandardInput.WriteLine('{"jsonrpc":"2.0","method":"tools/list","id":2}')
+        Send-VrcqTestMessage '/avatar/parameters/VRMode' ',i' '0'
+        $conn.StandardInput.WriteLine('{"jsonrpc":"2.0","method":"tools/call","id":3,"params":{"name":"vrc_look_horizontal","arguments":{"value":0.5,"duration_ms":100}}}')
+        foreach ($id in 1..3) {
+            $line = $conn.StandardOutput.ReadLineAsync()
+            if (!$line.Wait(5000)) { throw 'MCP reply timeout' }
+            $reply = $line.Result | ConvertFrom-Json
+            if ($reply.id -ne $id -or $reply.error -or $reply.result.isError) { throw "MCP call $id failed" }
+            if ($id -eq 2 -and 'vrc_look_up' -notin $reply.result.tools.name) { throw 'Missing Windows look tool' }
+        }
+        $from = [Net.IPEndPoint]::new([Net.IPAddress]::Loopback, 0)
+        foreach ($value in @(0.5,0)) {
+            $packet = $peer.Receive([ref]$from)
+            $float = [BitConverter]::GetBytes([single]$value)
+            [Array]::Reverse($float)
+            [byte[]]$expected = (ConvertTo-VrcqOscString '/input/LookHorizontal') + (ConvertTo-VrcqOscString ',f') + $float
+            if ([BitConverter]::ToString($packet) -ne [BitConverter]::ToString($expected)) { throw 'Unexpected MCP OSC output' }
+        }
+    } finally {
+        $conn.StandardInput.Close()
+        if (!$conn.WaitForExit(5000)) { $conn.Kill() }
+        (Wait-VrcqElement 'MCP' -Toggle).GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Toggle()
+    }
+    Write-Output 'PASS authenticated MCP stdio relay, Windows look tools and OSC turn with automatic reset'
+}
+function Get-VrcqSecurityWindows {
+    # Do not load UI Automation providers for other applications on this desktop.
+    foreach ($item in Get-Process) {
+        if ($item.MainWindowTitle -match 'Windows Security|Firewall|Windows .*\u30bb\u30ad\u30e5\u30ea\u30c6\u30a3|\u30d5\u30a1\u30a4\u30a2\u30a6\u30a9\u30fc\u30eb') {
+            $item.MainWindowHandle
+        }
+    }
+}
+function Test-VrcqSecurityWindows {
+    foreach ($handle in Get-VrcqSecurityWindows) {
+        if ($handle -notin $existingWindows) { throw 'A new Windows security window appeared during startup' }
+    }
+}
+function Wait-VrcqElement([string]$Name, [switch]$Button, [switch]$Toggle) {
+    $end = [DateTime]::UtcNow.AddSeconds(15)
+    $condition = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, $Name)
+    if ($Button) {
+        $kind = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::Button)
+        $condition = [Windows.Automation.AndCondition]::new($condition, $kind)
+    }
+    if ($Toggle) {
+        $kind = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::IsTogglePatternAvailableProperty, $true)
+        $condition = [Windows.Automation.AndCondition]::new($condition, $kind)
+    }
+    do {
+        $process.Refresh()
+        if ($process.HasExited) { throw "VRCQ exited with code $($process.ExitCode)" }
+        if ($process.MainWindowHandle -ne [IntPtr]::Zero) {
+            $window = [Windows.Automation.AutomationElement]::FromHandle($process.MainWindowHandle)
+            $element = $window.FindFirst([Windows.Automation.TreeScope]::Descendants, $condition)
+            if ($element) { return $element }
+        }
+        Start-Sleep -Milliseconds 200
+    } while ([DateTime]::UtcNow -lt $end)
+    throw "Missing UI element $Name"
+}
+function Wait-VrcqFrame([bool]$Pinned, [string]$State) {
+    $end = [DateTime]::UtcNow.AddSeconds(5)
+    do {
+        $window = [Windows.Automation.AutomationElement]::FromHandle($process.MainWindowHandle)
+        $pattern = $window.GetCurrentPattern([Windows.Automation.WindowPattern]::Pattern)
+        if ($pattern.Current.IsTopmost -eq $Pinned -and $pattern.Current.WindowVisualState.ToString() -eq $State) {
+            return $pattern
+        }
+        Start-Sleep -Milliseconds 100
+    } while ([DateTime]::UtcNow -lt $end)
+    throw "Expected window state $State with Always on top = $Pinned"
+}
+function Test-VrcqTitleBar {
+    $pin = Wait-VrcqElement 'Always on top' -Toggle
+    $minimize = Wait-VrcqElement 'Minimize' -Button
+    if ([Math]::Abs($pin.Current.BoundingRectangle.Right - $minimize.Current.BoundingRectangle.Left) -gt 1) {
+        throw 'Expected the pin immediately to the left of Minimize'
+    }
+    [void](Wait-VrcqFrame $false 'Normal')
+    $pin.GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Toggle()
+    [void](Wait-VrcqFrame $true 'Normal')
+    $minimize.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+    $frame = Wait-VrcqFrame $true 'Minimized'
+    $frame.SetWindowVisualState([Windows.Automation.WindowVisualState]::Normal)
+    [void](Wait-VrcqFrame $true 'Normal')
+    (Wait-VrcqElement 'Always on top' -Toggle).GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Toggle()
+    [void](Wait-VrcqFrame $false 'Normal')
+    Write-Output 'PASS title bar pin, topmost state across minimize and restore, and unpin'
+}
+try {
+    Expand-Archive -LiteralPath $archivePath -DestinationPath $work
+    $version = [Diagnostics.FileVersionInfo]::GetVersionInfo($exe)
+    $guide = Get-Content -LiteralPath (Join-Path $work 'Start.txt') -Encoding UTF8 -TotalCount 1
+    if (!$version.FileVersion -or $version.FileVersion -ne $version.ProductVersion -or
+        !$guide.Contains($version.ProductVersion)) { throw 'Version mismatch' }
+    Write-Output "PASS file and product version $($version.ProductVersion)"
+    $package = Get-Content -LiteralPath (Join-Path $work 'VPM\dev.vrcq.unity\package.json') -Raw | ConvertFrom-Json
+    if ($package.name -ne 'dev.vrcq.unity' -or $package.version -ne $version.ProductVersion) {
+        throw 'Missing VPM package or version mismatch'
+    }
+    [void](New-Item -ItemType Directory -Path $folder -Force)
+    $settings = Join-Path $folder 'settings.json'
+    $testConfig = @{locale='en';input=$false;mdns=$true}
+    # Exercise the default for loopback and a saved opt-out for the offline test.
+    if (!$Loopback) { $testConfig.osc = $false }
+    $testConfig.startupHeadless = !$Headless
+    $testConfig.unityStartupHeadless = [bool]$Headless
+    if ($Loopback) {
+        $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
+        $listener.Start()
+        $testConfig.mcpPort = $listener.LocalEndpoint.Port
+        $listener.Stop()
+        $peer = [Net.Sockets.UdpClient]::new([Net.IPEndPoint]::new([Net.IPAddress]::Loopback, 0))
+        $peer.Client.ReceiveTimeout = 4000
+        $testConfig.port = $peer.Client.LocalEndPoint.Port
+        $path = '/avatar/parameters/VRCQTestLight'
+        $fixture = @{version=1; name='Test'; requires=@('VRCQTestLight')
+            controls=@(@{label='Test lamp';kind='toggle';address=$path})}
+        $avatarId = 'avtr_00000000-0000-4000-8000-000000000001'
+        $avatars = Join-Path $folder 'Avatars'
+        [void](New-Item -ItemType Directory -Path $avatars)
+        $export = @{version=1;avatar=$avatarId;manifests=@($fixture)}
+        $export | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $avatars "$avatarId.json") -Encoding Ascii
+    }
+    $testConfig | ConvertTo-Json | Set-Content -LiteralPath $settings -Encoding Ascii
+    $existingWindows = @(Get-VrcqSecurityWindows)
+    $process = Start-VrcqTestProcess '--unity-linked'
+    for ($i=0; $i -lt 4; $i++) {
+        Start-Sleep -Milliseconds 600
+        Test-VrcqSecurityWindows
+    }
+    if ($Headless) {
+        $process.Refresh()
+        if ($process.HasExited -or $process.MainWindowHandle -ne [IntPtr]::Zero -or
+            (Test-Path -LiteralPath (Join-Path $folder 'View'))) {
+            throw 'Headless launch exited or created a window or WebView2 profile'
+        }
+        if ($Loopback) {
+            $owner = @(Get-NetUDPEndpoint -LocalAddress '127.0.0.1' -LocalPort 9001)
+            if ($owner.Count -ne 1 -or $owner[0].OwningProcess -ne $process.Id) {
+                throw 'Headless VRCQ does not own the loopback listener'
+            }
+            Send-VrcqTestMessage '/avatar/change' ',s' $avatarId
+        }
+        Write-Output 'PASS linked headless startup without a window or WebView2 profile'
+    }
+    $second = Start-VrcqTestProcess ''
+    if (!$second.WaitForExit(5000) -or $second.ExitCode -ne 0) { throw 'Duplicate launch failed' }
+    if ($Headless -and $Loopback) { [void](Wait-VrcqElement 'Test lamp') }
+    elseif ($Loopback) { [void](Wait-VrcqElement 'Enable OSC in VRChat') }
+    else { [void](Wait-VrcqElement 'OSC is off') }
+    Test-VrcqTitleBar
+    (Wait-VrcqElement 'Settings' -Button).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+    (Wait-VrcqElement 'Appearance' -Button).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+    foreach ($option in @('Dark', 'Neon', 'Liquid Glass', 'Round')) {
+        (Wait-VrcqElement $option -Toggle).GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Toggle()
+    }
+    (Wait-VrcqElement 'General' -Button).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+    [void](Wait-VrcqElement 'Mouse & key bindings')
+    [void](Wait-VrcqElement 'Detect compatible avatars')
+    [void](Wait-VrcqElement 'Launch with Unity')
+    [void](Wait-VrcqElement 'Launch with VRChat')
+    [void](Wait-VrcqElement 'With UI' -Button)
+    [void](Wait-VrcqElement 'No UI' -Button)
+    [void](Wait-VrcqElement 'Hot reload' -Button)
+    (Wait-VrcqElement 'Advanced' -Button).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+    [void](Wait-VrcqElement 'OSC connection')
+    [void](Wait-VrcqElement 'Send port')
+    [void](Wait-VrcqElement 'Manual registration')
+    [void](Wait-VrcqElement 'Monitor')
+    (Wait-VrcqElement 'Avatar' -Button).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+    [void](Wait-VrcqElement 'AFK' -Button)
+    [void](Wait-VrcqElement 'Safe mode' -Button)
+    [void](Wait-VrcqElement 'Avatar height')
+    [void](Wait-VrcqElement 'Chatbox message')
+    [void](Wait-VrcqElement 'Sync typing')
+    [void](Wait-VrcqElement 'Send draft' -Button)
+    [void](Wait-VrcqElement 'Axes' -Button)
+    [void](Wait-VrcqElement 'Eyes' -Button)
+    [void](Wait-VrcqElement 'Trackers' -Button)
+    [void](Wait-VrcqElement 'Parameters')
+    (Wait-VrcqElement 'Gimmicks' -Button).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+    if ($Loopback) {
+        $owner = @(Get-NetUDPEndpoint -LocalAddress '127.0.0.1' -LocalPort 9001)
+        if ($owner.Count -ne 1 -or $owner[0].OwningProcess -ne $process.Id) {
+            throw 'VRCQ does not own the loopback listener'
+        }
+        $otherUdp = @(Get-NetUDPEndpoint -OwningProcess $process.Id |
+            Where-Object { $_.LocalAddress -ne '127.0.0.1' -or $_.LocalPort -eq 5353 })
+        $listeners = @(Get-NetTCPConnection -State Listen -OwningProcess $process.Id -ErrorAction SilentlyContinue)
+        if ($otherUdp.Count -or $listeners.Count) { throw 'Unexpected network listener' }
+        Write-Output 'PASS local OSC only, no multicast or HTTP listener'
+        if (!$Headless) { Send-VrcqTestMessage '/avatar/change' ',s' $avatarId }
+        [void](Wait-VrcqElement 'Test lamp')
+        Send-VrcqTestMessage '/avatar/parameters/LastnoteBloomMouseDown' ',F'
+        [void](Wait-VrcqElement 'Pick up flower')
+        $toggle = Wait-VrcqElement 'OFF'
+        $toggle.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+        $from = [Net.IPEndPoint]::new([Net.IPAddress]::Loopback, 0)
+        $packet = $peer.Receive([ref]$from)
+        [byte[]]$expected = (ConvertTo-VrcqOscString $path) + (ConvertTo-VrcqOscString ',T')
+        if ($from.Port -ne 9001 -or [BitConverter]::ToString($packet) -ne [BitConverter]::ToString($expected)) {
+            throw 'Unexpected OSC packet'
+        }
+        Send-VrcqTestMessage '/avatar/change' ',s' 'avtr_00000000-0000-4000-8000-000000000002'
+        [void](Wait-VrcqElement 'No matching controls')
+        Write-Output 'PASS automatic Unity export import, Bloom activation, button to local OSC receiver, avatar switch'
+        Send-VrcqTestMessage '/avatar/parameters/LR_Desktop' ',i' '0'
+        Send-VrcqTestMessage '/avatar/parameters/LR_Weapon' ',i' '2'
+        [void](Wait-VrcqElement 'longrun' -Button)
+        # Give the embedded document focus before using its toggle, as for a mouse click.
+        (Wait-VrcqElement 'ADS' -Button).SetFocus()
+        Start-Sleep -Milliseconds 250
+        Test-VrcqLongrunButton 'ADS' @(2)
+        Test-VrcqLongrunButton 'Fire' @(4,2)
+        Test-VrcqLongrunButton 'Reload' @(5,2)
+        Test-VrcqLongrunButton 'longrun' @(0)
+        Test-VrcqLongrunButton 'longrun' @()
+        Start-Sleep -Milliseconds 250
+        Test-VrcqLongrunButton 'Fire' @(3,1)
+        Send-VrcqTestMessage '/avatar/change' ',s' 'avtr_00000000-0000-4000-8000-000000000003'
+        [void](Wait-VrcqElement 'No matching controls')
+        Write-Output 'PASS longrun ADS, aimed fire, reload, release and hip fire'
+        Test-VrcqMcp
+    } else {
+        [void](Wait-VrcqElement 'Open Advanced' -Button)
+    }
+    [void](Wait-VrcqElement 'Scan again' -Button)
+    $config = Get-Content -LiteralPath $settings -Raw | ConvertFrom-Json
+    if ($config.appearance.theme -ne 'dark' -or $config.appearance.colors -ne 'neon' -or
+        $config.appearance.style -ne 'round' -or $config.appearance.effects -ne 'liquid-glass') {
+        throw 'Appearance was not saved'
+    }
+    Write-Output 'PASS appearance saved'
+    if ($config.osc -ne $Loopback.IsPresent -or $config.input) { throw 'Unexpected permissions' }
+    Test-VrcqSecurityWindows
+    Write-Output 'PASS no new Windows security window observed'
+    Write-Output 'PASS linked launch, manual reopen, embedded WebView2 and standalone Bloom profile'
+    if ($Headless) {
+        if (!$process.CloseMainWindow() -or !$process.WaitForExit(5000)) { throw 'Close failed' }
+        $process = Start-VrcqTestProcess ''
+        (Wait-VrcqElement 'Settings' -Button).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+        (Wait-VrcqElement 'Appearance' -Button).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+        foreach ($option in @('Dark', 'Neon', 'Liquid Glass', 'Round')) {
+            $choice = (Wait-VrcqElement $option -Toggle).GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern)
+            if ($choice.Current.ToggleState -ne [Windows.Automation.ToggleState]::On) { throw "$option was not restored" }
+        }
+        Write-Output 'PASS manual launch opens a window with headless startup selected'
+    }
+} finally {
+    if ($peer) { $peer.Dispose() }
+    if ($process -and !$process.HasExited) {
+        [void]$process.CloseMainWindow()
+        if (!$process.WaitForExit(5000)) { $process.Kill(); $process.WaitForExit() }
+    }
+    # WebView2 can retain its profile lock briefly after the window exits.
+    for ($attempt=0; $attempt -lt 12 -and (Test-Path -LiteralPath $work); $attempt++) {
+        Start-Sleep -Milliseconds 500
+        Remove-Item -LiteralPath $work -Force -Recurse -ErrorAction SilentlyContinue
+    }
+    if (Test-Path -LiteralPath $work) { Write-Warning 'WebView2 is still using the temporary profile' }
+}

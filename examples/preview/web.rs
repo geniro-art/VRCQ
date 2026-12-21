@@ -1,0 +1,172 @@
+//! Local development server. Only the preview example links this code.
+#[path = "../../tools/ui.rs"]
+mod template;
+use serde_json::{Value, json};
+use std::{
+    fs,
+    hash::{DefaultHasher, Hash, Hasher},
+    io::{self, Cursor},
+    net::{Ipv4Addr, UdpSocket},
+    time::Duration,
+};
+use tiny_http::{Header, Method, Request, Response, Server};
+use vrcq::{model::Kind, query::Access, runtime::Runtime};
+
+type Reply = Response<Cursor<Vec<u8>>>;
+
+fn revision(text: &str) -> String {
+    let mut hash = DefaultHasher::new();
+    text.hash(&mut hash);
+    format!("{:x}", hash.finish())
+}
+
+fn ui(url: &str) -> io::Result<Reply> {
+    let css = fs::read_to_string("ui/style.css")?;
+    // Include the bridge in the page revision so an open WebView picks up a
+    // rebuilt preview server even if the production UI hasn't changed.
+    let bridge = fs::read_to_string("ui/dist/preview.js")?;
+    let page =
+        template::page()?.replacen("<script>", &format!("<script>{bridge}</script><script>"), 1);
+    let version = format!("{}-{}", revision(&page), revision(&css));
+    if url != "/" {
+        if url == format!("/watch/{version}") {
+            return Ok(Response::from_string("").with_status_code(204));
+        }
+        return Ok(Response::from_string(
+            json!({"version":version,"css":css}).to_string(),
+        ));
+    }
+    let body = page
+        .replacen(
+            "default-src 'none';",
+            "default-src 'none'; connect-src 'self';",
+            1,
+        )
+        .replacen("<title>VRCQ</title>", "<title>VRCQ · Preview</title>", 1)
+        .replacen("__VERSION__", &version, 1)
+        .replace("/*STYLES*/", &css);
+    Ok(Response::from_string(body)
+        .with_header(Header::from_bytes("Content-Type", "text/html; charset=utf-8").unwrap()))
+}
+
+fn demo_avatar(app: &mut Runtime, port: u16) {
+    let mut access = Access {
+        dolly_import: true,
+        ..Default::default()
+    };
+    for (key, value) in json!({
+        "Mode":2, "Capture":null, "CaptureDelayed":null, "Close":null,
+        "Streaming":true, "LookAtMe":true, "Lock":false, "SmoothMovement":true,
+        "Environment":true, "LocalPlayer":true, "RemotePlayer":false, "GreenScreen":false,
+        "OrientationIsLandscape":true, "AutoLevelPitch":false, "AutoLevelRoll":true,
+        "ShowUIInCamera":false, "ShowFocus":false, "AudioFromCamera":false,
+        "Flying":false, "RollWhileFlying":false, "DollyPathsStayVisible":false,
+        "TriggerTakesPhotos":true, "FlingToClose":false,
+        "Zoom":55.0, "Exposure":0.0, "FocalDistance":1.5, "Aperture":15.0,
+        "Hue":120.0, "Saturation":100.0, "Lightness":50.0,
+        "LookAtMeXOffset":0.0, "LookAtMeYOffset":0.0, "FlySpeed":3.0,
+        "TurnSpeed":1.0, "SmoothingStrength":2.0, "PhotoRate":1.0, "Duration":10.0
+    })
+    .as_object()
+    .unwrap()
+    {
+        let path = format!("/usercamera/{key}");
+        let kind = if value.is_null() {
+            Kind::Hold
+        } else if value.is_boolean() {
+            Kind::Toggle
+        } else if value.is_i64() {
+            Kind::Int
+        } else {
+            Kind::Float
+        };
+        access.extra.insert(path.clone(), kind);
+        if !value.is_null() {
+            access.telemetry.insert(path, json!([value]));
+        }
+    }
+    access.extra.insert("/dolly/Play".into(), Kind::Toggle);
+    access.extra.insert("/dolly/PlayDelayed".into(), Kind::Int);
+    access
+        .telemetry
+        .insert("/dolly/Play".into(), json!([false]));
+    app.engine.discovered_tree(
+        port,
+        Some("avtr_00000000-0000-4000-8000-000000000001".into()),
+        [
+            ("LastnoteBloomMouseDown".into(), json!(false)),
+            ("LR_Desktop".into(), json!(0)),
+            ("LR_Weapon".into(), json!(2)),
+            ("VRMode".into(), json!(0)),
+        ]
+        .into(),
+        access,
+    );
+}
+
+fn ipc(app: &mut Runtime, port: u16, message: Value) -> Value {
+    match message["op"].as_str() {
+        Some("settings") if !message["port"].is_null() => {
+            json!({"error": "Preview uses a private OSC receiver."})
+        }
+        _ => {
+            let was_on = app.engine.wants_osc();
+            let reply = app.request(&message);
+            if !was_on && app.engine.wants_osc() {
+                demo_avatar(app, port);
+            }
+            reply
+        }
+    }
+}
+
+fn header<'a>(req: &'a Request, name: &'static str) -> Option<&'a str> {
+    req.headers()
+        .iter()
+        .find(|h| h.field.equiv(name))
+        .map(|h| h.value.as_str())
+}
+
+pub fn serve(app: &mut Runtime, port: u16) {
+    let server = Server::http((Ipv4Addr::LOCALHOST, port)).expect("Cannot start preview");
+    let host = server.server_addr().to_string();
+    let origin = format!("http://{host}");
+    // The simulated engine still sends OSC. Reserve its destination for this process.
+    let sink = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+    let target = sink.local_addr().unwrap().port();
+    app.request(&json!({"op":"settings","locale":"ja"}));
+    demo_avatar(app, target);
+    println!("VRCQ preview  {origin}/  (Ctrl+C to stop)");
+    loop {
+        app.tick();
+        let Some(mut req) = server.recv_timeout(Duration::from_millis(20)).unwrap() else {
+            continue;
+        };
+        let reply = if header(&req, "Host") != Some(&host) {
+            Response::from_string("Forbidden").with_status_code(403)
+        } else {
+            match (req.method(), req.url()) {
+                (Method::Get, url) if url == "/" || url.starts_with("/watch/") => {
+                    if let Some(view) = header(&req, "X-VRCQ-Ready") {
+                        println!("Preview rendered: {view:.80}");
+                    }
+                    ui(url).unwrap_or_else(|e| {
+                        Response::from_string(e.to_string()).with_status_code(503)
+                    })
+                }
+                (Method::Post, "/ipc")
+                    if header(&req, "Origin") == Some(&origin)
+                        && req.body_length().is_some_and(|n| n <= 1024 * 1024) =>
+                {
+                    match serde_json::from_reader(req.as_reader()) {
+                        Ok(msg) => Response::from_string(ipc(app, target, msg).to_string()),
+                        Err(_) => Response::from_string("Invalid request").with_status_code(400),
+                    }
+                }
+                _ => Response::from_string("Not found").with_status_code(404),
+            }
+        };
+        let _ = req
+            .respond(reply.with_header(Header::from_bytes("Cache-Control", "no-store").unwrap()));
+    }
+}

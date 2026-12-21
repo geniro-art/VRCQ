@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "name": "Lantern",
+  "requires": ["Lantern/Light"],
+  "controls": [
+    {"label":"Light", "kind":"toggle", "address":"/avatar/parameters/Lantern/Light", "key":"F8"},
+    {"label":"Lift", "kind":"hold", "address":"/avatar/parameters/Lantern/Lift", "key":"MouseLeft"},
+    {"label":"Glow", "kind":"float", "address":"/avatar/parameters/Lantern/Glow", "min":0, "max":1}
+  ]
+}

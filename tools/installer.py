@@ -1,0 +1,62 @@
+"""Build a per-user installer. Sign public updates separately from local ZIP builds."""
+
+from __future__ import annotations
+
+import base64
+import json
+import os
+from pathlib import Path
+import subprocess
+
+TOOLS = Path(__file__).resolve().parent
+REPOSITORY = (TOOLS / "updates.repo").read_text().strip()
+PLATFORM = "windows-x86_64-nsis"
+SETUP = "VRCQ-Setup.exe"
+MANIFEST = "latest.json"
+ASSETS = [SETUP, SETUP + ".sig", MANIFEST, MANIFEST + ".sig"]
+
+
+def sign(path: Path, comment: str, key: Path) -> str:
+    # The same prehashed minisign format and base64 wrapper as the Totex updater.
+    raw = path.with_suffix(path.suffix + ".minisig")
+    subprocess.run(
+        ["minisign", "-Sq", "-s", key, "-m", path, "-t", comment, "-x", raw],
+        check=True,
+    )
+    subprocess.run(
+        ["minisign", "-Vq", "-p", TOOLS / "update.pub", "-m", path, "-x", raw],
+        check=True,
+    )
+    signature = base64.b64encode(raw.read_bytes()).decode("ascii")
+    path.with_suffix(path.suffix + ".sig").write_text(signature, encoding="ascii")
+    raw.unlink()
+    return signature
+
+
+def build(out: Path, version: str, icon: Path) -> list[str]:
+    key = Path(
+        os.environ.get("VRCQ_SIGNING_KEY", "~/.config/vrcq/update.key")
+    ).expanduser()
+    if not key.is_file():
+        raise SystemExit("Set VRCQ_SIGNING_KEY to the VRCQ release key file")
+    subprocess.run(
+        [
+            "makensis",
+            "-V2",
+            f"-DVERSION={version}",
+            f"-DSOURCE={out}",
+            f"-DOUTPUT={out / SETUP}",
+            f"-DICON={icon}",
+            TOOLS / "installer.nsi",
+        ],
+        check=True,
+    )
+    url = f"https://github.com/{REPOSITORY}/releases/download/v{version}/{SETUP}"
+    signature = sign(out / SETUP, f"VRCQ {version} {PLATFORM}", key)
+    manifest = {
+        "version": version,
+        "platforms": {PLATFORM: {"url": url, "signature": signature}},
+    }
+    (out / MANIFEST).write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    sign(out / MANIFEST, "VRCQ latest.json", key)
+    return ASSETS

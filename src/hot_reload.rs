@@ -1,0 +1,392 @@
+//! Compare the current avatar's Windows build across Cloud snapshots.
+//! Only the OSC worker may act on a result. HTTP never holds the runtime lock.
+mod api;
+#[cfg(any(windows, test))]
+mod pipeline;
+#[cfg(windows)]
+mod windows;
+
+use crate::{engine::Engine, model::Res};
+use api::{Build, Device, Error, Reply, Request};
+use serde_json::{Value, json};
+use std::{
+    sync::mpsc::{Receiver, TryRecvError, sync_channel},
+    thread,
+    time::{Duration, Instant},
+};
+
+// Periodic checks cover missed events, including re-uploads that produce no
+// notification. Only a matching push can bring a check forward.
+const POLL: Duration = Duration::from_secs(60);
+const RECONCILE: Duration = Duration::from_secs(600);
+const SETTLE: Duration = Duration::from_secs(2);
+const MIN_GAP: Duration = Duration::from_secs(5);
+
+struct Watch {
+    id: String,
+    epoch: u64,
+    build: Option<Build>,
+    notified: Option<Instant>,
+    // Before sending a change, confirm the ID on a fresh OSCQuery tree.
+    confirm: Option<(u64, Instant, Build)>,
+    sent: bool,
+}
+
+#[derive(Default)]
+pub(crate) struct HotReload {
+    initialized: bool,
+    session: Option<String>,
+    transient: bool,
+    device: Option<Device>,
+    approval_at: Option<Instant>,
+    job: Option<Receiver<Result<Reply, Error>>>,
+    watch: Option<Watch>,
+    #[cfg(any(windows, test))]
+    pipeline: pipeline::Pipeline,
+    last_check: Option<Instant>,
+    retry_after: Option<Instant>,
+    failures: u32,
+    error: Option<Error>,
+}
+
+impl HotReload {
+    fn start(&mut self, request: Request) -> Res<()> {
+        let (tx, rx) = sync_channel(1);
+        thread::Builder::new()
+            .name("avatar-cloud".into())
+            .spawn(move || {
+                let _ = tx.send(request.run());
+            })
+            .map_err(|_| "Could not start VRChat Cloud request")?;
+        self.job = Some(rx);
+        Ok(())
+    }
+
+    pub fn account(&mut self, op: &str, engine: &Engine) -> Res<Value> {
+        if engine.simulation || !cfg!(windows) || !engine.hot_reload_enabled() {
+            return Err("VRChat linking unavailable".into());
+        }
+        match op {
+            "linkCloud"
+                if self.session.is_none() && self.device.is_none() && self.job.is_none() =>
+            {
+                if self.retry_after.is_some_and(|at| at > Instant::now()) {
+                    return Err("Please wait before retrying".into());
+                }
+                self.error = None;
+                self.start(Request::Link)?;
+            }
+            "openCloud" => {
+                let device = self
+                    .device
+                    .as_ref()
+                    .filter(|d| d.expires > Instant::now())
+                    .ok_or("Device code expired")?;
+                #[cfg(windows)]
+                if !windows::open(&device.url) {
+                    return Err("Could not open VRChat".into());
+                }
+                #[cfg(not(windows))]
+                let _ = &device.url;
+            }
+            "unlinkCloud" => {
+                #[cfg(windows)]
+                if self.session.is_some() && !windows::forget() {
+                    return Err("Could not clear VRCQ session".into());
+                }
+                self.session = None;
+                self.transient = false;
+                self.reset();
+            }
+            _ => return Err("Cloud request unavailable".into()),
+        }
+        Ok(Value::Null)
+    }
+
+    fn reset(&mut self) {
+        #[cfg(any(windows, test))]
+        self.pipeline.stop();
+        self.watch = None;
+        self.device = None;
+        self.job = None;
+        self.error = None;
+        self.approval_at = None;
+    }
+
+    fn streaming(&self) -> bool {
+        #[cfg(any(windows, test))]
+        return self.pipeline.online();
+        #[cfg(not(any(windows, test)))]
+        false
+    }
+
+    pub fn tick(&mut self, e: &mut Engine) {
+        if !e.hot_reload_enabled() {
+            if self.initialized {
+                self.reset();
+                self.initialized = false;
+                self.session = None;
+            }
+            return;
+        }
+        if e.simulation || !cfg!(windows) {
+            return;
+        }
+        if !self.initialized {
+            #[cfg(windows)]
+            {
+                self.session = windows::load();
+            }
+            self.initialized = true;
+        }
+        let now = Instant::now();
+        if let Some(request) = self.advance(e, now)
+            && self.start(request).is_err()
+        {
+            self.accept(Err(Error::Network), e, now);
+        }
+    }
+
+    fn advance(&mut self, e: &mut Engine, now: Instant) -> Option<Request> {
+        if self.session.is_some() {
+            self.track(e);
+            #[cfg(any(windows, test))]
+            if let Some(w) = &mut self.watch {
+                let auth = self
+                    .session
+                    .as_deref()
+                    .filter(|_| !e.simulation && self.retry_after.is_none_or(|t| t <= now));
+                if self.pipeline.poll(auth, &w.id, now) {
+                    w.notified.get_or_insert(now);
+                }
+            } else {
+                self.pipeline.stop();
+            }
+        }
+        if self.device.as_ref().is_some_and(|d| d.expires <= now) {
+            self.reset();
+            self.error = Some(Error::Expired);
+        }
+        if let Some(job) = &self.job {
+            let result = match job.try_recv() {
+                Err(TryRecvError::Empty) => return None,
+                Err(TryRecvError::Disconnected) => Err(Error::Network),
+                Ok(result) => result,
+            };
+            self.job = None;
+            self.accept(result, e, now);
+        }
+        self.confirm(e, now);
+        if self.retry_after.is_some_and(|at| at > now) {
+            return None;
+        }
+        if let Some(device) = &self.device {
+            if self.approval_at.is_some_and(|at| now >= at) {
+                self.approval_at = Some(now + device.interval);
+                return Some(Request::Approval(device.code.clone()));
+            }
+            return None;
+        }
+        let online = self.streaming();
+        let w = self.watch.as_mut()?;
+        let auth = self.session.as_ref()?;
+        if w.confirm.is_some() {
+            return None;
+        }
+        let interval = if let Some(event) = w.notified {
+            // Batch bursts and allow the package metadata to become visible.
+            if now < event + SETTLE {
+                return None;
+            }
+            MIN_GAP
+        } else if online && w.build.is_some() && self.error.is_none() {
+            RECONCILE
+        } else {
+            POLL
+        };
+        if self.last_check.is_some_and(|at| now < at + interval) {
+            return None;
+        }
+        w.notified = None;
+        self.last_check = Some(now);
+        Some(Request::Avatar {
+            id: w.id.clone(),
+            auth: auth.clone(),
+        })
+    }
+
+    fn track(&mut self, e: &Engine) {
+        let target = e.reload_target();
+        if self.watch.as_ref().map(|w| (w.id.as_str(), w.epoch)) == target {
+            return;
+        }
+        // Discard the receiver even for A -> B -> A while HTTP was in flight.
+        self.job = None;
+        self.error = None;
+        // VRChat may echo /avatar/change after our own reload request.
+        // Keep its new baseline so a second upload before the next poll is visible.
+        if let (Some((id, epoch)), Some(w)) = (target, &mut self.watch)
+            && id == w.id
+            && w.sent
+            && epoch == w.epoch.wrapping_add(1)
+        {
+            w.epoch = epoch;
+            w.confirm = None;
+            return;
+        }
+        self.watch = target.map(|(id, epoch)| Watch {
+            id: id.into(),
+            epoch,
+            build: None,
+            notified: None,
+            confirm: None,
+            sent: false,
+        });
+    }
+
+    fn accept(&mut self, result: Result<Reply, Error>, e: &mut Engine, now: Instant) {
+        let reply = match result {
+            Ok(reply) => reply,
+            Err(error) => {
+                match error {
+                    Error::Session => {
+                        #[cfg(windows)]
+                        if self.session.is_some() {
+                            windows::forget();
+                        }
+                        self.session = None;
+                        self.reset();
+                    }
+                    Error::Network | Error::Limited(_) => {
+                        self.failures = (self.failures + 1).min(5);
+                        let min = if let Error::Limited(s) = error {
+                            s.clamp(120, 86400)
+                        } else {
+                            0
+                        };
+                        let delay = min.max(60 << (self.failures - 1));
+                        self.retry_after = Some(now + Duration::from_secs(delay));
+                    }
+                    _ => self.device = None,
+                }
+                self.error = Some(error);
+                return;
+            }
+        };
+        self.failures = 0;
+        self.retry_after = None;
+        self.error = None;
+        match reply {
+            Reply::Device(d) => {
+                self.approval_at = Some(now + d.interval);
+                self.device = Some(d);
+            }
+            Reply::Pending => (),
+            Reply::Linked(auth) => {
+                self.reset();
+                #[cfg(windows)]
+                {
+                    self.transient = !windows::save(&auth);
+                }
+                self.session = Some(auth);
+                self.track(e);
+            }
+            Reply::Avatar(build) => {
+                let Some(w) = self.watch.as_mut() else { return };
+                if e.reload_target() != Some((&w.id, w.epoch)) {
+                    return;
+                }
+                let changed = match &w.build {
+                    Some(previous) if build.older_than(previous) => return,
+                    Some(previous) => build.changed(previous),
+                    None => build.uploaded_after(e.avatar_since()),
+                };
+                if !changed {
+                    w.sent = false;
+                    w.build = Some(build);
+                } else if let Some((rev, _)) = e.avatar_tree() {
+                    e.refresh = true;
+                    w.confirm = Some((rev, now + Duration::from_secs(8), build));
+                } else {
+                    self.apply(e, build);
+                }
+            }
+        }
+    }
+
+    fn confirm(&mut self, e: &mut Engine, now: Instant) {
+        let Some(w) = self.watch.as_mut() else { return };
+        let Some((before, expires, _)) = &w.confirm else {
+            return;
+        };
+        if now >= *expires {
+            w.confirm = None;
+            self.error = Some(Error::Unconfirmed);
+        } else if e
+            .avatar_tree()
+            .is_some_and(|(rev, valid)| valid && rev > *before)
+        {
+            let (_, _, build) = w.confirm.take().unwrap();
+            self.apply(e, build);
+        }
+    }
+
+    fn apply(&mut self, e: &mut Engine, build: Build) {
+        let Some(w) = &mut self.watch else { return };
+        if e.reload_target() != Some((&w.id, w.epoch)) || !e.hot_reload_enabled() {
+            return;
+        }
+        if e.reload_avatar(&w.id).is_ok() {
+            w.sent = true;
+            w.build = Some(build);
+        } else {
+            self.error = Some(Error::Unconfirmed);
+        }
+    }
+
+    pub fn state(&self, e: &Engine) -> Value {
+        let w = self.watch.as_ref();
+        let status = if !e.hot_reload_enabled() {
+            "off"
+        } else if e.simulation || !cfg!(windows) {
+            "preview"
+        } else if let Some(err) = &self.error {
+            match err {
+                Error::Session => "expired",
+                Error::Limited(_) => "limited",
+                Error::Unavailable => "unavailable",
+                Error::Network => "network",
+                Error::Invalid => "invalid",
+                Error::NoWindows => "noWindows",
+                Error::Expired => "codeExpired",
+                Error::Unconfirmed => "unconfirmed",
+            }
+        } else if self.device.is_some() {
+            "pending"
+        } else if self.job.is_some() || w.is_some_and(|w| w.confirm.is_some()) {
+            "checking"
+        } else if self.session.is_none() {
+            "unlinked"
+        } else if let Some(w) = w {
+            if w.sent {
+                "sent"
+            } else if w.build.is_some() && self.streaming() {
+                "watching"
+            } else if w.build.is_some() {
+                "polling"
+            } else {
+                "waiting"
+            }
+        } else {
+            "idle"
+        };
+        json!({
+            "status":status,"linked":self.session.is_some(),"transient":self.transient,
+            "code":self.device.as_ref().map(|d| &d.user_code),
+            "version":w.and_then(|w| w.build.as_ref()).map(|b| b.version),
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests;

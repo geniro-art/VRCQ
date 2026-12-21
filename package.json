@@ -1,0 +1,25 @@
+{
+  "name": "vrcq",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.28.2",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "build:windows": "bash tools/windows.sh",
+    "release": "cargo fmt --all -- --check && pnpm test && cargo test --locked -- --ignored && pnpm run build:windows --release",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.tests.json",
+    "dev": "pnpm build && concurrently -k \"tsc -p tsconfig.json --watch --preserveWatchOutput\" \"pnpm preview\"",
+    "preview": "cargo run --locked --example preview -- serve",
+    "test": "pnpm typecheck && cargo test --locked && pnpm test:ui",
+    "test:ui": "cargo build --locked --example preview && node tests/ui.ts build/vrcq-target/debug/examples/preview build/vrcq-test-ui && node tests/preview.ts build/vrcq-target/debug/examples/preview"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2",
+    "concurrently": "9.2.4",
+    "playwright": "1.61.1",
+    "typescript": "5.9.3"
+  }
+}

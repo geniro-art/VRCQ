@@ -1,0 +1,87 @@
+{
+  "version": 1,
+  "name": "longrun",
+  "requires": [
+    "LR_Desktop",
+    "LR_Weapon"
+  ],
+  "controls": [
+    {
+      "label": "longrun",
+      "kind": "int",
+      "address": "/avatar/parameters/LR_Desktop",
+      "min": 0,
+      "max": 5
+    },
+    {
+      "label": "Rifle",
+      "kind": "hold",
+      "address": "/avatar/parameters/LR_SelectRifle",
+      "optional": true
+    },
+    {
+      "label": "Revolver",
+      "kind": "hold",
+      "address": "/avatar/parameters/LR_SelectRevolver",
+      "optional": true
+    },
+    {
+      "label": "Holster",
+      "kind": "hold",
+      "address": "/avatar/parameters/LR_Holster",
+      "optional": true
+    },
+    {
+      "label": "Lean left",
+      "kind": "hold",
+      "address": "/avatar/parameters/LR_LeanLeft",
+      "optional": true
+    },
+    {
+      "label": "Lean right",
+      "kind": "hold",
+      "address": "/avatar/parameters/LR_LeanRight",
+      "optional": true
+    },
+    {
+      "label": "Rifle 4x / 8x",
+      "kind": "hold",
+      "address": "/avatar/parameters/LR_ScopeZoom",
+      "optional": true
+    }
+  ],
+  "bindings": {
+    "LR_Desktop": {
+      "when": "LR_Weapon",
+      "enabled": [
+        1,
+        2
+      ],
+      "rest": 1,
+      "modifier": {
+        "label": "ADS",
+        "key": "MouseRight",
+        "value": 2
+      },
+      "pulses": [
+        {
+          "label": "Fire",
+          "key": "MouseLeft",
+          "value": 3,
+          "modified": 4
+        },
+        {
+          "label": "Reload",
+          "key": "T",
+          "value": 5
+        }
+      ]
+    },
+    "LR_SelectRifle": "Digit1",
+    "LR_SelectRevolver": "Digit2",
+    "LR_Holster": "Digit3",
+    "LR_LeanLeft": "Q",
+    "LR_LeanRight": "E",
+    "LR_ScopeZoom": "Alt"
+  }
+}

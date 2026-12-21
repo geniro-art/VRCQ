@@ -1,0 +1,7 @@
+{
+  "name": "VRCQ",
+  "rootNamespace": "VRCQ",
+  "overrideReferences": true,
+  "precompiledReferences": ["VRCSDKBase.dll"],
+  "autoReferenced": false
+}

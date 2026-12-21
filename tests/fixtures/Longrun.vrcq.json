@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "name": "longrun",
+  "requires": ["LR_Desktop", "LR_Weapon"],
+  "controls": [
+    {
+      "label": "longrun",
+      "kind": "int",
+      "address": "/avatar/parameters/LR_Desktop",
+      "min": 0,
+      "max": 5
+    }
+  ]
+}

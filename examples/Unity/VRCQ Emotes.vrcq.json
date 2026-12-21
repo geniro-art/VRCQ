@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "name": "Emotes",
+  "requires": ["VRCEmote"],
+  "controls": [
+    { "label": "Emote", "kind": "int", "address": "/avatar/parameters/VRCEmote", "min": 0, "max": 8 }
+  ]
+}

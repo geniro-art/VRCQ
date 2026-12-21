@@ -1,0 +1,149 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 224" role="img" aria-label="Action Menu → Options → OSC → Enabled">
+  <defs>
+    <style>
+      .osc-target{fill:url(#menu-selection);stroke:#ff3939;stroke-width:5;stroke-linejoin:round}
+    </style>
+    <radialGradient id="menu-face">
+      <stop offset=".36" stop-color="#0b7a7e"/>
+      <stop offset=".44" stop-color="#16595a"/>
+      <stop offset=".88" stop-color="#183a3d"/>
+      <stop offset="1" stop-color="#182e32"/>
+    </radialGradient>
+    <radialGradient id="menu-selection" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="110">
+      <stop offset=".37" stop-color="#12585e"/>
+      <stop offset="1" stop-color="#08c3c7"/>
+    </radialGradient>
+    <linearGradient id="menu-ink" x2="0" y2="1">
+      <stop offset=".3" stop-color="white"/>
+      <stop offset="1" stop-color="#cdd5d7"/>
+    </linearGradient>
+    <linearGradient id="menu-player" x2="0" y2="1">
+      <stop stop-color="#98ff07"/>
+      <stop offset="1" stop-color="#23b400"/>
+    </linearGradient>
+    <circle id="menu-disc" r="110" fill="url(#menu-face)" stroke="#157b80" stroke-width="1.5"/>
+    <path id="menu-spoke" d="M0 0V-109" stroke="#286269" stroke-width="1.4" opacity=".55"/>
+    <g id="menu-hub">
+      <circle r="42" fill="#383f48" stroke="#137175" stroke-width="1.5"/>
+      <circle r="21" fill="#153338" fill-opacity=".76" stroke="#296365" stroke-width="1.8"/>
+    </g>
+    <g id="menu-osc">
+      <path d="M-16-14H16V14H-16Z" fill="none" stroke="url(#menu-ink)" stroke-width="3"/>
+      <path d="M-18-15H18V-10H-18Z"/>
+      <text font-size="14" font-weight="800" textLength="26" lengthAdjust="spacingAndGlyphs" y="6">OSC</text>
+    </g>
+    <path id="menu-next" d="M-16 0H16M4-12 16 0 4 12" stroke="currentColor" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" fill="none"/>
+  </defs>
+  <use href="#menu-next" x="256" y="112"/>
+  <use href="#menu-next" x="544" y="112"/>
+  <g text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="9.5" font-weight="500" fill="white">
+    <!-- Action Menu -->
+    <g transform="translate(112 112)">
+      <use href="#menu-disc"/>
+      <use href="#menu-spoke" transform="rotate(90)"/>
+      <use href="#menu-spoke" transform="rotate(150)"/>
+      <use href="#menu-spoke" transform="rotate(210)"/>
+      <use href="#menu-spoke" transform="rotate(270)"/>
+      <use href="#menu-hub"/>
+      <path class="osc-target" d="M-21-36.37L-54.5-94.4A109 109 0 0 1 54.5-94.4L21-36.37A42 42 0 0 0-21-36.37Z"/>
+      <g transform="translate(-65 -43)" fill="#06a5fa" stroke="#0c354d" stroke-linejoin="round">
+        <path d="M-16-13-10-7-6-11-12-17Q-3-20 0-11L-1-6 8 3Q18 1 18 12L12 7 8 12 14 17Q3 20 2 9L-7 1Q-18 3-16-13Z"/>
+        <path d="M-16 11 5-10 10-5-10 18Q-15 20-17 14Z" fill="#0085d3"/>
+        <path d="M0-11Q6-20 13-12L19-6 14-1 6-9Z"/>
+      </g>
+      <text x="-65" y="-15">Tools</text>
+      <g transform="translate(65 -40)" fill="url(#menu-player)">
+        <circle cy="-12" r="5"/>
+        <path d="M-3-4Q-11-5-11-14Q-12-18-15-15Q-17-4-7 1L-8 6-14 15Q-15 20-10 18L-3 9 0 18Q5 21 5 16L4 3Q13 0 16-10Q15-14 12-12Q6-2-3-4Z"/>
+        <path d="M-18-10-16-5-11-3-16-1-18 4-20-1-25-3-20-5ZM14-1 16 4 21 6 16 8 14 13 12 8 7 6 12 4Z"/>
+      </g>
+      <text x="65" y="-12">Expressions</text>
+      <g transform="translate(-66 31)" fill="url(#menu-ink)">
+        <path d="M-12 10V-4Q-12-14 0-14T12-4V10Q12 15 7 15H-7Q-12 15-12 10Z"/>
+        <path d="M-4-13V-17H4V-13M10-9Q16-11 16-4V8" stroke="white" fill="none" stroke-width="2.5"/>
+        <path d="M-12-2Q-9 4 5 1M-3 1V6M7-11Q3-8 4 15" fill="none" stroke="#173638" stroke-width="2"/>
+      </g>
+      <text x="-66" y="57">Items</text>
+      <path d="M62 22a5 5 0 1 1 7 5l-4 3v3L47 43q-2 3 2 3h32q4 0 2-3L69 35" fill="none" stroke="url(#menu-ink)" stroke-width="3.5" stroke-linecap="round"/>
+      <text x="65" y="59">Looks</text>
+      <g transform="translate(0 71)">
+        <circle cx="-9" cy="-9" r="8" fill="#ffda32"/><circle cx="9" cy="9" r="8" fill="#ffda32"/>
+        <path d="M-13-9H-5Q-9 0-13-9M5 13Q9 3 13 13Z" fill="#5f3015"/>
+        <path d="M-12-12h.1m5 0h.1M6 7h.1m5 0h.1" stroke="#352d10" stroke-width="2.6" stroke-linecap="round"/>
+        <path d="M-9 17Q-21 9-16 4Q-13 1-9 5Q-5 1-2 4Q3 9-9 17" fill="#ff4f3e"/>
+        <path d="M2-11H5L9-18Q13-18 11-12H16Q20-12 15-3H2Z" fill="#43df26"/>
+      </g>
+      <text y="99" font-size="8.5">Emoji &amp; Stickers</text>
+      <g fill="url(#menu-ink)">
+        <path d="M-7-95H15a3 3 0 0 1 0 6H-7a3 3 0 0 1 0-6M-7-84H15a3 3 0 0 1 0 6H-7a3 3 0 0 1 0-6M-7-73H15a3 3 0 0 1 0 6H-7a3 3 0 0 1 0-6"/>
+        <circle cx="-16" cy="-92" r="3.3"/><circle cx="-16" cy="-81" r="3.3"/><circle cx="-16" cy="-70" r="3.3"/>
+      </g>
+      <text y="-54" font-size="13" font-weight="700" textLength="50" lengthAdjust="spacingAndGlyphs" paint-order="stroke" stroke="#10474c" stroke-width="1.7">Options</text>
+    </g>
+    <!-- Options -->
+    <g transform="translate(400 112)">
+      <use href="#menu-disc"/>
+      <use href="#menu-spoke" transform="rotate(20)"/>
+      <use href="#menu-spoke" transform="rotate(60)"/>
+      <use href="#menu-spoke" transform="rotate(100)"/>
+      <use href="#menu-spoke" transform="rotate(140)"/>
+      <use href="#menu-spoke" transform="rotate(260)"/>
+      <use href="#menu-spoke" transform="rotate(300)"/>
+      <use href="#menu-spoke" transform="rotate(340)"/>
+      <use href="#menu-hub"/>
+      <path class="osc-target" transform="rotate(200)" d="M-14.36-39.47L-37.28-102.43A109 109 0 0 1 37.28-102.43L14.36-39.47A42 42 0 0 0-14.36-39.47Z"/>
+      <path fill="url(#menu-ink)" fill-rule="evenodd" d="M-18-83-13-88V-95H-8V-92L0-100 18-83H15V-66H-15V-83ZM-12-83-1-94V-88Q16-87 8-69Q10-82-1-81V-75Z"/>
+      <text y="-55">Back</text>
+      <path d="M-61-75-40-54M-61-54-40-75" fill="none" stroke="url(#menu-ink)" stroke-width="5.5" stroke-linecap="round"/>
+      <text x="-51" y="-40" font-size="8.5">Close Menu</text>
+      <path d="M39-74H64V-59H62V-53L56-59H39Z" fill="none" stroke="url(#menu-ink)" stroke-width="2.6" stroke-linejoin="round"/>
+      <circle cx="45" cy="-67" r="2"/><circle cx="51.5" cy="-67" r="2"/><circle cx="58" cy="-67" r="2"/>
+      <text x="52" y="-41">Chatbox</text>
+      <rect x="60" y="-33" width="36" height="12" rx="6" fill="#444e57" stroke="white"/>
+      <text x="78" y="-24" font-size="8">Name</text>
+      <circle cx="78" cy="-14" r="4.5"/><path d="M70-5Q78-15 86-5Z"/>
+      <text x="76" y="5" font-size="8.5">Nameplates</text>
+      <path d="M-84-36H-64V-8H-84ZM-79-25-72-32M-79-17-68-28M-72-15-68-19" stroke="url(#menu-ink)" stroke-width="2.5" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+      <text x="-76" y="3" font-size="8">Mirror</text>
+      <g transform="translate(-64 32)" fill="#ebeff1">
+        <circle r="15"/><circle r="7" fill="#173e42"/>
+        <path d="M-11-11 11 11M-11 11 11-11M-3-12H3M-3-9H3" stroke="#173e42" stroke-width="1.6"/>
+        <circle cx="-6" r="4"/>
+      </g>
+      <text x="-68" y="54" font-size="8.2">Action<tspan x="-68" dy="9">Menu</tspan></text>
+      <g transform="translate(66 33)" stroke="url(#menu-ink)" stroke-width="4.8" fill="none" stroke-linecap="round">
+        <circle cy="-12" r="3.2" stroke="white" stroke-width="3"/>
+        <path d="M-13-4H13M0-3V5L-4 15M0 5 4 15"/>
+      </g>
+      <text x="66" y="58">Avatar</text>
+      <g transform="translate(27 70)" fill="none" stroke="#d0d5d5" stroke-width="2.5" stroke-linecap="round">
+        <rect x="-6" y="-16" width="12" height="22" rx="6"/>
+        <path d="M-11-4V-1a11 11 0 0 0 22 0V-4M0 10V16M-6 16H6"/>
+        <path d="M-13 14 13-12" stroke="#ff5757" stroke-width="3"/>
+      </g>
+      <text x="28" y="98">Mic</text>
+      <use href="#menu-osc" transform="translate(-25 70) rotate(2) scale(.88)"/>
+      <text x="-26" y="96" font-size="12" font-weight="700" paint-order="stroke" stroke="#10474c" stroke-width="1.7">OSC</text>
+    </g>
+    <!-- OSC -->
+    <g transform="translate(688 112)">
+      <use href="#menu-disc"/>
+      <use href="#menu-spoke" transform="rotate(45)"/>
+      <use href="#menu-spoke" transform="rotate(315)"/>
+      <use href="#menu-hub"/>
+      <path class="osc-target" transform="rotate(180)" d="M-29.7-29.7L-77.07-77.07A109 109 0 0 1 77.07-77.07L29.7-29.7A42 42 0 0 0-29.7-29.7Z"/>
+      <path d="M-14-85 0-98V-91Q22-89 10-67Q12-82 0-82V-75Z" fill="url(#menu-ink)"/>
+      <text y="-54">Back</text>
+      <circle cx="-79" cy="-16" r="5"/>
+      <path d="M-88-1Q-87-10-79-8Q-72-6-69-16M-79-7-82 12" fill="none" stroke="white" stroke-width="4.3" stroke-linecap="round"/>
+      <circle cx="-70" cy="5" r="10" fill="url(#menu-ink)" stroke="#184046"/>
+      <path d="M-73 1a5 5 0 1 0 6 0M-70-1V5" fill="none" stroke="#283841" stroke-width="1.8" stroke-linecap="round"/>
+      <text x="-76" y="26" font-size="9">Reset Config</text>
+      <use href="#menu-osc" transform="translate(76 -5) rotate(2)"/>
+      <text x="76" y="25">OSC Debug</text>
+      <rect x="-23" y="55" width="46" height="28" rx="10" fill="#11616a" stroke="white" stroke-width="3"/>
+      <rect x="0" y="58" width="20" height="22" rx="7" fill="url(#menu-ink)"/>
+      <text y="99" font-size="13" font-weight="700" paint-order="stroke" stroke="#10474c" stroke-width="1.7">Enabled</text>
+    </g>
+  </g>
+</svg>
