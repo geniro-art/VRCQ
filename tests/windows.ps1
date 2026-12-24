@@ -23,14 +23,20 @@ function Send-VrcqTestMessage([string]$Address, [string]$Tag, [string]$Argument)
     elseif ($Argument) { $data += ConvertTo-VrcqOscString $Argument }
     [void]$peer.Send($data, $data.Length, '127.0.0.1', 9001)
 }
-function Test-VrcqSampleButton([string]$Name, [int[]]$Values) {
-    $button = Wait-VrcqElement $Name -Button
+# A button with a pressed state is a toggle to UI Automation.
+function Invoke-VrcqButton($Button) {
     $pattern = $null
-    if ($button.TryGetCurrentPattern([Windows.Automation.TogglePattern]::Pattern, [ref]$pattern)) {
+    if ($Button.TryGetCurrentPattern([Windows.Automation.TogglePattern]::Pattern, [ref]$pattern)) {
         $pattern.Toggle()
     } else {
-        $button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+        $Button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
     }
+}
+function Test-VrcqSampleButton([string]$Name, [int[]]$Values, [switch]$Toggle) {
+    Invoke-VrcqButton (Wait-VrcqElement $Name -Button -Toggle:$Toggle)
+    Test-VrcqSampleValues $Name $Values
+}
+function Test-VrcqSampleValues([string]$Name, [int[]]$Values) {
     $from = [Net.IPEndPoint]::new([Net.IPAddress]::Loopback, 0)
     foreach ($value in $Values) {
         $packet = $peer.Receive([ref]$from)
@@ -106,9 +112,13 @@ function Test-VrcqAvatarPage {
     [void](Wait-VrcqElement 'Chatbox message')
     [void](Wait-VrcqElement 'Sync typing')
     [void](Wait-VrcqElement 'Send draft' -Button)
-    [void](Wait-VrcqElement 'Axes, eyes & trackers' -Button)
-    [void](Wait-VrcqElement 'Eyes' -Button)
-    [void](Wait-VrcqElement 'Trackers' -Button)
+    # The input columns start folded.
+    $inputs = Wait-VrcqElement 'Axes, eyes & trackers' -Button
+    $inputs.GetCurrentPattern([Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+    foreach ($name in @('Axes', 'Eyes', 'Trackers')) {
+        [void](Wait-VrcqElement ($name + ' ' + [char]0xb7 + ' Compass controls') -Button)
+    }
+    $inputs.GetCurrentPattern([Windows.Automation.ExpandCollapsePattern]::Pattern).Collapse()
     [void](Wait-VrcqElement 'Parameters')
     (Wait-VrcqElement 'Gimmicks' -Button).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
 }
@@ -291,8 +301,7 @@ try {
         [void](Wait-VrcqElement 'Test lamp')
         Send-VrcqTestMessage '/avatar/parameters/Basic/Hold' ',F'
         [void](Wait-VrcqElement 'Pick up')
-        $toggle = Wait-VrcqElement 'OFF'
-        $toggle.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+        Invoke-VrcqButton (Wait-VrcqElement 'OFF' -Button)
         $from = [Net.IPEndPoint]::new([Net.IPAddress]::Loopback, 0)
         $packet = $peer.Receive([ref]$from)
         [byte[]]$expected = (ConvertTo-VrcqOscString $path) + (ConvertTo-VrcqOscString ',T')
@@ -313,12 +322,14 @@ try {
         Test-VrcqSampleButton 'Raise' @(2)
         Test-VrcqSampleButton 'Use' @(4,2)
         Test-VrcqSampleButton 'Refill' @(5,2)
-        Test-VrcqSampleButton 'Sample' @(0)
-        Test-VrcqSampleButton 'Sample' @()
+        # The heading has the same name as its switch.
+        Test-VrcqSampleButton 'Sample' @(0) -Toggle
+        Test-VrcqSampleButton 'Sample' @() -Toggle
         Start-Sleep -Milliseconds 250
         Test-VrcqSampleButton 'Use' @(3,1)
         Send-VrcqTestMessage '/avatar/change' ',s' 'avtr_00000000-0000-4000-8000-000000000003'
         [void](Wait-VrcqElement 'No matching controls')
+        Test-VrcqSampleValues 'Avatar change releases' @(0)
         Write-Output 'PASS sample modifier, pulses, release and profile switch'
         Test-VrcqMcp
     }
