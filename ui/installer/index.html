@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>VRCQ Installer</title>
+<title>VRCQ Setup</title>
 <style>
 /* VRCQ palette, orange accent and system theme, without window effects. Keep
    the colors in sync with ui/style.css and ui/appearance.ts. */
@@ -96,6 +96,8 @@ select:focus-visible,select:open{box-shadow:inset 0 0 0 1px var(--stroke)}
 #change:hover:enabled{background:var(--well)}
 #change:disabled{color:inherit;opacity:.6}
 #options:has(select:open) #location{opacity:0;pointer-events:none}
+[data-mode=remove] :is(.field,#install svg){display:none!important}
+[data-mode=remove] #options{min-height:0}
 #status{min-height:42px;display:grid;align-content:center;margin:12px 0 0;text-align:center}
 #status.warn{color:var(--warn)}
 #install{width:100%;height:48px;margin-top:22px;border-radius:12px;gap:9px;font-size:15px;font-weight:650;letter-spacing:.1px;

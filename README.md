@@ -127,7 +127,7 @@ python tools/package.py
 
 | 用途 | WSL のコマンド | 出力先 |
 | --- | --- | --- |
-| BOOTH 配布 | `pnpm run booth` | `build/booth/VRCQ-Installer.exe` |
+| インストーラーの動作確認（署名なし） | `pnpm run build:windows --setup` | `build/setup/VRCQ-Setup.exe` |
 | 本体の動作確認・ローカル配置 | `pnpm run build:windows` | `build/vrcq/` |
 | ZIP と Emotes サンプルの確認 | `pnpm run build:windows --archives` | `build/archives/v<バージョン>/` |
 | GitHub Releases 向けの署名付き配布版 | `pnpm run release` | `build/release/v<バージョン>/` |
@@ -136,13 +136,13 @@ python tools/package.py
 
 ディスクの空きを増やすには `cargo clean` で `build/work/cargo/` のコンパイル結果を削除できる。上記の成果物は残る。次回のビルドでは依存ライブラリも再コンパイルする。
 
-#### BOOTH 向けのオンラインインストーラー
+#### インストーラー
 
-**`VRCQ-Installer.exe` だけ**を配布する。署名鍵や NSIS は不要。MIT ライセンスと依存ライブラリの表記は圧縮して内蔵され、画面下の「ライセンス: MIT」からオフラインでも読める。
+配布するインストーラーは **`VRCQ-Setup.exe` の 1 つだけ**。GitHub Releases と BOOTH に同じファイルを置く。開くと VRCQ の画面が表示され、同梱した版はオフラインでもインストールできる。オンラインでは [GitHub Releases](https://github.com/geniro-art/VRCQ/releases) の正式版も選択でき、サイズと SHA-256 を照合して実行する。BOOTH のファイルを差し替えなくても新しい版を選べる。表示言語の初期値は Windows が日本語なら日本語、それ以外は English。ライセンスの表記は内蔵され、画面下の「ライセンス: MIT」から読める。
 
-起動時とバージョン欄を開いたときに [GitHub Releases](https://github.com/geniro-art/VRCQ/releases) の正式版を確認する。表示言語の初期値は Windows が日本語なら日本語、それ以外は English。インストールを開始すると選択した版の `VRCQ-Setup.exe` を取得し、サイズと SHA-256 を照合して実行する。インストールには WebView2 とインターネット接続が必要。
+アンインストールも同じ画面で行う。`/S` を付けると画面を出さずに処理する。アプリ内の更新もこの方法を使う。
 
-更新履歴は GitHub Releases に記載する。新しい正式版も同じ形式で公開すれば、BOOTH のファイルを差し替えずに選択肢に追加できる。Windows で `.\tests\installer.ps1 -Installer .\build\booth\VRCQ-Installer.exe` を実行すると、一時フォルダーで単体起動とバージョン取得、ライセンスの表示を確認できる。本体はインストールしない。
+`pnpm run build:windows --setup` で署名なしの確認用ファイルを作り、Windows で `.\tests\installer.ps1 -Installer .\build\setup\VRCQ-Setup.exe` を実行すると、一時フォルダーで起動、バージョン取得、ライセンスの表示を確認できる。本体はインストールしない。
 
 #### GitHub Releases 向けの配布物
 
@@ -154,7 +154,7 @@ WSL のビルド環境と Chromium に加えて、NSIS 3 と minisign が必要�
 
 | ファイル | 用途 |
 | --- | --- |
-| `VRCQ-Setup.exe` | Windows x64 用インストーラー。Bloom・longrun の設定と撮影の作例を同梱 |
+| `VRCQ-Setup.exe` | Windows x64 用インストーラー。BOOTH でも同じファイルを配布する。Bloom・longrun の設定と撮影の作例を同梱 |
 | `latest.json`、`latest.json.sig`、`VRCQ-Setup.exe.sig` | 更新情報と minisign 署名（Base64） |
 | `VRCQ.zip` | Windows 本体、Bloom・longrun 設定、導入ガイド、撮影の作例 |
 | `VRCQ-Windows.zip` | デスクトップ単体版。ガイドと撮影の作例を同梱 |

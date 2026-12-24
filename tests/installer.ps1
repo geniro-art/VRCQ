@@ -5,25 +5,33 @@ Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new()
 $work = Join-Path ([IO.Path]::GetTempPath()) ('VRCQ install test ' + [guid]::NewGuid().ToString('N'))
-$exe = Join-Path $work 'VRCQ-Installer.exe'
+$exe = Join-Path $work 'VRCQ-Setup.exe'
+$setup = $null
 $process = $null
 try {
     [void][IO.Directory]::CreateDirectory($work)
     Copy-Item -LiteralPath $Installer -Destination $exe
     $version = [Diagnostics.FileVersionInfo]::GetVersionInfo($exe)
-    if ($version.OriginalFilename -ne 'VRCQ-Installer.exe') { throw 'Invalid version resource' }
+    if ($version.FileDescription -ne 'VRCQ Setup') { throw 'Invalid version resource' }
     $info = [Diagnostics.ProcessStartInfo]::new($exe)
     $info.WorkingDirectory = $work
     $info.UseShellExecute = $false
     $info.EnvironmentVariables['LOCALAPPDATA'] = $work
     $info.EnvironmentVariables['WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS'] = '--force-renderer-accessibility --disable-background-networking --disable-sync --no-first-run'
-    $process = [Diagnostics.Process]::Start($info)
+    $setup = [Diagnostics.Process]::Start($info)
     $until = [DateTime]::UtcNow.AddSeconds(25)
     $button = $null
+    $ready = $false
     do {
         Start-Sleep -Milliseconds 250
+        if ($setup.HasExited) { throw "Setup exited early $($setup.ExitCode)" }
+        if (!$process) {
+            # Setup opens its embedded window as a child process.
+            $child = Get-CimInstance Win32_Process -Filter "ParentProcessId=$($setup.Id)" | Select-Object -First 1
+            if (!$child) { continue }
+            $process = [Diagnostics.Process]::GetProcessById($child.ProcessId)
+        }
         $process.Refresh()
-        if ($process.HasExited) { throw "Selector exited early $($process.ExitCode)" }
         if (!$process.MainWindowHandle) { continue }
         $window = [Windows.Automation.AutomationElement]::FromHandle($process.MainWindowHandle)
         $elements = $window.FindAll([Windows.Automation.TreeScope]::Descendants, [Windows.Automation.Condition]::TrueCondition)
@@ -31,11 +39,13 @@ try {
             $_.Current.ControlType -eq [Windows.Automation.ControlType]::Button -and
             $_.Current.IsEnabled -and $_.Current.Name -match 'v\d+\.\d+\.\d+'
         } | Select-Object -First 1
-    } until ($button -or [DateTime]::UtcNow -ge $until)
-    $labels = @($elements | ForEach-Object { if ($_.Current.Name) { $_.Current.Name } })
+        # The accessibility tree fills in gradually while the page loads.
+        $labels = @($elements | ForEach-Object { if ($_.Current.Name) { $_.Current.Name } })
+        $menus = @($elements | Where-Object { $_.Current.ControlType -eq [Windows.Automation.ControlType]::ComboBox })
+        $ready = $button -and $menus.Count -eq 2 -and ($labels -match 'VRChat Inc\.')
+    } until ($ready -or [DateTime]::UtcNow -ge $until)
     $labels
-    $menus = @($elements | Where-Object { $_.Current.ControlType -eq [Windows.Automation.ControlType]::ComboBox })
-    if (!$button -or $menus.Count -ne 2 -or !($labels -match 'VRChat Inc\.')) {
+    if (!$ready) {
         throw 'Expected a version on the install button, language picker and unofficial notice'
     }
     $licenses = $elements | Where-Object {
@@ -60,12 +70,18 @@ try {
     if ($text -notmatch 'MIT License' -or $text -notmatch 'Third-party notices for Windows x64') {
         throw 'Expected embedded MIT license and third-party notices'
     }
-    Write-Output "PASS BOOTH installer $($version.ProductVersion)"
+    Write-Output "PASS installer $($version.ProductVersion)"
 } finally {
     if ($process -and !$process.HasExited) {
         [void]$process.CloseMainWindow()
         if (!$process.WaitForExit(5000)) { $process.Kill(); $process.WaitForExit() }
     }
-    Start-Sleep -Milliseconds 900
-    if (Test-Path -LiteralPath $work) { Remove-Item -LiteralPath $work -Recurse -Force }
+    if ($setup -and !$setup.WaitForExit(5000)) { $setup.Kill(); $setup.WaitForExit() }
+    # WebView2 releases its profile shortly after the window closes.
+    foreach ($attempt in 1..20) {
+        Start-Sleep -Milliseconds 400
+        Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
+        if (!(Test-Path -LiteralPath $work)) { break }
+    }
+    if (Test-Path -LiteralPath $work) { Write-Warning "Remove $work" }
 }

@@ -99,7 +99,7 @@ fn main() {
     let quad = version.replace('.', ",") + ",0";
     for (bin, description, filename) in [
         ("vrcq", "VRCQ", "VRCQ.exe"),
-        ("vrcq-installer", "VRCQ Installer", "VRCQ-Installer.exe"),
+        ("vrcq-installer", "VRCQ Setup", "VRCQ-Installer.exe"),
     ] {
         let rc = format!(
             r#"1 ICON "app.ico"

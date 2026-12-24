@@ -10,7 +10,6 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "build:windows": "bash tools/windows.sh",
-    "booth": "bash tools/windows.sh --booth",
     "release": "cargo fmt --all -- --check && pnpm test && cargo test --locked -- --ignored && pnpm run build:windows --release",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.tests.json",
     "dev": "pnpm build && concurrently -k \"tsc -p tsconfig.json --watch --preserveWatchOutput\" \"pnpm preview\"",

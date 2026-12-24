@@ -187,7 +187,46 @@ try {
   await install.click()
   assert.deepEqual(await last(),{action:'open'})
   assert.deepEqual(errors, [])
-  console.log('PASS installer offline licenses, language defaults, version refresh, downgrade, network retry, SVG progress and launch')
+
+  // The bundled version stays available without a connection.
+  const offline = await open('ja-JP')
+  await offline.evaluate(data => window.catalog(data), {...fresh,versions:['0.0.5'],movable:['0.0.5'],online:false})
+  assert.ok(await offline.locator('#install').isEnabled())
+  assert.match(await offline.locator('#status').innerText(), /オフライン/)
+  assert.ok(!await offline.locator('#status').evaluate(el => el.classList.contains('warn')))
+  await offline.close()
+
+  const removal = {folder:standard,version:'0.0.5',language:'ja',start:false}
+  const remove = await open('en-US')
+  const button = remove.locator('#install')
+  const sent = async () => JSON.parse((await remove.locator('body').getAttribute('data-request'))!)
+  const shot = (name:string) => dir ? remove.screenshot({path:dir+'/'+name+'.png',animations:'disabled'}) : undefined
+  await remove.evaluate(data => window.removal(data), removal)
+  assert.match(await remove.locator('h1').innerText(), /アンインストール/)
+  assert.equal(await remove.locator('#folder').textContent(),standard)
+  assert.equal(await remove.locator('select:visible,#change:visible,#install svg:visible').count(),0)
+  assert.deepEqual(await sent(),{action:'list'})
+  await shot('uninstall')
+  await button.click()
+  assert.deepEqual(await sent(),{action:'uninstall'})
+  assert.ok(await button.isDisabled())
+  await remove.evaluate(() => window.failed('used'))
+  assert.match(await remove.locator('#status').innerText(), /使用中/)
+  await remove.setViewportSize({width:430,height:540})
+  await button.click()
+  await remove.evaluate(() => window.removed())
+  assert.ok(await remove.evaluate(() => document.body.scrollHeight <= innerHeight))
+  await shot('uninstalled')
+  await button.click()
+  assert.deepEqual(await sent(),{action:'close'})
+  await remove.close()
+  // Settings already asked, so the window starts at once.
+  const direct = await open('en-US')
+  await direct.evaluate(data => window.removal(data), {...removal,language:'',start:true})
+  assert.deepEqual(JSON.parse((await direct.locator('body').getAttribute('data-request'))!),{action:'uninstall'})
+  assert.equal(await direct.locator('h1').innerText(),'Removing VRCQ')
+  await direct.close()
+  console.log('PASS installer offline licenses, uninstall, language defaults, version refresh, downgrade, network retry, SVG progress and launch')
 } finally {
   await browser.close()
 }

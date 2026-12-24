@@ -33,24 +33,30 @@ def sign(path: Path, comment: str, key: Path) -> str:
     return signature
 
 
-def build(out: Path, version: str, icon: Path) -> list[str]:
+def compile(out: Path, version: str, icon: Path, window: Path) -> None:
+    subprocess.run(
+        [
+            "makensis",
+            "-V2",
+            "-WX",
+            f"-DVERSION={version}",
+            f"-DSOURCE={out}",
+            f"-DOUTPUT={out / SETUP}",
+            f"-DICON={icon}",
+            f"-DWINDOW={window}",
+            TOOLS / "installer.nsi",
+        ],
+        check=True,
+    )
+
+
+def build(out: Path, version: str, icon: Path, window: Path) -> list[str]:
     key = Path(
         os.environ.get("VRCQ_SIGNING_KEY", "~/.config/vrcq/update.key")
     ).expanduser()
     if not key.is_file():
         raise SystemExit("Set VRCQ_SIGNING_KEY to the VRCQ release key file")
-    subprocess.run(
-        [
-            "makensis",
-            "-V2",
-            f"-DVERSION={version}",
-            f"-DSOURCE={out}",
-            f"-DOUTPUT={out / SETUP}",
-            f"-DICON={icon}",
-            TOOLS / "installer.nsi",
-        ],
-        check=True,
-    )
+    compile(out, version, icon, window)
     url = f"https://github.com/{REPOSITORY}/releases/download/v{version}/{SETUP}"
     signature = sign(out / SETUP, f"VRCQ {version} {PLATFORM}", key)
     manifest = {

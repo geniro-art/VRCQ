@@ -1,4 +1,4 @@
-"""Build the local desktop, unsigned archives or a signed release independently."""
+"""Build the local desktop, an unsigned setup, archives or a signed release."""
 
 from __future__ import annotations
 from pathlib import Path
@@ -28,6 +28,7 @@ VERSION = tomllib.loads((ROOT / "Cargo.toml").read_text(encoding="utf-8"))["pack
 ]
 RELEASE = BUILD / "release" / f"v{VERSION}"
 ARCHIVES = BUILD / "archives" / f"v{VERSION}"
+SETUP = BUILD / "setup"
 EXE = CARGO / notices.TARGET / "release/vrcq.exe"
 STAMP = (2026, 12, 20, 0, 0, 0)
 PROFILES = ("Bloom.vrcq.json", "Longrun.vrcq.json")
@@ -226,6 +227,15 @@ def desktop_profiles(out):
     return profiles
 
 
+def setup_inputs():
+    import window  # It shares the paths defined here.
+
+    # Select the icon used by this executable even with multiple Cargo profiles.
+    binary = EXE.read_bytes()
+    icons = (EXE.parent / "build").glob("vrcq-*/out/app.ico")
+    return next(p for p in icons if p.read_bytes()[22:] in binary), window.build()
+
+
 def package_archives(stage, signed):
     base = desktop_files(stage)
     profiles = desktop_profiles(stage)
@@ -245,11 +255,7 @@ def package_archives(stage, signed):
         "VRCQ-Emotes.unitypackage",
     ]
     if signed:
-        # Select the icon used by this executable even with multiple Cargo profiles.
-        binary = EXE.read_bytes()
-        icons = (EXE.parent / "build").glob("vrcq-*/out/app.ico")
-        icon = next(p for p in icons if p.read_bytes()[22:] in binary)
-        archives.extend(installer.build(stage, VERSION, icon))
+        archives.extend(installer.build(stage, VERSION, *setup_inputs()))
         subprocess.run(
             [
                 "cargo",
@@ -269,8 +275,8 @@ def package_archives(stage, signed):
 
 def main():
     args = sys.argv[1:]
-    if args not in ([], ["--archives"], ["--installer"]):
-        raise SystemExit("usage: package.py [--archives|--installer]")
+    if args not in ([], ["--archives"], ["--setup"], ["--installer"]):
+        raise SystemExit("usage: package.py [--archives|--setup|--installer]")
     validate_build()
     if not args:
         DESKTOP.mkdir(parents=True, exist_ok=True)
@@ -280,6 +286,15 @@ def main():
         print(f"Ready: {DESKTOP.relative_to(ROOT)}")
         return
     with TemporaryDirectory(dir=BUILD / "work") as temp:
+        if args == ["--setup"]:
+            stage = Path(temp)
+            desktop_files(stage)
+            desktop_profiles(stage)
+            installer.compile(stage, VERSION, *setup_inputs())
+            SETUP.mkdir(exist_ok=True)
+            (stage / installer.SETUP).replace(SETUP / installer.SETUP)
+            print(f"Ready: {(SETUP / installer.SETUP).relative_to(ROOT)} (unsigned)")
+            return
         package_archives(Path(temp), signed=args == ["--installer"])
 
 

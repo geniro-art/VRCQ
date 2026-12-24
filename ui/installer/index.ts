@@ -22,6 +22,7 @@
   let stage: Stage = 'ready'
   let error = ''
   let confirmed = false
+  let removing: InstallerRemoval | undefined
 
   // The packaged file contains all notices. Inflate them only when requested.
   licenses.hidden = !notices
@@ -82,13 +83,13 @@
 
   function location() {
     const movable = !!catalog?.movable.includes(target)
-    const path = catalog?.current || (movable && folder) || catalog?.standard || ''
+    const path = removing?.folder || catalog?.current || (movable && folder) || catalog?.standard || ''
     const label = document.querySelector<HTMLElement>('#folder')!
     text('#folder bdi',path)
     label.title = path ? t('インストール先','Install location') + ': ' + path : ''
     change.textContent = t('変更','Change')
     change.setAttribute('aria-label',t('インストール先を変更','Change install location'))
-    change.hidden = !catalog || !!catalog.current
+    change.hidden = !!removing || !catalog || !!catalog.current
     change.disabled = stage !== 'ready' || !movable
     change.title = target && !movable ? t('このバージョンの保存先は変更できません','This version cannot be installed elsewhere') : ''
   }
@@ -103,17 +104,25 @@
       start:t('セットアップを起動できませんでした。','Could not start setup.'),
       install:t('インストールを確認できませんでした。再試行してください。','Could not confirm installation. Please try again.'),
       language:t('言語を保存できませんでした。起動後に「設定 → 一般」で変更できます。','Language was left unchanged. Set it in Settings → General after launch.'),
+      used:t('VRCQ が使用中です。VRCQ と接続中の MCP クライアントを閉じて再試行してください。','VRCQ is in use. Close it and any connected MCP client, then retry.'),
+      remove:t('アンインストーラーを起動できませんでした。','Could not start the uninstaller.'),
       open:t('スタートメニューから VRCQ を起動してください。','Open VRCQ from the Start menu.')
     }
     if (error) return errors[error] || errors.install
+    if (removing) {
+      if (stage === 'complete') return t('設定と操作プロファイルはこの PC に残しています。','Your settings and control profiles are still on this PC.')
+      if (stage === 'list') return t('VRCQ を閉じて削除しています…','Closing and removing VRCQ…')
+      return t('自動起動も解除します。設定と操作プロファイルは残ります。','This also turns off automatic startup. Settings and control profiles stay.')
+    }
     if (stage === 'list') return t('公開中のバージョンを確認しています…','Checking available versions…')
     if (stage === 'complete') return t('次回からはスタートメニューで VRCQ を開けます。','You can now open VRCQ from the Start menu.')
     if (stage === 'install') return t('インストールが終わるまでお待ちください。','Please wait for installation to finish.')
     if (stage === 'prepare') return t('インストールの準備をしています。','Preparing the installation.')
     if (stage === 'download') return t('GitHub から選んだバージョンを取得しています。','Fetching the selected release from GitHub.')
     if (older()) return t('古い版に戻します。先に設定をバックアップしてください。','This replaces a newer version. Back up your settings first.')
-    if (!catalog?.online) return t('接続を確認してバージョン欄をもう一度開いてください。','Check your connection and reopen the version menu.')
-    if (!catalog.versions.length) return t('インストールできる正式版がありません。','No stable releases are available.')
+    if (!catalog?.versions.length && !catalog?.online) return t('接続を確認してバージョン欄をもう一度開いてください。','Check your connection and reopen the version menu.')
+    if (!catalog?.versions.length) return t('インストールできる正式版がありません。','No stable releases are available.')
+    if (!catalog.online) return t('オフラインです。このファイルに含まれる版をインストールできます。','You are offline. The version in this file is available.')
     if (!target) return t('バージョンを選び直してください。','Please select a version again.')
     return ''
   }
@@ -130,6 +139,17 @@
     text('#licenses span',t('ライセンス:','License:'))
     text('#license-title',t('ライセンス','Licenses'))
     document.querySelector('#close')!.setAttribute('aria-label',t('閉じる','Close'))
+    if (removing) {
+      const busy = stage === 'list'
+      text('h1', done ? t('アンインストール完了','VRCQ was removed') : busy ? t('アンインストール中','Removing VRCQ') : t('VRCQ をアンインストール','Uninstall VRCQ'))
+      text('#summary', removing.version ? 'VRCQ v' + removing.version : 'Windows x64')
+      location()
+      status.classList.toggle('warn', !!error)
+      status.textContent = hint()
+      install.disabled = busy
+      text('#install span', done ? t('閉じる','Close') : busy ? t('処理中…','Working…') : t('アンインストール','Uninstall'))
+      return
+    }
     const title = done ? t('インストール完了', 'Installation complete') :
       active ? t('インストール中', 'Installing VRCQ') : t('VRCQ セットアップ', 'VRCQ Setup')
     text('h1', title)
@@ -153,7 +173,7 @@
         step.querySelector('span')!.textContent = labels[i]
       })
     }
-    status.classList.toggle('warn', !!error || (stage === 'ready' && (older() || !catalog?.online)))
+    status.classList.toggle('warn', !!error || (stage === 'ready' && (older() || !catalog?.versions.length)))
     status.textContent = hint()
     install.disabled = !done && (stage !== 'ready' || !target)
     let action = t(tag ? tag + ' をインストール' : 'インストール', ('Install ' + tag).trim())
@@ -199,6 +219,21 @@
   window.preparing = () => { stage = 'prepare'; progress(68); render() }
   window.installing = () => { stage = 'install'; progress(82); render() }
   window.complete = saved => { stage = 'complete'; error = saved ? '' : 'language'; progress(100); render() }
+  function remove() {
+    stage = 'list'
+    error = ''
+    render()
+    send({action:'uninstall'})
+  }
+  window.removal = data => {
+    removing = data
+    document.body.dataset.mode = 'remove'
+    if (data.language === 'ja' || data.language === 'en') language.value = data.language
+    stage = 'ready'
+    if (data.start) remove()
+    else render()
+  }
+  window.removed = () => { stage = 'complete'; error = ''; render() }
   window.failed = code => {
     error = code
     if (stage !== 'complete') {
@@ -232,6 +267,11 @@
   language.onchange = render
   change.onclick = () => send({action:'browse'})
   install.onclick = () => {
+    if (removing) {
+      if (stage === 'complete') send({action:'close'})
+      else if (stage === 'ready') remove()
+      return
+    }
     if (stage === 'complete') { send({action:'open'}); return }
     if (stage !== 'ready' || !target) return
     if (older() && !confirmed) {

@@ -1,4 +1,7 @@
-use super::{catalog::Package, folder, http, logo, running};
+use super::{
+    catalog::{self, Package},
+    folder, http, logo, running,
+};
 use serde::Deserialize;
 use serde_json::json;
 use std::{
@@ -7,6 +10,7 @@ use std::{
     os::windows::process::CommandExt,
     path::{Path, PathBuf},
     process::Command,
+    sync::Arc,
     thread,
 };
 use tao::{
@@ -48,7 +52,9 @@ enum Request {
     List,
     Browse,
     Install { version: String, language: String },
+    Uninstall,
     Open,
+    Close,
 }
 
 enum Message {
@@ -56,9 +62,10 @@ enum Message {
     Versions(Result<Vec<Package>>),
     Picked(Option<String>),
     Download(usize, usize),
-    Prepared(Result<Vec<u8>>, Package, String),
+    Prepared(Result<Arc<Vec<u8>>>, Package, String),
     Installing,
     Finished(Result<bool>),
+    Removed(Result<()>),
 }
 
 #[derive(PartialEq)]
@@ -110,12 +117,46 @@ fn install(
     Ok(Config::set_language(root, language).is_ok())
 }
 
+/// Run setup's uninstaller in place, so its result can be shown here.
+fn uninstall(dir: &Path) -> Result<()> {
+    let _guard = running::close()?;
+    let file = dir.join("Uninstall.exe");
+    let status = Command::new(&file)
+        .arg("/S")
+        // NSIS takes the rest of the command line, without quotes.
+        .raw_arg(format!("_?={}", dir.display()))
+        .current_dir(env::temp_dir())
+        .status()
+        .map_err(|_| "remove")?;
+    if !status.success() || dir.join(EXE).exists() {
+        return Err("used");
+    }
+    // In place, the uninstaller cannot delete itself. Keep a folder with user files.
+    let _ = std::fs::remove_file(file);
+    let _ = std::fs::remove_dir(dir);
+    Ok(())
+}
+
 pub fn run() -> std::result::Result<(), String> {
+    let mut bundled = None;
+    let mut removing = None;
+    let mut confirmed = false;
+    for arg in env::args().skip(1) {
+        if let Some(path) = arg.strip_prefix("--setup=") {
+            bundled = std::fs::read(path)
+                .ok()
+                .map(|bytes| (Package::bundled(&bytes), Arc::new(bytes)));
+        } else if let Some(path) = arg.strip_prefix("--uninstall=") {
+            removing = Some(PathBuf::from(path));
+        } else if arg == "--confirmed" {
+            confirmed = true;
+        }
+    }
     let root =
         PathBuf::from(env::var_os("LOCALAPPDATA").ok_or("LOCALAPPDATA unavailable")?).join("VRCQ");
     let event_loop = EventLoopBuilder::<Message>::with_user_event().build();
     let window = WindowBuilder::new()
-        .with_title("VRCQ Installer")
+        .with_title("VRCQ Setup")
         .with_window_icon(Icon::from_rgba(logo::pixels(), 64, 64).ok())
         .with_inner_size(LogicalSize::new(480., 570.))
         .with_min_inner_size(LogicalSize::new(430., 540.))
@@ -174,6 +215,42 @@ pub fn run() -> std::result::Result<(), String> {
             _ => return,
         };
         match message {
+            Message::Request(Request::List)
+                if phase == Phase::Ready
+                    && let Some(dir) = &removing =>
+            {
+                let language = Config::load(&root).map(|c| c.locale).unwrap_or_default();
+                let data = json!({
+                    "folder": dir, "version": installed().map(|(version, _)| version),
+                    "language": language, "start": std::mem::take(&mut confirmed),
+                });
+                let _ = web.evaluate_script(&format!("window.removal({data})"));
+            }
+            Message::Request(Request::Uninstall)
+                if phase == Phase::Ready
+                    && let Some(dir) = removing.clone() =>
+            {
+                phase = Phase::Installing;
+                let reply = proxy.clone();
+                thread::spawn(move || {
+                    let _ = reply.send_event(Message::Removed(uninstall(&dir)));
+                });
+            }
+            Message::Removed(result) => {
+                phase = if result.is_ok() {
+                    Phase::Complete
+                } else {
+                    Phase::Ready
+                };
+                let script = match result {
+                    Ok(()) => "window.removed()".into(),
+                    Err(error) => format!("window.failed({})", json!(error)),
+                };
+                let _ = web.evaluate_script(&script);
+            }
+            Message::Request(Request::Close) if phase == Phase::Complete => {
+                *flow = ControlFlow::Exit;
+            }
             Message::Request(Request::List) if phase == Phase::Ready => {
                 phase = Phase::Listing;
                 let reply = proxy.clone();
@@ -186,6 +263,9 @@ pub fn run() -> std::result::Result<(), String> {
                 let online = result.is_ok();
                 if let Ok(list) = result {
                     packages = list;
+                }
+                if let Some((package, _)) = &bundled {
+                    catalog::include(&mut packages, package.clone());
                 }
                 let standard = default_dir(&root);
                 let (installed, current) = installed().unzip();
@@ -236,10 +316,18 @@ pub fn run() -> std::result::Result<(), String> {
             {
                 phase = Phase::Preparing;
                 let reply = proxy.clone();
+                if let Some((own, bytes)) = &bundled
+                    && own.version == package.version
+                {
+                    let _ =
+                        reply.send_event(Message::Prepared(Ok(bytes.clone()), package, language));
+                    return;
+                }
                 thread::spawn(move || {
                     let result = http::download(&package, |read| {
                         let _ = reply.send_event(Message::Download(read, package.size));
                     });
+                    let result = result.map(Arc::new);
                     let _ = reply.send_event(Message::Prepared(result, package, language));
                 });
             }

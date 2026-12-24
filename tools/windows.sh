@@ -2,8 +2,8 @@
 # WSL cross-build using an already provisioned MSVC SDK.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-if (( $# > 1 )) || [[ $# == 1 && $1 != --install && $1 != --archives && $1 != --release && $1 != --booth ]]; then
-    echo "Usage: bash tools/windows.sh [--install|--archives|--release|--booth]" >&2
+if (( $# > 1 )) || [[ $# == 1 && $1 != --install && $1 != --archives && $1 != --release && $1 != --setup ]]; then
+    echo "Usage: bash tools/windows.sh [--install|--archives|--release|--setup]" >&2
     exit 2
 fi
 sdk="${VRCQ_WINSDK:-$HOME/.cache/cargo-xwin/xwin}"
@@ -14,14 +14,13 @@ export CFLAGS_x86_64_pc_windows_msvc="-imsvc$sdk/crt/include -imsvc$sdk/sdk/incl
 export CARGO_TARGET_DIR=build/work/cargo
 export CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER=lld-link
 export CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS="-C target-feature=+crt-static --remap-path-prefix=$HOME=source --remap-path-prefix=$PWD=vrcq -Lnative=$sdk/sdk/lib/um/x86_64 -Lnative=$sdk/sdk/lib/ucrt/x86_64 -Lnative=$sdk/crt/lib/x86_64"
-if [[ ${1:-} == --booth ]]; then
-    exec python3 tools/booth.py
-fi
 cargo build --release --locked --offline --target x86_64-pc-windows-msvc --bin vrcq
 if [[ ${1:-} == --release ]]; then
     exec python3 tools/package.py --installer
 elif [[ ${1:-} == --archives ]]; then
     exec python3 tools/package.py --archives
+elif [[ ${1:-} == --setup ]]; then
+    exec python3 tools/package.py --setup
 fi
 python3 tools/package.py
 # Allow a WSL MCP client to start the Windows stdio relay directly.

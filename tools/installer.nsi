@@ -3,7 +3,7 @@ RequestExecutionLevel user
 SetCompressor /SOLID lzma
 SetCompressorDictSize 8
 ManifestDPIAware true
-!include "MUI2.nsh"
+!include "LogicLib.nsh"
 !include "FileFunc.nsh"
 !include "x64.nsh"
 
@@ -17,41 +17,38 @@ VIAddVersionKey "ProductVersion" "${VERSION}"
 VIAddVersionKey "FileVersion" "${VERSION}"
 VIAddVersionKey "FileDescription" "VRCQ Setup"
 VIAddVersionKey "LegalCopyright" "VRCQ contributors"
-!define MUI_ICON "${ICON}"
-!define MUI_UNICON "${ICON}"
-!define MUI_ABORTWARNING
-!define MUI_FINISHPAGE_RUN "$INSTDIR\VRCQ.exe"
-!insertmacro MUI_PAGE_WELCOME
-!define MUI_PAGE_CUSTOMFUNCTION_PRE skipDirectory
-!insertmacro MUI_PAGE_DIRECTORY
-!insertmacro MUI_PAGE_INSTFILES
-!insertmacro MUI_PAGE_FINISH
-!define MUI_PAGE_CUSTOMFUNCTION_PRE un.skipConfirm
-!insertmacro MUI_UNPAGE_CONFIRM
-!insertmacro MUI_UNPAGE_INSTFILES
-!insertmacro MUI_LANGUAGE "English"
-!insertmacro MUI_LANGUAGE "Japanese"
+Icon "${ICON}"
+UninstallIcon "${ICON}"
+; Opening setup or the uninstaller shows VRCQ's own window. That window and
+; the in-app updater run this file again with /S, so NSIS pages never appear.
 
 !define UNINSTALL "Software\Microsoft\Windows\CurrentVersion\Uninstall\VRCQ"
 !define RUN "Software\Microsoft\Windows\CurrentVersion\Run"
 !define LINK "$SMPROGRAMS\VRCQ.lnk"
 Var Update
-Var Installed
 
 Function .onInit
   ${IfNot} ${RunningX64}
     MessageBox MB_OK|MB_ICONSTOP "VRCQ requires 64-bit Windows." /SD IDOK
     Abort
   ${EndIf}
+  ${IfNot} ${Silent}
+    InitPluginsDir
+    File "/oname=$PLUGINSDIR\VRCQ-Installer.exe" "${WINDOW}"
+    ClearErrors
+    ExecWait '"$PLUGINSDIR\VRCQ-Installer.exe" "--setup=$EXEPATH"'
+    ${If} ${Errors}
+      MessageBox MB_OK|MB_ICONSTOP "Could not open VRCQ Setup."
+    ${EndIf}
+    Quit
+  ${EndIf}
   SetShellVarContext current
   SetRegView 64
   ; Update in place. Startup entries and MCP clients refer to this folder.
-  StrCpy $Installed 0
   ReadRegStr $0 HKCU "${UNINSTALL}" "InstallLocation"
   ${If} $0 != ""
   ${AndIf} ${FileExists} "$0\VRCQ.exe"
     StrCpy $INSTDIR $0
-    StrCpy $Installed 1
   ${EndIf}
   StrCpy $Update 0
   ${GetParameters} $0
@@ -72,12 +69,6 @@ Function .onInit
       Abort
     ${EndIf}
     StrCpy $Update 1
-  ${EndIf}
-FunctionEnd
-
-Function skipDirectory
-  ${If} $Installed == 1
-    Abort
   ${EndIf}
 FunctionEnd
 
@@ -119,7 +110,6 @@ replace:
   Rename "$0" "$INSTDIR\VRCQ.exe"
 failed:
   Delete "$INSTDIR\VRCQ.next"
-  MessageBox MB_OK|MB_ICONSTOP "Could not replace VRCQ.exe. Close VRCQ and try again." /SD IDOK
   Abort
 installed:
   StrCmp $0 "" +2
@@ -131,6 +121,7 @@ installed:
   WriteRegStr HKCU "${UNINSTALL}" "DisplayIcon" "$INSTDIR\VRCQ.exe"
   WriteRegStr HKCU "${UNINSTALL}" "InstallLocation" "$INSTDIR"
   WriteRegStr HKCU "${UNINSTALL}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
+  WriteRegStr HKCU "${UNINSTALL}" "QuietUninstallString" '"$INSTDIR\Uninstall.exe" /S'
   WriteRegDWORD HKCU "${UNINSTALL}" "NoModify" 1
   WriteRegDWORD HKCU "${UNINSTALL}" "NoRepair" 1
 SectionEnd
@@ -146,19 +137,33 @@ Function .onInstFailed
   ${EndIf}
 FunctionEnd
 
-; Settings in VRCQ asks before it starts the uninstaller.
-Function un.skipConfirm
-  ${GetParameters} $0
-  ClearErrors
-  ${GetOptions} $0 "/CONFIRMED" $1
-  ${IfNot} ${Errors}
-    Abort
+Function un.onInit
+  ${IfNot} ${Silent}
+    ; Settings in VRCQ asks before it starts the uninstaller.
+    ${GetParameters} $0
+    ClearErrors
+    ${GetOptions} $0 "/CONFIRMED" $1
+    ${If} ${Errors}
+      StrCpy $1 ""
+    ${Else}
+      StrCpy $1 "--confirmed"
+    ${EndIf}
+    InitPluginsDir
+    File "/oname=$PLUGINSDIR\VRCQ-Installer.exe" "${WINDOW}"
+    SetOutPath $TEMP
+    ClearErrors
+    ExecWait '"$PLUGINSDIR\VRCQ-Installer.exe" "--uninstall=$INSTDIR" $1'
+    ${If} ${Errors}
+      MessageBox MB_OK|MB_ICONSTOP "Could not open VRCQ Setup."
+    ${EndIf}
+    Quit
   ${EndIf}
 FunctionEnd
 
 Section "Uninstall"
   SetShellVarContext current
   SetRegView 64
+  SetOutPath $TEMP
   ; The startup watcher exits once its entry is gone. Remove that first, then
   ; wait for it and for the app that opened the uninstaller.
   StrCpy $2 0
@@ -181,7 +186,6 @@ Section "Uninstall"
     ${If} $2 == 1
       WriteRegStr HKCU "${RUN}" "VRCQ" $0
     ${EndIf}
-    MessageBox MB_OK|MB_ICONSTOP "VRCQ is still in use. Close VRCQ and any MCP client connected to it, then try again." /SD IDOK
     Abort
   ${EndIf}
   DeleteRegKey HKCU "${UNINSTALL}"

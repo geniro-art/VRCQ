@@ -29,7 +29,7 @@ fn main() {
             MessageBoxW(
                 std::ptr::null_mut(),
                 text.as_ptr(),
-                w!("VRCQ Installer"),
+                w!("VRCQ Setup"),
                 MB_ICONERROR,
             );
         }

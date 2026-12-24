@@ -1,4 +1,4 @@
-"""Build the single-file BOOTH installer without the desktop release payload."""
+"""Build the setup window that VRCQ-Setup.exe embeds."""
 
 import base64
 import gzip
@@ -8,10 +8,10 @@ import subprocess
 from pathlib import Path
 
 import notices
-from package import BUILD, CARGO, ROOT, VERSION
+from package import CARGO, ROOT, VERSION
 
 
-def main():
+def build() -> Path:
     if not __debug__:
         raise SystemExit("Enable Python assertions for packaging")
     text = json.dumps(
@@ -49,15 +49,4 @@ def main():
     assert packed in binary and gzip.decompress(base64.b64decode(packed)) == text
     assert (ROOT / "ui/dist/app.js").read_bytes() not in binary
     assert all(str(p).encode() not in binary for p in (Path.home(), ROOT))
-
-    output = BUILD / "booth/VRCQ-Installer.exe"
-    output.parent.mkdir(parents=True, exist_ok=True)
-    staged = CARGO / "VRCQ-Installer.exe.new"
-    staged.write_bytes(binary)
-    staged.chmod(0o755)
-    staged.replace(output)
-    print(f"BOOTH: {output.relative_to(ROOT)} ({len(binary):,} bytes)")
-
-
-if __name__ == "__main__":
-    main()
+    return exe

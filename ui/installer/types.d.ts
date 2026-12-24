@@ -9,6 +9,13 @@ interface InstallerCatalog {
   current: string | null
   standard: string
 }
+interface InstallerRemoval {
+  folder: string
+  version: string | null
+  language: string
+  // Already confirmed in VRCQ's settings.
+  start: boolean
+}
 interface Window {
   catalog(data: InstallerCatalog): void
   chosen(folder: string): void
@@ -16,5 +23,7 @@ interface Window {
   preparing(): void
   installing(): void
   complete(saved: boolean): void
+  removal(data: InstallerRemoval): void
+  removed(): void
   failed(code: string): void
 }
