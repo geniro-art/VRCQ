@@ -8,6 +8,8 @@ interface InstallerCatalog {
   // An existing installation is always updated in place.
   current: string | null
   standard: string
+  // Saved in VRCQ's settings. Empty to follow Windows.
+  language: string
 }
 interface InstallerRemoval {
   folder: string

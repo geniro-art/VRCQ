@@ -24,7 +24,7 @@ try {
   }
   const english = await open('en-US')
   assert.equal(await english.locator('#language').inputValue(),'en')
-  await english.evaluate(() => window.catalog({versions:[],online:false,installed:null,movable:[],current:null,standard:''}))
+  await english.evaluate(() => window.catalog({versions:[],online:false,installed:null,movable:[],current:null,standard:'',language:''}))
   await english.getByRole('button',{name:'License: MIT',exact:true}).click()
   await english.locator('#terms p').first().waitFor()
   assert.equal((await english.locator('#terms p').allTextContents()).join('\n\n'),mit.trim())
@@ -54,8 +54,8 @@ try {
     assert.ok(first > bottom && last <= page.viewportSize()!.height)
   }
   const standard = 'C:\\Users\\example\\AppData\\Local\\Programs\\VRCQ'
-  const fresh = {online:true, installed:null, current:null, standard}
-  const list = {versions:['1.10.0','1.9.9','0.0.3'], movable:['1.10.0','1.9.9'], online:true, installed:'1.9.9', current:standard, standard}
+  const fresh = {online:true, installed:null, current:null, standard, language:''}
+  const list = {versions:['1.10.0','1.9.9','0.0.3'], movable:['1.10.0','1.9.9'], online:true, installed:'1.9.9', current:standard, standard, language:''}
   const change = page.locator('#change')
   const folder = page.locator('#folder')
   const reply = (data:InstallerCatalog) => page.evaluate(data => window.catalog(data), data)
@@ -195,6 +195,15 @@ try {
   assert.match(await offline.locator('#status').innerText(), /オフライン/)
   assert.ok(!await offline.locator('#status').evaluate(el => el.classList.contains('warn')))
   await offline.close()
+
+  const existing = await open('ja-JP')
+  await existing.evaluate(data => window.catalog(data), {...list,language:'en'})
+  assert.equal(await existing.locator('#language').inputValue(),'en')
+  assert.equal(await existing.locator('h1').innerText(),'VRCQ Setup')
+  await existing.locator('#language').selectOption('ja')
+  await existing.evaluate(data => window.catalog(data), {...list,language:'en'})
+  assert.equal(await existing.locator('#language').inputValue(),'ja')
+  await existing.close()
 
   const removal = {folder:standard,version:'0.0.5',language:'ja',start:false}
   const remove = await open('en-US')

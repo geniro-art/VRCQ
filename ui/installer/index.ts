@@ -22,6 +22,7 @@
   let stage: Stage = 'ready'
   let error = ''
   let confirmed = false
+  let picked = false
   let removing: InstallerRemoval | undefined
 
   // The packaged file contains all notices. Inflate them only when requested.
@@ -199,9 +200,14 @@
     render()
     send({action:'list'})
   }
+  function saved(locale:string) {
+    if (locale === 'ja' || locale === 'en') language.value = locale
+  }
   window.catalog = data => {
     if (target && !data.versions.includes(target)) target = ''
     else if (!target && !catalog?.versions.length) target = data.versions[0] || ''
+    // Reinstalling must not change the saved language unless the user picks one.
+    if (!catalog && !picked) saved(data.language)
     catalog = data
     stage = 'ready'
     render()
@@ -228,7 +234,7 @@
   window.removal = data => {
     removing = data
     document.body.dataset.mode = 'remove'
-    if (data.language === 'ja' || data.language === 'en') language.value = data.language
+    saved(data.language)
     stage = 'ready'
     if (data.start) remove()
     else render()
@@ -264,7 +270,7 @@
     else render()
     checkedOnOpen = false
   }
-  language.onchange = render
+  language.onchange = () => { picked = true; render() }
   change.onclick = () => send({action:'browse'})
   install.onclick = () => {
     if (removing) {

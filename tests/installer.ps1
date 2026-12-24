@@ -70,6 +70,9 @@ try {
     if ($text -notmatch 'MIT License' -or $text -notmatch 'Third-party notices for Windows x64') {
         throw 'Expected embedded MIT license and third-party notices'
     }
+    # Process.CloseMainWindow can pick the event loop's invisible helper window.
+    $window.GetCurrentPattern([Windows.Automation.WindowPattern]::Pattern).Close()
+    if (!$process.WaitForExit(5000) -or !$setup.WaitForExit(5000)) { throw 'The window did not close' }
     Write-Output "PASS installer $($version.ProductVersion)"
 } finally {
     if ($process -and !$process.HasExited) {

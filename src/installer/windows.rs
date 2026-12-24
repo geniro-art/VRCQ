@@ -281,6 +281,7 @@ pub fn run() -> std::result::Result<(), String> {
                 let data = json!({
                     "versions": versions, "movable": movable, "online": online,
                     "installed": installed, "current": current, "standard": standard,
+                    "language": Config::load(&root).map(|c| c.locale).unwrap_or_default(),
                 });
                 let _ = web.evaluate_script(&format!("window.catalog({data})"));
             }
