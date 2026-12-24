@@ -1,0 +1,128 @@
+// Avatar gimmicks: one group per profile, painted in place between rebuilds.
+function oscGuide(){
+ const steps=[t('オプション','Options'),'OSC',t('Enabled をオン','Turn on Enabled')]
+ return `<section class="osc-guide">
+   <h1>${t('VRChat で OSC を有効にする','Enable OSC in VRChat')}</h1>
+   <p>${t('デスクトップ <kbd>R</kbd>　 ·　 VR メニューボタン長押し','Desktop <kbd>R</kbd>　 ·　 VR Hold the menu button')}</p>
+   <div class="osc-route">
+     ${$('#osc-menus').innerHTML}
+     <ol>${steps.map((label,i)=>`<li><span aria-hidden="true">${i+1}</span>${label}</li>`).join('')}</ol>
+   </div>
+ </section>`
+}
+
+const welcome='<div id="welcome" class="links"></div>'
+function emptyDeck(){
+ const title=t('操作が見つかりません','No matching controls')
+ const discover=state.hasExpressions?btn('go:expressions',t('Expression Menuを開く','Open Expression Menu'),'primary'):''
+ return `<div class="empty">${welcome}<h1>${title}</h1>${discover?`<div class="row">${discover}</div>`:''}</div>`
+}
+
+function longrunSwitch(){
+ const on=state.longrunEnabled
+ return btn('longrun',on?'ON':'OFF','longrun-switch',`aria-label="longrun" aria-pressed="${on}"`)
+}
+const foldedProfiles=new Set<string>()
+function toggleProfile(b:HTMLButtonElement){
+ const list=document.getElementById(b.getAttribute('aria-controls')!)!
+ const source=b.dataset.profile!
+ if(list.hidden)foldedProfiles.delete(source)
+ else foldedProfiles.add(source)
+ list.hidden=!list.hidden
+ b.setAttribute('aria-expanded',String(!list.hidden))
+}
+function deck(){
+ const {config,active}=state
+ if(!config.osc||!state.connected)return welcome
+ if(!active.length)return emptyDeck()
+ // Keep the engine's indices when grouping controls by profile.
+ const groups=new Map<string,number[]>()
+ active.forEach(({source},i)=>{
+   if(!groups.has(source))groups.set(source,[])
+   groups.get(source)!.push(i)
+ })
+ const longrun=active.find(a=>a.longrun&&a.bindings)??active.find(a=>a.longrun)
+ const notice=`<small id="cameraPause" role="status" ${state.gimmicksPausedByCamera?'':'hidden'}>${t('VRChatのカメラ使用中は専用ギミックを一時停止します。','Gimmicks are paused while the in-game camera is open.')}</small>`
+ return notice+[...groups].map(([source,indices])=>{
+   const title=source.replace(/^[^·]+ · /,'')
+   const first=active[indices[0]]
+   const single=indices.length===1&&first.control.label===title
+   const switcher=source===longrun?.source
+     ? `<div class="row">${title==='longrun'?'':'<small>longrun</small>'}${longrunSwitch()}</div>`:''
+   const showTitle=!single||first.bindings||switcher
+   const folded=showTitle&&foldedProfiles.has(source)
+   const id='profile'+indices[0]
+   const heading=showTitle?`<div class="profile-head">
+     <h2 class="grow">${btn('profile',esc(title),'ghost',`title="${esc(source)}" data-profile="${esc(source)}" aria-controls="${id}" aria-expanded="${!folded}"`)}</h2>
+     ${switcher}</div>`:''
+   const cards=indices.map(i=>{
+     const a=active[i]
+     const redundant=!!showTitle&&a.control.label===title&&(single||!!a.bindings)
+     return card(a,i,redundant)
+   }).join('')
+   return `<section class="profile tree">${heading}<div id="${id}" class="profile-list${showTitle?' tree-list':''}" ${folded?'hidden':''}>${cards}</div></section>`
+ }).join('')
+}
+
+function card({source,control:c,bindings,armed,longrun}:ActiveControl,i:number,hideName:boolean){
+ const title=esc(source+' · '+c.address)
+ const disabled=state.paused||state.gimmicksPausedByCamera||!armed?'disabled':''
+ const name=(label:string)=>label?`<h3 title="${title}">${esc(label)}</h3>`:''
+ const row=(label:string,shortcut:string,action:string,id='')=>`<div class="card row" ${id} role="group" aria-label="${esc(label||c.label)}">
+   <div class="grow">${name(label)}</div>${shortcut}${action}</div>`
+ const label=hideName?'':c.label
+ if(bindings){
+   // The rows share one engine index. Only the slot selects the action.
+   const actions=[bindings.modifier,...bindings.pulses].map((b,n)=>{
+     const action=btn('action:'+i,n===0?'OFF':t('押す','Press'),'',`aria-label="${esc(b.label)}" data-slot="${n}" ${disabled}`)
+     return row(b.label,shortcutHint(b.key,n===0),action)
+   }).join('')
+   const release=longrun?'':btn('action:'+i,t('操作を解除','Release'),'ghost',`data-slot="-1" ${disabled}`)
+   return `<div class="shortcuts tree-list" id="control${i}">
+     ${label||release?`<div class="entry">${name(label)}${release}</div>`:''}${actions}</div>`
+ }
+ const hold=c.kind==='hold'
+ const action=hold||c.kind==='toggle'
+   ? btn(hold?'':`toggle:${i}`,'','',`id="key${i}" ${disabled} ${hold?`data-hold="touch:${i}"`:''}`)
+   : `<input type="range" aria-label="${esc(c.label)}" min="${c.min}" max="${c.max}" step="${c.kind==='int'?1:'any'}" data-slider="${i}" ${disabled}><b class="num" id="value${i}"></b>`
+ return row(label,shortcutHint(c.key),action,`id="control${i}"`)
+}
+function modifierOn(bindings:NonNullable<ActiveControl['bindings']>,value:Scalar){
+ return value===bindings.modifier.value||bindings.pulses.some(p=>p.modified!=null&&p.modified===value)
+}
+function paintControls(){
+ const notice=$('#cameraPause')
+ if(notice)notice.hidden=!state.gimmicksPausedByCamera
+ const longrun=$('[data-action="longrun"]')
+ if(longrun){
+   longrun.textContent=state.longrunEnabled?'ON':'OFF'
+   longrun.setAttribute('aria-pressed',String(state.longrunEnabled))
+ }
+ state.active.forEach(({control:c,bindings,armed,longrun},i)=>{
+  const el=$('#control'+i)
+  if(!el)return
+  armed=armed&&(!longrun||state.longrunEnabled)&&!state.gimmicksPausedByCamera
+  el.querySelectorAll<HTMLInputElement|HTMLButtonElement>('button,input').forEach(b=>b.disabled=state.paused||!armed)
+  const val=state.params[c.address.slice(PREFIX.length)]
+  if(bindings){
+    const buttons=el.querySelectorAll('.card button')
+    const on=armed&&modifierOn(bindings,val)
+    buttons[0].classList.toggle('down',on)
+    buttons[0].setAttribute('aria-pressed',String(on))
+    buttons[0].textContent=on?'ON':'OFF'
+    bindings.pulses.forEach((b,n)=>buttons[n+1].classList.toggle('down',armed&&(val===b.value||(b.modified!=null&&val===b.modified))))
+    return
+  }
+  const key=$('#key'+i)
+  if(key){
+    const on=armed&&(state.held.includes(c.address)||val===true)
+    key.classList.toggle('down',on)
+    if(c.kind==='toggle')key.setAttribute('aria-pressed',String(on))
+    key.textContent=c.kind==='hold'?(on?t('押下中','Held'):t('長押し','Hold')):on?'ON':'OFF'
+  }else{
+    $('#value'+i).textContent=shortVal(val)
+    const slider=el.querySelector('input')!
+    if(slider!==document.activeElement)slider.value=String(val??c.min)
+  }
+ })
+}

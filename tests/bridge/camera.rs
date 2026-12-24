@@ -1,0 +1,285 @@
+//! Camera pause, preview preferences, flight and Spout output.
+use super::*;
+
+#[test]
+fn camera_pauses_gimmicks_without_releasing_other_inputs() {
+    let mut r = desktop_rig(true);
+    r.receive(WEAPON, Int(2));
+    r.rt.engine.sample(true, |_| false);
+    r.rt.engine.sample(true, |key| key == 2);
+    r.expect(DESKTOP, &[Int(2)]);
+    r.rt.engine.sample(true, |key| matches!(key, 1 | 2));
+    r.expect(DESKTOP, &[Int(4)]);
+    r.ok(json!({"op":"button","name":"Jump","value":true}));
+    r.expect("/input/Jump", &[Int(1)]);
+    r.receive("/usercamera/Mode", Int(1));
+    r.expect(DESKTOP, &[Int(0)]);
+    assert_eq!(r.state()["cameraOpen"], true);
+    assert!(!r.rt.engine.needs_keys());
+    let generation = r.state()["generation"].clone();
+    for mode in [2, 6, 1] {
+        r.receive("/usercamera/Mode", Int(mode));
+        r.rt.engine.sample(true, |_| panic!("Camera owns the keys"));
+        assert!(
+            r.rt.engine
+                .dispatch(&json!({"op":"touch","index":0,
+            "generation":generation,"value":1}))
+                .is_err()
+        );
+    }
+    r.receive("/usercamera/Mode", Bool(false));
+    assert_eq!(r.state()["cameraOpen"], true);
+    r.ok(json!({"op":"button","name":"Jump","value":false}));
+    r.expect("/input/Jump", &[Int(0)]);
+    r.receive("/usercamera/Mode", Int(0));
+    assert!(r.rt.engine.needs_keys());
+    r.rt.engine.sample(true, |key| key == 1);
+    r.rt.engine.sample(true, |_| false);
+    assert_eq!(
+        r.state()["tx"],
+        5,
+        "Don't fire a key held across camera close"
+    );
+    r.rt.engine.sample(true, |key| key == 1);
+    r.expect(DESKTOP, &[Int(3)]);
+}
+
+#[test]
+fn camera_pause_preference_can_change_during_a_hold() {
+    let mut r = desktop_rig(true);
+    assert_eq!(r.state()["config"]["pauseGimmicksWithCamera"], true);
+    r.ok(json!({"op":"pauseGimmicksWithCamera","value":false}));
+    assert!(!Config::load(&r.path.0).unwrap().pause_gimmicks_with_camera);
+    r.receive(WEAPON, Int(2));
+    r.rt.engine.sample(true, |_| false);
+    r.rt.engine.sample(true, |key| key == 2);
+    r.expect(DESKTOP, &[Int(2)]);
+    r.receive("/usercamera/Mode", Int(2));
+    assert_eq!(r.state()["cameraOpen"], true);
+    assert_eq!(r.state()["gimmicksPausedByCamera"], false);
+    assert!(r.rt.engine.needs_keys());
+    r.ok(json!({"op":"button","name":"Jump","value":true}));
+    r.expect("/input/Jump", &[Int(1)]);
+    r.ok(json!({"op":"pauseGimmicksWithCamera","value":true}));
+    r.expect(DESKTOP, &[Int(0)]);
+    assert_eq!(r.state()["gimmicksPausedByCamera"], true);
+    assert!(!r.rt.engine.needs_keys());
+    r.ok(json!({"op":"pauseGimmicksWithCamera","value":false}));
+    assert!(r.rt.engine.needs_keys());
+    assert_eq!(r.state()["cameraOpen"], true);
+    r.ok(json!({"op":"button","name":"Jump","value":false}));
+    r.expect("/input/Jump", &[Int(0)]);
+    r.receive("/usercamera/Mode", Int(0));
+    r.ok(json!({"op":"pauseGimmicksWithCamera","value":true}));
+    assert!(r.rt.engine.needs_keys());
+    assert!(Config::load(&r.path.0).unwrap().pause_gimmicks_with_camera);
+}
+
+#[test]
+fn camera_mode_echo_from_vrcq_alone_does_not_pause_gimmicks() {
+    let mut r = Rig::new();
+    let port = r.peer.local_addr().unwrap().port();
+    let path = "/usercamera/Mode";
+    let access = |mode: i32| {
+        let mut access = vrcq::query::Access::default();
+        access.extra.insert(path.into(), Kind::Int);
+        access.telemetry.insert(path.into(), json!([mode]));
+        access
+    };
+    r.rt.engine
+        .discovered_tree(port, Some(AV.into()), Params::new(), access(0));
+    r.rt.engine.simulation = false;
+    r.ok(json!({"op":"camera","name":"vrc_camera_mode","args":{"value":2}}));
+    r.expect(path, &[Int(2)]);
+    r.receive(path, Int(2));
+    assert_eq!(r.state()["cameraOpen"], true);
+    assert_eq!(r.state()["gimmicksPausedByCamera"], false);
+    r.rt.engine
+        .discovered_tree(port, Some(AV.into()), Params::new(), access(2));
+    assert_eq!(r.state()["gimmicksPausedByCamera"], false);
+    r.receive(path, Int(0));
+    r.receive(path, Int(2));
+    assert_eq!(r.state()["gimmicksPausedByCamera"], true);
+    r.receive(path, Int(0));
+    assert_eq!(r.state()["gimmicksPausedByCamera"], false);
+}
+
+#[test]
+fn camera_snapshot_releases_panel_hold_and_ignores_spout_preference() {
+    let mut r = Rig::new();
+    let path = "/avatar/parameters/LastnoteBloomMouseDown";
+    let port = r.peer.local_addr().unwrap().port();
+    r.ok(json!({"op":"import","value":value(BLOOM)}));
+    let discover = |r: &mut Rig, mode: i32| {
+        let mut access = vrcq::query::Access::default();
+        access
+            .telemetry
+            .insert("/usercamera/Mode".into(), json!([mode]));
+        access
+            .telemetry
+            .insert("/usercamera/Streaming".into(), json!([true]));
+        r.rt.engine.discovered_tree(
+            port,
+            Some(AV.into()),
+            [("LastnoteBloomMouseDown".into(), json!(false))].into(),
+            access,
+        );
+    };
+    discover(&mut r, 0);
+    r.touch(0, json!(true));
+    r.expect(path, &[Bool(true)]);
+    discover(&mut r, 2);
+    r.expect(path, &[Bool(false)]);
+    assert_eq!(r.state()["cameraOpen"], true);
+    r.touch(0, json!(false));
+    discover(&mut r, 0);
+    assert_eq!(r.state()["cameraOpen"], false);
+    r.receive("/usercamera/Mode", Int(1));
+    r.rt.engine.disconnected();
+    assert_eq!(r.state()["cameraOpen"], false);
+}
+
+#[test]
+fn preview_preferences_persist_without_sending_osc() {
+    let mut r = Rig::new();
+    assert_eq!(
+        r.state()["config"]["cameraPreview"],
+        json!({"edge":640,"fps":10})
+    );
+    let set = |edge, fps| json!({"op":"cameraPreview","value":{"edge":edge,"fps":fps}});
+    let initial = r.state()["tx"].clone();
+    r.ok(set(1280, 15));
+    for invalid in [set(0, 15), set(3840, 30), set(1920, 0), set(640, 120)] {
+        assert!(r.rt.engine.dispatch(&invalid).is_err());
+    }
+    let config = Config::load(&r.path.0).unwrap();
+    assert_eq!(
+        (config.camera_preview.edge, config.camera_preview.fps),
+        (1280, 15)
+    );
+    assert_eq!(
+        r.state()["config"]["cameraPreview"],
+        json!({"edge":1280,"fps":15})
+    );
+    assert_eq!(r.state()["tx"], initial);
+}
+
+fn flight_rig(already_flying: bool) -> (Rig, Value) {
+    let mut r = Rig::new();
+    let port = r.peer.local_addr().unwrap().port();
+    let mut access = vrcq::query::Access::default();
+    for (name, value) in [("Flying", already_flying), ("Streaming", true)] {
+        let path = format!("/usercamera/{name}");
+        access.extra.insert(path.clone(), Kind::Toggle);
+        access.telemetry.insert(path, json!([value]));
+    }
+    access
+        .telemetry
+        .insert("/usercamera/Mode".into(), json!([2]));
+    r.rt.engine
+        .discovered_tree(port, Some(AV.into()), Params::new(), access);
+    // Use the loopback receiver as the sole source of camera acknowledgements.
+    r.rt.engine.simulation = false;
+    let generation = r.state()["generation"].clone();
+    (r, generation)
+}
+
+#[test]
+fn camera_flight_waits_for_confirmation_and_releases_axes_before_returning_control() {
+    let (mut r, generation) = flight_rig(false);
+    let start = json!({"op":"cameraFlight","generation":generation,"action":"start"});
+    let movement = json!({"op":"cameraFlight","generation":generation,"action":"move","axes":[1,-1,0.25,-0.5]});
+    assert_eq!(r.ok(start), false);
+    r.expect("/usercamera/Flying", &[Bool(true)]);
+    assert_eq!(r.ok(movement.clone()), false);
+    assert_eq!(r.state()["tx"], 1);
+    r.receive("/usercamera/Flying", Bool(true));
+    assert_eq!(r.ok(movement.clone()), true);
+    let paths = ["Vertical", "Horizontal", "LookHorizontal", "LookVertical"];
+    for (axis, expected) in paths.into_iter().zip([1., -1., 0.25, -0.5]) {
+        r.expect(&format!("/input/{axis}"), &[Float(expected)]);
+    }
+    r.ok(movement.clone());
+    assert_eq!(r.state()["tx"], 5);
+    r.rejected(json!({"op":"axis","name":"Vertical","value":0.7}));
+    r.ok(json!({"op":"blur"}));
+    for axis in paths {
+        r.expect(&format!("/input/{axis}"), &[Float(0.)]);
+    }
+    r.expect("/usercamera/Flying", &[Bool(false)]);
+    assert_eq!(r.state()["held"], json!([]));
+    r.rejected(movement);
+}
+
+#[test]
+fn camera_flight_stops_on_loss_of_control_and_preserves_existing_flying() {
+    for reason in ["flight", "stream", "closed", "pause", "timeout", "stop"] {
+        let (mut r, generation) = flight_rig(true);
+        let start = json!({"op":"cameraFlight","generation":generation,"action":"start"});
+        let movement =
+            json!({"op":"cameraFlight","generation":generation,"action":"move","axes":[1,0,0,0]});
+        assert_eq!(r.ok(start), true);
+        r.rejected(
+            json!({"op":"cameraFlight","generation":generation,"action":"move","axes":[1,2,3,4]}),
+        );
+        r.ok(movement.clone());
+        r.expect("/input/Vertical", &[Float(1.)]);
+        match reason {
+            "flight" => r.receive("/usercamera/Flying", Bool(false)),
+            "stream" => r.receive("/usercamera/Streaming", Bool(false)),
+            "closed" => r.receive("/usercamera/Mode", Int(0)),
+            "pause" => {
+                r.ok(json!({"op":"pause","value":true}));
+            }
+            "timeout" => {
+                std::thread::sleep(Duration::from_millis(450));
+                r.rt.engine.tick();
+            }
+            _ => {
+                r.ok(json!({"op":"cameraFlight","action":"stop"}));
+            }
+        }
+        r.expect("/input/Vertical", &[Float(0.)]);
+        r.rejected(movement);
+        assert_eq!(r.state()["tx"], 2, "{reason}");
+    }
+}
+
+#[test]
+fn stream_output_defaults_on_and_syncs_only_once_per_connection() {
+    const PATH: &str = "/usercamera/Streaming";
+    let mut r = Rig::new();
+    let port = r.peer.local_addr().unwrap().port();
+    let discover = |r: &mut Rig, current: bool, avatar: &str| {
+        let mut access = vrcq::query::Access::default();
+        access.extra.insert(PATH.to_owned(), Kind::Toggle);
+        access.telemetry.insert(PATH.to_owned(), json!([current]));
+        r.rt.engine
+            .discovered_tree(port, Some(avatar.into()), Params::new(), access);
+    };
+    assert_eq!(r.state()["config"]["streamOutput"], true);
+    r.rt.engine.discovered(port, Some(AV.into()), Params::new());
+    assert_eq!(r.state()["tx"], 0);
+    r.ok(json!({"op":"pause","value":true}));
+    discover(&mut r, false, AV);
+    assert_eq!(r.state()["tx"], 0);
+    r.ok(json!({"op":"pause","value":false}));
+    r.rt.tick();
+    r.expect(PATH, &[Bool(true)]);
+    discover(&mut r, false, AV);
+    discover(&mut r, false, OTHER);
+    assert_eq!(r.state()["tx"], 1);
+    r.ok(json!({"op":"streamOutput","value":false}));
+    r.expect(PATH, &[Bool(false)]);
+    assert!(!Config::load(&r.path.0).unwrap().stream_output);
+    r.rt.engine.disconnected();
+    discover(&mut r, true, AV);
+    r.expect(PATH, &[Bool(false)]);
+    r.rt.engine.disconnected();
+    discover(&mut r, false, AV);
+    assert_eq!(r.state()["tx"], 3);
+    r.rt.engine.disconnected();
+    r.ok(json!({"op":"streamOutput","value":true}));
+    assert_eq!(r.state()["tx"], 3);
+    assert!(Config::load(&r.path.0).unwrap().stream_output);
+}

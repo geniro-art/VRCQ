@@ -91,7 +91,7 @@ stdio 対応クライアントには実行ファイルとして `VRCQ.exe` の�
 - `src/` にデスクトップ本体、`ui/` に外部アクセス不要の画面がある。実行時に Web サーバーから画面を配信する必要はない。
 - [VRCQ for Unity](https://github.com/geniro-art/vrcq-for-unity) は独立した VPM パッケージ。Unity の依存関係、テスト、リリースはリンク先で管理する。
 - `examples/Unity/` にスクリプト参照のないサンプル、`examples/Lantern.vrcq.json` に4種類の操作のうち3種類の記述例がある。個別ギミックのサンプルはアプリに埋め込まない。
-- `ui/avatar.ts` にアバター操作とパラメータ操作、`ui/tracking.ts` に軸・目線・トラッカー、`ui/camera.ts` に撮影、`ui/appearance.ts` に外観の処理がある。`tools/ui.rs` が本体とプレビューで共通の画面を組み立てる。
+- `ui/core.ts` に本体との通信と状態、`ui/app.ts` に画面遷移とイベント、`ui/deck.ts` に専用ギミック、`ui/settings.ts` に設定画面、`ui/avatar.ts` にアバター操作とパラメータ操作、`ui/tracking.ts` に軸・目線・トラッカー、`ui/camera.ts` に撮影、`ui/appearance.ts` に外観の処理がある。`tools/ui.rs` が本体とプレビューで共通の画面を組み立てる。
 - `build/` は用途別に分かれている。コンパイルの中間ファイルとテスト用の画像は `build/work/` にまとめる。
 
 ## ホットリロード付きプレビュー

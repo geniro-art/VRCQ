@@ -3,8 +3,14 @@
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use std::{fs, io};
 
+// Concatenated into one script: `core` comes first because the others may use
+// its constants while loading, and `app` comes last because it starts polling.
 pub const SCRIPTS: &[&str] = &[
+    "core",
+    "icons",
     "appearance",
+    "titlebar",
+    "deck",
     "avatar",
     "compass",
     "tracking",
@@ -14,6 +20,7 @@ pub const SCRIPTS: &[&str] = &[
     "update",
     "shortcuts",
     "connection",
+    "settings",
     "app",
 ];
 

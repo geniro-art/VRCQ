@@ -1,0 +1,246 @@
+//! The portable `.vrcq.json` format: controls, conditions and shortcuts.
+use super::*;
+
+pub fn avatar_id(s: &str) -> bool {
+    let Some(s) = s.strip_prefix("avtr_") else {
+        return false;
+    };
+    s.len() == 36
+        && s.bytes().enumerate().all(|(i, b)| {
+            if matches!(i, 8 | 13 | 18 | 23) {
+                b == b'-'
+            } else {
+                b.is_ascii_hexdigit()
+            }
+        })
+}
+pub fn param(s: &str) -> bool {
+    !s.trim().is_empty()
+        && s.len() <= 240
+        && !s.starts_with(MANIFEST_PREFIX)
+        && !s.starts_with('/')
+        && !s.chars().any(|c| c.is_control() || "*?[]{}#,".contains(c))
+}
+pub fn key_code(key: &str) -> Option<u16> {
+    match key {
+        "MouseLeft" => Some(1),
+        "MouseRight" => Some(2),
+        "MouseMiddle" => Some(4),
+        "Mouse4" => Some(5),
+        "Mouse5" => Some(6),
+        "Alt" => Some(0x12),
+        "Space" => Some(32),
+        "Q" | "E" => Some(u16::from(key.as_bytes()[0])),
+        "Digit1" | "Digit2" | "Digit3" => Some(u16::from(key.as_bytes()[5])),
+        s => s
+            .strip_prefix('F')?
+            .parse::<u16>()
+            .ok()
+            .filter(|i| (1..=12).contains(i) && s == format!("F{i}"))
+            .map(|i| 111 + i),
+    }
+}
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum Kind {
+    Hold,
+    Toggle,
+    Int,
+    Float,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Control {
+    pub label: String,
+    pub kind: Kind,
+    pub address: String,
+    #[serde(default)]
+    pub key: String,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub optional: bool,
+    #[serde(default)]
+    pub min: f32,
+    #[serde(default = "one")]
+    pub max: f32,
+}
+fn one() -> f32 {
+    1.
+}
+// Keep the same desktop-only gate for unified and legacy profiles.
+pub fn longrun_address(address: &str) -> bool {
+    matches!(
+        address.strip_prefix(PREFIX),
+        Some(
+            "LR_Desktop"
+                | "LR_SelectRifle"
+                | "LR_SelectRevolver"
+                | "LR_Holster"
+                | "LR_LeanLeft"
+                | "LR_LeanRight"
+                | "LR_LeanOffset"
+                | "LR_ScopeZoom"
+                | "LR_ZeroDown"
+                | "LR_ZeroUp"
+        )
+    )
+}
+impl Control {
+    pub(crate) fn accepts(&self, value: &Value) -> bool {
+        match self.kind {
+            Kind::Hold | Kind::Toggle => value.is_boolean(),
+            Kind::Int => value.is_i64(),
+            Kind::Float => value.is_f64(),
+        }
+    }
+
+    pub fn check(&self) -> Res<()> {
+        if self.label.trim().is_empty() || self.label.chars().count() > 64 {
+            return Err("Invalid control label".into());
+        }
+        if !self.address.strip_prefix(PREFIX).is_some_and(param) {
+            return Err("Expected a single /avatar/parameters/… address".into());
+        }
+        if !self.key.is_empty()
+            && (key_code(&self.key).is_none() || !matches!(self.kind, Kind::Hold | Kind::Toggle))
+        {
+            return Err("Unsupported key or type".into());
+        }
+        if matches!(self.kind, Kind::Int | Kind::Float)
+            && !(self.min.is_finite()
+                && self.max.is_finite()
+                && self.min < self.max
+                && self.min >= -1e6
+                && self.max <= 1e6
+                && (self.kind != Kind::Int || (self.max.fract() == 0. && self.min.fract() == 0.)))
+        {
+            return Err("Invalid slider range".into());
+        }
+        Ok(())
+    }
+}
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Manifest {
+    pub version: u32,
+    pub name: String,
+    #[serde(default)]
+    pub avatar: String,
+    #[serde(default)]
+    pub requires: Vec<String>,
+    pub controls: Vec<Control>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub bindings: BTreeMap<String, DefaultBinding>,
+}
+impl Manifest {
+    pub fn check(&self) -> Res<()> {
+        if self.version != 1 {
+            return Err("Expected VRCQ version 1".into());
+        }
+        if self.name.trim().is_empty() || self.name.chars().count() > 64 {
+            return Err("Invalid manifest name".into());
+        }
+        if !self.avatar.is_empty() && !avatar_id(&self.avatar) {
+            return Err("Invalid avatar ID".into());
+        }
+        if self.requires.len() > 64 || !self.requires.iter().all(|x| param(x)) {
+            return Err("Invalid parameter list".into());
+        }
+        if !(1..=64).contains(&self.controls.len()) {
+            return Err("Use 1–64 controls per manifest".into());
+        }
+        let mut addresses = HashSet::new();
+        for c in &self.controls {
+            c.check()?;
+            if !addresses.insert(&c.address) {
+                return Err(format!("Duplicate address: {}", c.address));
+            }
+        }
+        self.check_bindings()
+    }
+    pub fn matches(&self, avatar: &str, params: &Params) -> bool {
+        if !self.avatar.is_empty() {
+            return self.avatar == avatar;
+        }
+        self.requires.iter().all(|x| params.contains_key(x))
+    }
+    // Panel entries can be pinned or selected by avatar ID alone. Physical
+    // shortcuts must satisfy every declared condition of this profile.
+    pub(crate) fn matches_input(&self, avatar: &str, params: &Params) -> bool {
+        (self.avatar.is_empty() || self.avatar == avatar)
+            && self.requires.iter().all(|p| params.contains_key(p))
+    }
+    // A bundled profile must positively identify the avatar. Check control
+    // types when the client advertises them, including write-only controls.
+    pub(super) fn preset_matches(&self, avatar: &str, params: &Params) -> bool {
+        self.matches_input(avatar, params)
+            && self.controls.iter().all(|c| {
+                c.optional
+                    || params
+                        .get(&c.address[PREFIX.len()..])
+                        .is_none_or(|v| c.accepts(v))
+            })
+    }
+}
+
+/// A modifier or a single pulse on an integer parameter.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Binding {
+    pub label: String,
+    pub key: String,
+    pub value: i32,
+    pub modified: Option<i32>,
+}
+impl Binding {
+    pub fn key_code(&self) -> Option<u16> {
+        shortcut_code(&self.key)
+    }
+}
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Bindings {
+    pub when: String,
+    pub enabled: Vec<i32>,
+    pub rest: i32,
+    pub modifier: Binding,
+    pub pulses: Vec<Binding>,
+}
+impl Bindings {
+    pub fn keys(&self) -> impl Iterator<Item = &Binding> {
+        std::iter::once(&self.modifier).chain(&self.pulses)
+    }
+    pub(super) fn validate(&self, manifest: &Manifest, control: &Control) -> Res<()> {
+        let in_range = |value: i32| (control.min..=control.max).contains(&(value as f32));
+        let mut seen = HashSet::new();
+        let mut pulses = HashSet::new();
+        if control.kind != Kind::Int
+            || self.pulses.iter().any(|b| !pulses.insert(b.value))
+            || !manifest.requires.contains(&self.when)
+            || self.when == control.address[PREFIX.len()..]
+            || !(1..=32).contains(&self.enabled.len())
+            || !(1..=8).contains(&self.pulses.len())
+            || !in_range(0)
+            || !in_range(self.rest)
+            || self.modifier.modified.is_some()
+            || self.keys().any(|b| {
+                b.label.trim().is_empty()
+                    || b.label.chars().count() > 64
+                    || (b.key != "T" && key_code(&b.key).is_none())
+                    || !seen.insert(&b.key)
+                    || !in_range(b.value)
+                    || b.modified.is_some_and(|v| !in_range(v))
+            })
+        {
+            return Err("Invalid integer shortcuts".into());
+        }
+        Ok(())
+    }
+    pub fn available(&self, params: &Params) -> bool {
+        params
+            .get(&self.when)
+            .and_then(Value::as_i64)
+            .is_some_and(|v| self.enabled.iter().any(|&n| i64::from(n) == v))
+            && params.get("VRMode").is_none_or(|v| v == 0)
+    }
+}

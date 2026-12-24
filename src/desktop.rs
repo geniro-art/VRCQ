@@ -1,43 +1,37 @@
 mod focus;
+mod foreground;
+mod window;
+mod worker;
 use crate::{
     startup,
     update::{self, Outcome},
 };
+use foreground::Focus;
 use serde_json::{Value, json};
 use std::{
     env,
-    sync::mpsc::{self, RecvTimeoutError, Sender},
+    path::{Path, PathBuf},
     thread,
     time::{Duration, Instant},
 };
 use tao::{
     dpi::LogicalSize,
     event::{Event, WindowEvent},
-    event_loop::{ControlFlow, EventLoopBuilder, EventLoopProxy},
+    event_loop::{ControlFlow, EventLoopBuilder},
     platform::windows::{EventLoopBuilderExtWindows, WindowExtWindows},
-    window::{Icon, ResizeDirection, Theme, Window, WindowBuilder},
+    window::WindowBuilder,
 };
 use vrcq::{
-    model::{Appearance, Config, Effect, FocusKey, Res, ThemeMode},
+    model::{Appearance, Config, FocusKey, Res},
     runtime::{self, Runtime},
 };
+use window::{backdrop, icon, theme};
 use windows_sys::{
-    Win32::{
-        Foundation::{CloseHandle, HWND},
-        System::Threading::{
-            OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
-        },
-        UI::{
-            Input::KeyboardAndMouse::GetAsyncKeyState,
-            WindowsAndMessaging::{
-                GetForegroundWindow, GetWindowThreadProcessId, MB_ICONERROR, MessageBoxW,
-                SetForegroundWindow,
-            },
-        },
-    },
+    Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MessageBoxW},
     core::w,
 };
-use wry::{NewWindowResponse, WebContext, WebViewBuilder};
+use worker::{Request, Worker};
+use wry::{NewWindowResponse, WebContext, WebView, WebViewBuilder};
 
 pub fn error(text: &str) {
     let wide: Vec<u16> = text.encode_utf16().chain([0]).collect();
@@ -49,126 +43,6 @@ pub fn error(text: &str) {
             MB_ICONERROR,
         );
     }
-}
-
-#[derive(Default)]
-struct Focus {
-    window: usize,
-    pid: u32,
-    game: bool,
-}
-impl Focus {
-    // Only query the filename when the foreground process changes. No title,
-    // typed text, or system-wide keyboard hooks are used.
-    fn game(&mut self) -> bool {
-        unsafe {
-            let w = GetForegroundWindow();
-            let mut pid = 0;
-            GetWindowThreadProcessId(w, &mut pid);
-            if self.window == w as usize && self.pid == pid {
-                return self.game;
-            }
-            self.window = w as usize;
-            self.pid = pid;
-            self.game = Self::process_is_game(pid);
-            self.game
-        }
-    }
-    fn current() -> HWND {
-        unsafe { GetForegroundWindow() }
-    }
-    fn activate(window: HWND) {
-        unsafe {
-            SetForegroundWindow(window);
-        }
-    }
-    fn is_game(window: HWND) -> bool {
-        let mut pid = 0;
-        unsafe {
-            GetWindowThreadProcessId(window, &mut pid);
-        }
-        Self::process_is_game(pid)
-    }
-    fn process_is_game(pid: u32) -> bool {
-        let mut game = false;
-        unsafe {
-            let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
-            if !process.is_null() {
-                let mut name = [0u16; 1024];
-                let mut length = name.len() as u32;
-                if QueryFullProcessImageNameW(process, 0, name.as_mut_ptr(), &mut length) != 0 {
-                    game = String::from_utf16_lossy(&name[..length as usize])
-                        .rsplit('\\')
-                        .next()
-                        .is_some_and(|base| base.eq_ignore_ascii_case("VRChat.exe"));
-                }
-                CloseHandle(process);
-            }
-        }
-        game
-    }
-}
-fn icon() -> Option<Icon> {
-    Icon::from_rgba(crate::logo::pixels(), 64, 64).ok()
-}
-fn theme(mode: ThemeMode) -> Option<Theme> {
-    match mode {
-        ThemeMode::System => None,
-        ThemeMode::Light => Some(Theme::Light),
-        ThemeMode::Dark => Some(Theme::Dark),
-    }
-}
-
-// Older Windows releases can refuse the backdrop. In that case the WebView
-// draws the same opaque background as the browser preview.
-fn backdrop(window: &Window, effect: Effect) -> bool {
-    use windows_sys::Win32::{Graphics::Dwm::*, UI::Controls::MARGINS};
-    let material = match effect {
-        Effect::Glass | Effect::LiquidGlass => DWMSBT_TRANSIENTWINDOW,
-        Effect::Mica => DWMSBT_MAINWINDOW,
-        _ => DWMSBT_NONE,
-    };
-    let hwnd = window.hwnd() as _;
-    let enabled = material != DWMSBT_NONE;
-    let margins = MARGINS {
-        cxLeftWidth: if enabled { -1 } else { 0 },
-        ..Default::default()
-    };
-    // Both calls synchronously read stack values on the window's UI thread.
-    let applied = unsafe {
-        DwmSetWindowAttribute(
-            hwnd,
-            DWMWA_SYSTEMBACKDROP_TYPE as u32,
-            std::ptr::from_ref(&material).cast(),
-            size_of_val(&material) as u32,
-        ) >= 0
-            && DwmExtendFrameIntoClientArea(hwnd, &margins) >= 0
-    };
-    effect == Effect::Transparent || (enabled && applied)
-}
-
-// Keep window operations on the UI thread, outside the OSC worker lock.
-fn window_action(window: &Window, action: &str, flow: &mut ControlFlow) -> Res<()> {
-    match action {
-        "pin" => window.set_always_on_top(!window.is_always_on_top()),
-        "minimize" => window.set_minimized(true),
-        "maximize" => window.set_maximized(!window.is_maximized()),
-        "close" => *flow = ControlFlow::Exit,
-        "drag" => window.drag_window().map_err(|e| e.to_string())?,
-        // The WebView covers the top edge. Tao keeps the other resize borders.
-        "nw" | "n" | "ne" if !window.is_maximized() => {
-            let direction = match action {
-                "nw" => ResizeDirection::NorthWest,
-                "ne" => ResizeDirection::NorthEast,
-                _ => ResizeDirection::North,
-            };
-            window
-                .drag_resize_window(direction)
-                .map_err(|e| e.to_string())?;
-        }
-        _ => return Err("Unknown window action".into()),
-    }
-    Ok(())
 }
 
 enum UiEvent {
@@ -207,147 +81,48 @@ fn frame_reply(id: u64, frame: Option<crate::camera_frame::Frame>) -> UiEvent {
     UiEvent::Script(script)
 }
 
-enum Request {
-    Run(u64, Value, EventLoopProxy<UiEvent>),
-    Install(u64, std::process::Child, EventLoopProxy<UiEvent>),
-    Shutdown,
+fn reply(web: &WebView, id: u64, result: &Value) {
+    let _ = web.evaluate_script(&format!("window.receive?.({id},{result})"));
 }
 
-// Keep IPC in order on the runtime worker. A request wakes the worker even
-// while OSC is off. Check the sampling deadline between consecutive requests.
-struct Worker {
-    requests: Sender<Request>,
-    handle: Option<thread::JoinHandle<()>>,
-}
-impl Worker {
-    fn start(mut rt: Runtime, slot: u16) -> Self {
-        let (requests, rx) = mpsc::channel();
-        let handle = thread::spawn(move || {
-            let mut focus = Focus::default();
-            let mut next = Instant::now();
-            loop {
-                if Instant::now() >= next {
-                    rt.tick();
-                    let e = &mut rt.engine;
-                    let delay = if e.needs_keys() {
-                        let foreground =
-                            focus.game() && startup::clients::selected(focus.pid, e.destinations());
-                        e.sample(foreground, |k| unsafe { GetAsyncKeyState(k as i32) < 0 });
-                        8
-                    } else if e.wants_osc() {
-                        16
-                    } else {
-                        100
-                    };
-                    next = Instant::now() + Duration::from_millis(delay);
-                }
-                match rx.recv_timeout(next.saturating_duration_since(Instant::now())) {
-                    Ok(Request::Run(id, req, proxy)) => {
-                        let result = work(&mut rt, &req, slot);
-                        let appearance = (req["op"] == "appearance"
-                            && result.get("error").is_none())
-                        .then(|| rt.engine.appearance());
-                        let _ = proxy.send_event(UiEvent::Reply {
-                            id,
-                            result,
-                            state: req["op"] == "state",
-                            appearance,
-                            unity: rt.engine.unity_startup,
-                            focus_key: rt.engine.focus_key(),
-                        });
-                    }
-                    Ok(Request::Install(id, mut setup, proxy)) => {
-                        // Do not interrupt a shot started while the installer downloaded.
-                        if rt.engine.shot_in_progress() {
-                            let _ = setup.kill();
-                            let _ = proxy.send_event(UiEvent::Update(id, Err("shooting")));
-                        } else {
-                            let _ = proxy.send_event(UiEvent::Restart);
-                            break;
-                        }
-                    }
-                    Err(RecvTimeoutError::Timeout) => continue,
-                    Ok(Request::Shutdown) | Err(RecvTimeoutError::Disconnected) => break,
-                }
-            }
-            rt.tick_shutdown();
-        });
-        Self {
-            requests,
-            handle: Some(handle),
-        }
-    }
-
-    fn shutdown(&mut self) {
-        if let Some(handle) = self.handle.take() {
-            let _ = self.requests.send(Request::Shutdown);
-            let _ = handle.join();
-        }
-    }
-}
-impl Drop for Worker {
-    fn drop(&mut self) {
-        self.shutdown();
+fn window_root(base: &Path, slot: u16) -> PathBuf {
+    if slot == 0 {
+        base.to_owned()
+    } else {
+        base.join("Windows").join(slot.to_string())
     }
 }
 
-fn work(rt: &mut Runtime, request: &Value, slot: u16) -> Value {
-    if matches!(request["op"].as_str(), Some("launchVrchat" | "newWindow")) {
-        let Some(profile) = rt
-            .engine
-            .launch_profiles()
-            .iter()
-            .find(|p| request["profile"].as_u64() == Some(u64::from(p.id)))
-        else {
-            return json!({"error":"Unknown VRChat profile"});
-        };
-        let result = if request["op"] == "launchVrchat" {
-            startup::clients::launch(profile)
-        } else {
-            env::current_exe()
-                .and_then(|exe| {
-                    std::process::Command::new(exe)
-                        .arg(format!("--new-window={}", profile.id))
-                        .arg(slot.to_string())
-                        .spawn()
-                })
-                .map(|_| ())
-                .map_err(|e| e.to_string())
-        };
-        return match result {
-            Ok(()) => json!({"data":null}),
-            Err(error) => json!({"error":error}),
-        };
-    }
-    if request["op"] == "startup" {
-        let targets = startup::enabled();
-        rt.engine.startup = targets.vrchat;
-        rt.engine.unity_startup = targets.unity;
-        return match rt.engine.set_startup(request, |vrchat, unity| {
-            startup::set_enabled(startup::Targets { vrchat, unity })
-        }) {
-            Ok(value) => json!({"data":value}),
-            Err(error) => json!({"error":error}),
-        };
-    }
-    let mut result = rt.request(request);
-    if request["op"] == "settings" && request.get("launchProfiles").is_some() {
-        startup::clients::configure(rt.engine.launch_profiles());
-    }
-    if request["op"] == "state" && result["data"].is_object() {
-        let (running, starting) = startup::clients::status();
-        result["data"]["runningProfiles"] = json!(running);
-        result["data"]["startingProfiles"] = json!(starting);
-        result["data"]["windowSlot"] = json!(slot);
-    }
-    if request["op"] == "export"
-        && let Some(path) = result["data"].as_str()
-        && let Some(dir) = std::path::Path::new(path).parent()
-    {
-        let _ = std::process::Command::new("explorer.exe").arg(dir).spawn();
-    }
-    result
+/// Reserve a slot for a separate window and prepare its own settings. A new
+/// slot starts from the opening window's settings, without its global inputs.
+fn claim_extra_window(base: &Path, profile: Option<&str>) -> Res<u16> {
+    let slot = startup::claim_window()?;
+    let parent = env::args().nth(2).and_then(|s| s.parse().ok()).unwrap_or(0);
+    let settings = Config::load(&window_root(base, parent))?;
+    let id = profile
+        .map(|s| s.parse::<u16>())
+        .transpose()
+        .map_err(|_| "Invalid profile")?
+        .unwrap_or(settings.launch_profiles[0].id);
+    let root = window_root(base, slot);
+    let mut child = if root.join("settings.json").is_file() {
+        let mut child = Config::load(&root)?;
+        child.launch_profiles = settings.launch_profiles;
+        child
+    } else {
+        let mut child = settings;
+        child.focus_key.clear();
+        child.mcp = false;
+        child.input = false;
+        child.hot_reload = false;
+        child
+    };
+    child.osc = true;
+    child.osc_targets = vec![id];
+    child.save(&root)?;
+    Ok(slot)
 }
+
 pub fn run() -> Res<()> {
     let arg = env::args_os().nth(1);
     let arg = arg.as_deref().and_then(|s| s.to_str());
@@ -358,49 +133,17 @@ pub fn run() -> Res<()> {
     let close_with_game = arg == Some("--linked");
     let linked = close_with_game || arg == Some("--unity-linked");
     let base =
-        std::path::PathBuf::from(env::var_os("LOCALAPPDATA").ok_or("LOCALAPPDATA unavailable")?)
-            .join("VRCQ");
-    let window_root = |slot: u16| {
-        if slot == 0 {
-            base.clone()
-        } else {
-            base.join("Windows").join(slot.to_string())
-        }
-    };
+        PathBuf::from(env::var_os("LOCALAPPDATA").ok_or("LOCALAPPDATA unavailable")?).join("VRCQ");
     let extra = arg.and_then(|s| s.strip_prefix("--new-window="));
     let slot = if extra.is_some() || arg == Some("--new-window") {
-        let slot = startup::claim_window()?;
-        let parent = env::args().nth(2).and_then(|s| s.parse().ok()).unwrap_or(0);
-        let settings = Config::load(&window_root(parent))?;
-        let id = extra
-            .map(|s| s.parse::<u16>())
-            .transpose()
-            .map_err(|_| "Invalid profile")?
-            .unwrap_or(settings.launch_profiles[0].id);
-        let root = window_root(slot);
-        let mut child = if root.join("settings.json").is_file() {
-            let mut child = Config::load(&root)?;
-            child.launch_profiles = settings.launch_profiles;
-            child
-        } else {
-            let mut child = settings;
-            child.focus_key.clear();
-            child.mcp = false;
-            child.input = false;
-            child.hot_reload = false;
-            child
-        };
-        child.osc = true;
-        child.osc_targets = vec![id];
-        child.save(&root)?;
-        slot
+        claim_extra_window(&base, extra)?
     } else {
         if !startup::claim(linked) {
             return Ok(());
         }
         0
     };
-    let root = window_root(slot);
+    let root = window_root(&base, slot);
     let mut rt = Runtime::new(root.clone(), false)?;
     startup::clients::configure(rt.engine.launch_profiles());
     rt.locate_vrchat = Some(startup::vrchat_query_port);
@@ -472,8 +215,7 @@ pub fn run() -> Res<()> {
     let requests = worker.requests.clone();
     let update_root = root.clone();
     let update_proxy = proxy.clone();
-    let updating = std::cell::Cell::new(false);
-    let update_busy = std::rc::Rc::new(updating);
+    let update_busy = std::rc::Rc::new(std::cell::Cell::new(false));
     let pending = update_busy.clone();
     let mut unity = targets.unity;
     let mut context = WebContext::new(Some(root.join("View")));
@@ -544,7 +286,7 @@ pub fn run() -> Res<()> {
         match event {
             Event::UserEvent(UiEvent::Restart) => *flow = ControlFlow::Exit,
             Event::UserEvent(UiEvent::Update(id, result)) => {
-                let reply = match result {
+                let result = match result {
                     Ok(Outcome::Checked(version, portable)) => {
                         json!({"data":{"version":version,"portable":portable}})
                     }
@@ -558,17 +300,17 @@ pub fn run() -> Res<()> {
                     Err(error) => json!({"error":error}),
                 };
                 update_busy.set(false);
-                let _ = web.evaluate_script(&format!("window.receive?.({id},{reply})"));
+                reply(&web, id, &result);
             }
             Event::UserEvent(UiEvent::Script(script)) => {
                 let _ = web.evaluate_script(&script);
             }
             Event::UserEvent(UiEvent::Window(id, action)) => {
-                let result = match window_action(&window, &action, flow) {
+                let result = match window::action(&window, &action, flow) {
                     Ok(()) => json!({"data":null}),
                     Err(e) => json!({"error":e}),
                 };
-                let _ = web.evaluate_script(&format!("window.receive?.({id},{result})"));
+                reply(&web, id, &result);
             }
             Event::UserEvent(UiEvent::Reply {
                 id,
@@ -597,7 +339,7 @@ pub fn run() -> Res<()> {
                     }
                     appearance = next;
                 }
-                let _ = web.evaluate_script(&format!("window.receive?.({id},{result})"));
+                reply(&web, id, &result);
             }
             Event::WindowEvent {
                 event: WindowEvent::CloseRequested,
