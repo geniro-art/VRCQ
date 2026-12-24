@@ -7,7 +7,7 @@ VRCQ-Setup.exe を実行すると、現在の Windows ユーザー向けにイ�
 スタートメニューから VRCQ を起動します。Unity 連携は必要な場合のみ別途導入します。
 「設定 → 一般 → 更新を確認」で最新版を確認できます。「更新して再起動」を選ぶと、更新情報と
 インストーラーの署名を検証してから開き直します。MCP は一時的に切断されます。
-Windows の「インストールされているアプリ」から削除できます。個人設定と作例は残ります。
+「設定 → 一般」の一番下、または Windows の「インストールされているアプリ」から削除できます。個人設定と作例は残ります。
 
 VRCQ.zip には Bloom・longrun の設定が入っています。
 VRCQ-Windows.zip はデスクトップ単体版です。Manifests の手順は省略できます。
@@ -183,7 +183,7 @@ VRCQ is an unofficial tool and is not affiliated with VRChat Inc.
 Run VRCQ-Setup.exe to install for the current user. Open VRCQ from Start.
 Select Check for updates in Settings → General to check GitHub Releases. Update and restart verifies both
 the manifest and installer signatures. MCP disconnects during restart.
-Uninstall through Installed apps in Windows. Settings and examples are kept.
+Uninstall at the bottom of Settings → General, or through Installed apps in Windows. Settings and examples are kept.
 
 VRCQ.zip includes Bloom and longrun profiles.
 VRCQ-Windows.zip is the desktop edition. Skip the Manifests steps.

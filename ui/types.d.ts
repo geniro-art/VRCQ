@@ -120,6 +120,8 @@ interface UiState {
   startingProfiles?: number[]
   loadingProfiles?: number[]
   windowSlot?: number
+  // False for the portable edition. Absent in the preview.
+  installed?: boolean
   paused: boolean
   avatar: string
   params: Record<string, Scalar>

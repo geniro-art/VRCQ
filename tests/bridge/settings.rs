@@ -147,7 +147,7 @@ fn appearance_is_validated_and_persists_across_restarts() {
     let root = Dir::new();
     let mut app = Runtime::new(root.0.clone(), true).unwrap();
     assert_eq!(app.engine.appearance(), Appearance::default());
-    assert_eq!(Appearance::default().effects, Effect::LiquidGlass);
+    assert_eq!(Appearance::default().effects, Effect::None);
     app.request(&json!({"op":"settings","locale":"ja","startupHeadless":true}));
     for (key, choice) in [
         ("theme", "dark"),

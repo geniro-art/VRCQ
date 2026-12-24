@@ -75,7 +75,7 @@ mod windows {
     };
     use vrcq::release::{
         REPO,
-        windows::{agent, get, launch as stage_and_launch},
+        windows::{EXE, agent, default_dir, get, installed, launch as stage_and_launch},
     };
     use windows_sys::Win32::{Foundation::WAIT_OBJECT_0, System::Threading::WaitForSingleObject};
 
@@ -96,11 +96,9 @@ mod windows {
         )?;
         let available = release.available()?;
         let Some(target) = requested else {
-            let installed = root
-                .with_file_name("Programs")
-                .join("VRCQ")
-                .join("VRCQ.exe");
-            let portable = std::env::current_exe().as_deref().ok() != Some(installed.as_path());
+            let dir = installed().map_or_else(|| default_dir(root), |(_, dir)| dir);
+            let portable = !std::env::current_exe()
+                .is_ok_and(|exe| exe.as_os_str().eq_ignore_ascii_case(dir.join(EXE)));
             return Ok(Outcome::Checked(
                 available.then_some(release.version),
                 portable,

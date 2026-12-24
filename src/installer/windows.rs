@@ -1,9 +1,10 @@
-use super::{catalog::Package, http, instance, logo};
+use super::{catalog::Package, folder, http, logo, running};
 use serde::Deserialize;
 use serde_json::json;
 use std::{
     cell::Cell,
     env,
+    os::windows::process::CommandExt,
     path::{Path, PathBuf},
     process::Command,
     thread,
@@ -16,17 +17,19 @@ use tao::{
     window::{Icon, Theme, Window, WindowBuilder},
 };
 use vrcq::model::Config;
-use vrcq::release::{Result, SETUP, version, windows::launch};
+use vrcq::release::{
+    Result, SETUP,
+    windows::{EXE, default_dir, installed, launch},
+};
 use windows_sys::Win32::Graphics::Dwm::{DWMWA_CAPTION_COLOR, DwmSetWindowAttribute};
-use winreg::{RegKey, enums::HKEY_CURRENT_USER};
 use wry::{NewWindowResponse, WebContext, WebViewBuilder};
 
 // Match --bg in the WebView while retaining native caption buttons and Snap.
 fn caption_color(window: &Window, theme: Theme) {
     let color = u32::from_le_bytes(if theme == Theme::Dark {
-        [0x14, 0x19, 0x1e, 0]
+        [0x16, 0x19, 0x1d, 0]
     } else {
-        [0xfa, 0xfb, 0xfc, 0]
+        [0xf5, 0xf7, 0xf9, 0]
     });
     // SAFETY: DWM reads the COLORREF synchronously. Older systems keep their default.
     unsafe {
@@ -39,22 +42,11 @@ fn caption_color(window: &Window, theme: Theme) {
     }
 }
 
-fn installed() -> Option<String> {
-    let key = RegKey::predef(HKEY_CURRENT_USER)
-        .open_subkey_with_flags(
-            r"Software\Microsoft\Windows\CurrentVersion\Uninstall\VRCQ",
-            winreg::enums::KEY_QUERY_VALUE,
-        )
-        .ok()?;
-    let current: String = key.get_value("DisplayVersion").ok()?;
-    version(&current).ok()?;
-    Some(current)
-}
-
 #[derive(Deserialize)]
 #[serde(tag = "action", rename_all = "lowercase", deny_unknown_fields)]
 enum Request {
     List,
+    Browse,
     Install { version: String, language: String },
     Open,
 }
@@ -62,6 +54,7 @@ enum Request {
 enum Message {
     Request(Request),
     Versions(Result<Vec<Package>>),
+    Picked(Option<String>),
     Download(usize, usize),
     Prepared(Result<Vec<u8>>, Package, String),
     Installing,
@@ -72,39 +65,44 @@ enum Message {
 enum Phase {
     Ready,
     Listing,
+    Browsing,
     Preparing,
     Installing,
     Complete,
 }
 
-fn app_path(root: &Path) -> PathBuf {
-    root.with_file_name("Programs")
-        .join("VRCQ")
-        .join("VRCQ.exe")
-}
-
 fn install(
     root: &Path,
+    chosen: Option<&str>,
     package: Package,
     bytes: &[u8],
     language: &str,
     proxy: &EventLoopProxy<Message>,
 ) -> Result<bool> {
     package.check(bytes)?;
+    if let Some(folder) = chosen {
+        folder::prepare(Path::new(folder))?;
+    }
     // A live app could overwrite the language or keep using the previous version.
-    let Some((_guard, false)) = instance::named_event(instance::APP) else {
-        return Err("running");
-    };
+    let _guard = running::close()?;
     let dir = root.join("Installer");
     let mut child = launch(&dir, bytes, |path| {
         let _ = proxy.send_event(Message::Installing);
-        Command::new(path).arg("/S").spawn().map_err(|_| "start")
+        let mut setup = Command::new(path);
+        setup.arg("/S");
+        if let Some(folder) = chosen {
+            // NSIS takes the rest of the command line, without quotes.
+            setup.raw_arg(format!("/D={folder}"));
+        }
+        setup.spawn().map_err(|_| "start")
     })?;
     let status = child.wait().map_err(|_| "install")?;
     let _ = std::fs::remove_file(dir.join(SETUP));
     if !status.success()
-        || installed().as_deref() != Some(package.version.as_str())
-        || !app_path(root).is_file()
+        || installed().is_none_or(|(version, dir)| {
+            version != package.version
+                || chosen.is_some_and(|c| !dir.as_os_str().eq_ignore_ascii_case(c))
+        })
     {
         return Err("install");
     }
@@ -119,8 +117,8 @@ pub fn run() -> std::result::Result<(), String> {
     let window = WindowBuilder::new()
         .with_title("VRCQ Installer")
         .with_window_icon(Icon::from_rgba(logo::pixels(), 64, 64).ok())
-        .with_inner_size(LogicalSize::new(480., 540.))
-        .with_min_inner_size(LogicalSize::new(430., 500.))
+        .with_inner_size(LogicalSize::new(480., 570.))
+        .with_min_inner_size(LogicalSize::new(430., 540.))
         .with_visible(false)
         .build(&event_loop)
         .map_err(|e| e.to_string())?;
@@ -147,6 +145,7 @@ pub fn run() -> std::result::Result<(), String> {
     window.set_visible(true);
     let mut phase = Phase::Ready;
     let mut packages: Vec<Package> = Vec::new();
+    let mut chosen: Option<String> = None;
     let mut closing = false;
     event_loop.run(move |event, _, flow| {
         *flow = ControlFlow::Wait;
@@ -188,9 +187,46 @@ pub fn run() -> std::result::Result<(), String> {
                 if let Ok(list) = result {
                     packages = list;
                 }
+                let standard = default_dir(&root);
+                let (installed, current) = installed().unzip();
+                // An old setup would leave a second copy next to a moved one.
+                if current
+                    .as_ref()
+                    .is_some_and(|dir| !dir.as_os_str().eq_ignore_ascii_case(&standard))
+                {
+                    packages.retain(|p| folder::movable(&p.version));
+                }
                 let versions: Vec<_> = packages.iter().map(|p| &p.version).collect();
-                let data = json!({"versions": versions, "online":online, "installed":installed()});
+                let movable: Vec<_> = versions.iter().filter(|v| folder::movable(v)).collect();
+                let data = json!({
+                    "versions": versions, "movable": movable, "online": online,
+                    "installed": installed, "current": current, "standard": standard,
+                });
                 let _ = web.evaluate_script(&format!("window.catalog({data})"));
+            }
+            Message::Request(Request::Browse) if phase == Phase::Ready && installed().is_none() => {
+                phase = Phase::Browsing;
+                let reply = proxy.clone();
+                let owner = window.hwnd();
+                let start = chosen
+                    .as_ref()
+                    .map_or_else(|| default_dir(&root), PathBuf::from);
+                thread::spawn(move || {
+                    let _ = reply.send_event(Message::Picked(folder::pick(owner, &start)));
+                });
+            }
+            Message::Picked(picked) => {
+                phase = Phase::Ready;
+                let script = match picked.as_deref().map(folder::destination) {
+                    None => return,
+                    Some(Ok(path)) => {
+                        let script = format!("window.chosen({})", json!(path));
+                        chosen = Some(path);
+                        script
+                    }
+                    Some(Err(error)) => format!("window.failed({})", json!(error)),
+                };
+                let _ = web.evaluate_script(&script);
             }
             Message::Request(Request::Install { version, language })
                 if phase == Phase::Ready
@@ -216,8 +252,12 @@ pub fn run() -> std::result::Result<(), String> {
                 let _ = web.evaluate_script("window.preparing()");
                 let reply = proxy.clone();
                 let root = root.clone();
+                let chosen = chosen
+                    .clone()
+                    .filter(|_| folder::movable(&package.version) && installed().is_none());
                 thread::spawn(move || {
-                    let result = install(&root, package, &bytes, &language, &reply);
+                    let result =
+                        install(&root, chosen.as_deref(), package, &bytes, &language, &reply);
                     let _ = reply.send_event(Message::Finished(result));
                 });
             }
@@ -233,7 +273,7 @@ pub fn run() -> std::result::Result<(), String> {
                 let _ = web.evaluate_script(&format!("window.failed({})", json!(error)));
             }
             Message::Request(Request::Open) if phase == Phase::Complete => {
-                if Command::new(app_path(&root)).spawn().is_ok() {
+                if installed().is_some_and(|(_, dir)| Command::new(dir.join(EXE)).spawn().is_ok()) {
                     *flow = ControlFlow::Exit;
                 } else {
                     let _ = web.evaluate_script("window.failed('open')");

@@ -33,11 +33,44 @@ pub mod windows {
         fs::{self, OpenOptions},
         io::{Read, Write},
         os::windows::fs::OpenOptionsExt,
-        path::Path,
+        path::{Path, PathBuf},
         process::Child,
         time::Duration,
     };
     use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
+    use winreg::{
+        RegKey,
+        enums::{HKEY_CURRENT_USER, KEY_QUERY_VALUE},
+    };
+
+    pub const EXE: &str = "VRCQ.exe";
+
+    /// `root` is the settings folder, `%LOCALAPPDATA%\VRCQ`.
+    pub fn default_dir(root: &Path) -> PathBuf {
+        root.with_file_name("Programs").join("VRCQ")
+    }
+
+    /// The version and folder that setup recorded for this Windows user.
+    pub fn installed() -> Option<(String, PathBuf)> {
+        let key = RegKey::predef(HKEY_CURRENT_USER)
+            .open_subkey_with_flags(
+                r"Software\Microsoft\Windows\CurrentVersion\Uninstall\VRCQ",
+                KEY_QUERY_VALUE,
+            )
+            .ok()?;
+        let current: String = key.get_value("DisplayVersion").ok()?;
+        version(&current).ok()?;
+        let dir = PathBuf::from(key.get_value::<String, _>("InstallLocation").ok()?);
+        (dir.is_absolute() && dir.join(EXE).is_file()).then_some((current, dir))
+    }
+
+    /// Setup's uninstaller, if this process runs from the installed folder.
+    pub fn uninstaller() -> Option<PathBuf> {
+        let (_, dir) = installed()?;
+        let exe = std::env::current_exe().ok()?;
+        let path = dir.join("Uninstall.exe");
+        (exe.as_os_str().eq_ignore_ascii_case(dir.join(EXE)) && path.is_file()).then_some(path)
+    }
 
     pub fn get(agent: &ureq::Agent, url: &str, limit: u64) -> Result<Vec<u8>> {
         let mut response = agent.get(url).call().map_err(|_| "network")?;

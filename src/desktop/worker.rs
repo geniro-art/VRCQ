@@ -9,7 +9,7 @@ use std::{
     time::{Duration, Instant},
 };
 use tao::event_loop::EventLoopProxy;
-use vrcq::runtime::Runtime;
+use vrcq::{release::windows::uninstaller, runtime::Runtime};
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
 
 pub(super) enum Request {
@@ -30,6 +30,7 @@ impl Worker {
         let handle = thread::spawn(move || {
             let mut focus = Focus::default();
             let mut next = Instant::now();
+            let installed = uninstaller().is_some();
             loop {
                 if Instant::now() >= next {
                     rt.tick();
@@ -48,7 +49,11 @@ impl Worker {
                 }
                 match rx.recv_timeout(next.saturating_duration_since(Instant::now())) {
                     Ok(Request::Run(id, req, proxy)) => {
-                        let result = work(&mut rt, &req, slot);
+                        let mut result = work(&mut rt, &req, slot);
+                        if req["op"] == "state" && result["data"].is_object() {
+                            result["data"]["installed"] = json!(installed);
+                        }
+                        let leaving = req["op"] == "uninstall" && result.get("error").is_none();
                         let appearance = (req["op"] == "appearance"
                             && result.get("error").is_none())
                         .then(|| rt.engine.appearance());
@@ -60,6 +65,10 @@ impl Worker {
                             unity: rt.engine.unity_startup,
                             focus_key: rt.engine.focus_key(),
                         });
+                        if leaving {
+                            let _ = proxy.send_event(UiEvent::Exit);
+                            break;
+                        }
                     }
                     Ok(Request::Install(id, mut setup, proxy)) => {
                         // Do not interrupt a shot started while the installer downloaded.
@@ -67,7 +76,7 @@ impl Worker {
                             let _ = setup.kill();
                             let _ = proxy.send_event(UiEvent::Update(id, Err("shooting")));
                         } else {
-                            let _ = proxy.send_event(UiEvent::Restart);
+                            let _ = proxy.send_event(UiEvent::Exit);
                             break;
                         }
                     }
@@ -96,6 +105,20 @@ impl Drop for Worker {
     }
 }
 
+// The page has already asked. The uninstaller waits for this process to exit.
+fn uninstall(rt: &Runtime) -> Result<(), &'static str> {
+    if rt.engine.shot_in_progress() {
+        return Err("shooting");
+    }
+    std::process::Command::new(uninstaller().ok_or("start")?)
+        .arg("/CONFIRMED")
+        // A working directory inside the folder would keep it from being removed.
+        .current_dir(env::temp_dir())
+        .spawn()
+        .map(|_| ())
+        .map_err(|_| "start")
+}
+
 fn work(rt: &mut Runtime, request: &Value, slot: u16) -> Value {
     if matches!(request["op"].as_str(), Some("launchVrchat" | "newWindow")) {
         let Some(profile) = rt
@@ -120,6 +143,12 @@ fn work(rt: &mut Runtime, request: &Value, slot: u16) -> Value {
                 .map_err(|e| e.to_string())
         };
         return match result {
+            Ok(()) => json!({"data":null}),
+            Err(error) => json!({"error":error}),
+        };
+    }
+    if request["op"] == "uninstall" {
+        return match uninstall(rt) {
             Ok(()) => json!({"data":null}),
             Err(error) => json!({"error":error}),
         };

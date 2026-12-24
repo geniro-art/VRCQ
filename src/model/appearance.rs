@@ -40,8 +40,8 @@ pub enum Style {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Effect {
-    None,
     #[default]
+    None,
     LiquidGlass,
     Glass,
     Mica,

@@ -274,7 +274,7 @@ main>*{margin-inline:auto;width:min(100%,840px);flex:none}
 #vrchatLink label:has(:enabled){cursor:pointer}
 #vrchatLink label input{flex:none;margin:0}
 #vrchatLink p{font-size:12px;line-height:1.45;padding-block:3px}
-#focusKey,#updates button{padding:3px 9px;min-height:28px;font-size:12px}
+#focusKey,#uninstall,#updates button{padding:3px 9px;min-height:28px;font-size:12px}
 #updates [role=status]{color:var(--muted);font-size:12px}
 .general .setting>button{flex:none}
 #focusModifiers{display:flex;align-items:center;gap:6px}

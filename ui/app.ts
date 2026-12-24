@@ -60,7 +60,7 @@ function render(force=false){
  if(alert.textContent!==message)alert.textContent=message
  // Preserve the switch under the pointer and any open port fields when a
  // setting changes. Only rebuild a page for changes to its structure.
- const layout=tab==='expressions'?[c.osc,c.port,s.avatar]:tab==='appearance'?[c.locale]:tab==='general'?[c.locale,c.osc,shotBusy(),s.hotReload,!!s.avatar]:
+ const layout=tab==='expressions'?[c.osc,c.port,s.avatar]:tab==='appearance'?[c.locale]:tab==='general'?[c.locale,c.osc,shotBusy(),s.hotReload,!!s.avatar,s.installed]:
    tab==='advanced'?[c.osc,c.port,c.mcpPort,c.library,c.launchProfiles,s.receive,s.remote]:
    [c,s.generation,s.unity,s.presets,s.avatar,s.receive,s.remote,isCamera(tab)&&cameraSignature()]
  const key=JSON.stringify([tab,lang,layout,s.connected,s.paused,s.hasExpressions])
@@ -187,6 +187,7 @@ async function act(b:HTMLButtonElement){
  case 'keys':return setting('input')
  case 'shortcuts':return editShortcuts()
  case 'focusKey':return editFocusKey()
+ case 'uninstall':return i==='confirm'?uninstall(b):confirmUninstall()
  case 'startup':{
    if((i==='unity'||i==='vrchat')&&(mode==='off'||mode==='ui'||mode==='background')&&mode!==state.startupModes[i])
      return optimistic('startupModes',i,mode,'startup',{target:i,mode})

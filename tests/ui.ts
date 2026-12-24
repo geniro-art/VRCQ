@@ -29,6 +29,7 @@ async function main(){
  const frame={pinned:false,maximized:false,backdrop:false}
  const commands:string[]=[]
  const updates:(string|undefined)[]=[]
+ let uninstalls=0
  let cloud:UiState['hotReload']|undefined
  let remember:boolean|undefined
  let clients:Partial<UiState>={}
@@ -51,6 +52,7 @@ async function main(){
      if(v.version)return {error:'signature'}
      return {data:{version:'1.2.3',portable:false}}
    }
+   if(v.op==='uninstall')return {error:++uninstalls===1?'shooting':'start'}
    if(v.op==='window'){
      commands.push(v.action)
      if(v.action==='pin')frame.pinned=!frame.pinned
@@ -208,7 +210,7 @@ async function main(){
    return boxes.length>0&&boxes.every(r=>Math.abs(r.width-boxes[0].width)<1&&r.height===boxes[0].height)
  }),'All appearance effects should use the same button size')
  await checkEffectSizes()
- assert.equal(await b('appearance:effects:liquid-glass').getAttribute('aria-pressed'),'true')
+ assert.equal(await b('appearance:effects:none').getAttribute('aria-pressed'),'true')
  assert.equal(await p.locator('#accentPicker').inputValue(),'#ff9826')
  assert.equal(await b('appearance:theme:system').getAttribute('aria-pressed'),'true')
  assert.equal(await p.locator('.swatch').count(),12)
@@ -377,6 +379,30 @@ async function main(){
  assert.deepEqual(updates,[undefined,'1.2.3'])
  assert.equal(await b('update:apply').count(),0)
  await click('go:general')
+ // The portable edition has nothing to uninstall.
+ assert.equal(await b('uninstall').count(),0)
+ clients={installed:true}
+ await b('uninstall').waitFor()
+ assert.equal(await p.locator('.general>:last-child #uninstall').count(),1)
+ await checkWidth('uninstall small')
+ await b('uninstall').scrollIntoViewIfNeeded()
+ await snap('UninstallSmall')
+ await click('uninstall')
+ await click('cancel')
+ await p.locator('dialog').waitFor({state:'hidden'})
+ assert.equal(uninstalls,0)
+ await click('uninstall')
+ await snap('UninstallConfirm')
+ await click('uninstall:confirm')
+ await p.waitForFunction(()=>document.querySelector('#issue')!.textContent!.includes('撮影'))
+ await click('uninstall:confirm')
+ await p.waitForFunction(()=>document.querySelector('#issue')!.textContent!.includes('インストールされているアプリ'))
+ assert.equal(uninstalls,2)
+ await click('cancel')
+ await p.setViewportSize({width:840,height:612})
+ await snap('Uninstall')
+ clients={}
+ await b('uninstall').waitFor({state:'detached'})
  await p.setViewportSize({width:840,height:612})
  assert.equal(await b('lang:auto').getAttribute('aria-pressed'),'true')
  await click('lang:en')

@@ -99,7 +99,35 @@ function settings(){
    </section>
    ${vrchatLink()}
  </div>
+ ${state.installed?`<div class="panel"><div class="setting">
+   ${icon('trash',24)}<h3 class="grow">${t('VRCQ をアンインストール','Uninstall VRCQ')}</h3>
+   ${btn('uninstall',t('アンインストール','Uninstall'),'danger','id="uninstall" aria-haspopup="dialog"')}
+ </div></div>`:''}
  </div>`
+}
+function confirmUninstall(){
+ $('#fields').innerHTML=`<h2 id="uninstallTitle">${t('VRCQ をアンインストールしますか？','Uninstall VRCQ?')}</h2>
+ <p>${t('VRCQ を閉じて削除します。自動起動も解除されます。設定と操作プロファイルはこの PC に残ります。','VRCQ will close and be removed, including automatic startup. Your settings and control profiles stay on this PC.')}</p>
+ <p id="issue" class="danger" role="alert"></p>
+ <div class="between">${btn('cancel',t('キャンセル','Cancel'),'ghost','autofocus')}${btn('uninstall:confirm',t('アンインストール','Uninstall'),'danger')}</div>`
+ dialog().setAttribute('aria-labelledby','uninstallTitle')
+ dialog().onclose=()=>{
+   dialog().removeAttribute('aria-labelledby')
+   dialog().onclose=null
+   $('#fields').replaceChildren()
+ }
+ dialog().showModal()
+}
+async function uninstall(button:HTMLButtonElement){
+ button.disabled=true
+ try{
+   await rpc('uninstall')
+ }catch(error){
+   const reason=errorText(error)
+   $('#issue').textContent=reason==='shooting'?t('撮影が終わってからアンインストールしてください。','Finish the shot before uninstalling.'):
+     reason==='start'?t('アンインストーラーを起動できません。Windows の「インストールされているアプリ」から削除してください。','Could not start the uninstaller. Use Installed apps in Windows.'):reason
+   button.disabled=false
+ }
 }
 
 let rememberCloud=true

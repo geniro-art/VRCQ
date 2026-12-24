@@ -9,6 +9,8 @@ ManifestDPIAware true
 
 Name "VRCQ"
 OutFile "${OUTPUT}"
+; The folder picker keeps the last component. /D=path replaces the default.
+InstallDir "$LOCALAPPDATA\Programs\VRCQ"
 VIProductVersion "${VERSION}.0"
 VIAddVersionKey "ProductName" "VRCQ"
 VIAddVersionKey "ProductVersion" "${VERSION}"
@@ -20,8 +22,11 @@ VIAddVersionKey "LegalCopyright" "VRCQ contributors"
 !define MUI_ABORTWARNING
 !define MUI_FINISHPAGE_RUN "$INSTDIR\VRCQ.exe"
 !insertmacro MUI_PAGE_WELCOME
+!define MUI_PAGE_CUSTOMFUNCTION_PRE skipDirectory
+!insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_PAGE_FINISH
+!define MUI_PAGE_CUSTOMFUNCTION_PRE un.skipConfirm
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "English"
@@ -30,8 +35,8 @@ VIAddVersionKey "LegalCopyright" "VRCQ contributors"
 !define UNINSTALL "Software\Microsoft\Windows\CurrentVersion\Uninstall\VRCQ"
 !define RUN "Software\Microsoft\Windows\CurrentVersion\Run"
 !define LINK "$SMPROGRAMS\VRCQ.lnk"
-!define APP "$LOCALAPPDATA\Programs\VRCQ"
 Var Update
+Var Installed
 
 Function .onInit
   ${IfNot} ${RunningX64}
@@ -40,7 +45,14 @@ Function .onInit
   ${EndIf}
   SetShellVarContext current
   SetRegView 64
-  StrCpy $INSTDIR "${APP}"
+  ; Update in place. Startup entries and MCP clients refer to this folder.
+  StrCpy $Installed 0
+  ReadRegStr $0 HKCU "${UNINSTALL}" "InstallLocation"
+  ${If} $0 != ""
+  ${AndIf} ${FileExists} "$0\VRCQ.exe"
+    StrCpy $INSTDIR $0
+    StrCpy $Installed 1
+  ${EndIf}
   StrCpy $Update 0
   ${GetParameters} $0
   ${GetOptions} $0 "/UPDATE=" $1
@@ -60,6 +72,12 @@ Function .onInit
       Abort
     ${EndIf}
     StrCpy $Update 1
+  ${EndIf}
+FunctionEnd
+
+Function skipDirectory
+  ${If} $Installed == 1
+    Abort
   ${EndIf}
 FunctionEnd
 
@@ -128,21 +146,43 @@ Function .onInstFailed
   ${EndIf}
 FunctionEnd
 
+; Settings in VRCQ asks before it starts the uninstaller.
+Function un.skipConfirm
+  ${GetParameters} $0
+  ClearErrors
+  ${GetOptions} $0 "/CONFIRMED" $1
+  ${IfNot} ${Errors}
+    Abort
+  ${EndIf}
+FunctionEnd
+
 Section "Uninstall"
   SetShellVarContext current
   SetRegView 64
-  StrCpy $INSTDIR "${APP}"
-  ClearErrors
-  Delete "$INSTDIR\VRCQ.exe"
-  ${If} ${Errors}
-    MessageBox MB_OK|MB_ICONSTOP "Close VRCQ and try again." /SD IDOK
-    Abort
-  ${EndIf}
+  ; The startup watcher exits once its entry is gone. Remove that first, then
+  ; wait for it and for the app that opened the uninstaller.
+  StrCpy $2 0
   ReadRegStr $0 HKCU "${RUN}" "VRCQ"
   ${If} $0 == '"$INSTDIR\VRCQ.exe" --watch'
   ${OrIf} $0 == '"$INSTDIR\VRCQ.exe" --watch-unity'
   ${OrIf} $0 == '"$INSTDIR\VRCQ.exe" --watch-both'
     DeleteRegValue HKCU "${RUN}" "VRCQ"
+    StrCpy $2 1
+  ${EndIf}
+  ${For} $1 1 40
+    ClearErrors
+    Delete "$INSTDIR\VRCQ.exe"
+    ${IfNot} ${Errors}
+      ${Break}
+    ${EndIf}
+    Sleep 250
+  ${Next}
+  ${If} ${FileExists} "$INSTDIR\VRCQ.exe"
+    ${If} $2 == 1
+      WriteRegStr HKCU "${RUN}" "VRCQ" $0
+    ${EndIf}
+    MessageBox MB_OK|MB_ICONSTOP "VRCQ is still in use. Close VRCQ and any MCP client connected to it, then try again." /SD IDOK
+    Abort
   ${EndIf}
   DeleteRegKey HKCU "${UNINSTALL}"
   Delete "${LINK}"

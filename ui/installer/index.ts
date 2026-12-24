@@ -3,6 +3,7 @@
   const versions = document.querySelector<HTMLSelectElement>('#versions')!
   const language = document.querySelector<HTMLSelectElement>('#language')!
   const install = document.querySelector<HTMLButtonElement>('#install')!
+  const change = document.querySelector<HTMLButtonElement>('#change')!
   const steps = document.querySelectorAll('#steps li')
   const status = document.querySelector('#status')!
   const mark = document.querySelector('#mark')!
@@ -17,6 +18,7 @@
   const t = (jp:string, en:string) => language.value === 'ja' ? jp : en
   let catalog: InstallerCatalog | undefined
   let target = ''
+  let folder = ''
   let stage: Stage = 'ready'
   let error = ''
   let confirmed = false
@@ -78,12 +80,26 @@
     versions.value = target
   }
 
+  function location() {
+    const movable = !!catalog?.movable.includes(target)
+    const path = catalog?.current || (movable && folder) || catalog?.standard || ''
+    const label = document.querySelector<HTMLElement>('#folder')!
+    text('#folder bdi',path)
+    label.title = path ? t('インストール先','Install location') + ': ' + path : ''
+    change.textContent = t('変更','Change')
+    change.setAttribute('aria-label',t('インストール先を変更','Change install location'))
+    change.hidden = !catalog || !!catalog.current
+    change.disabled = stage !== 'ready' || !movable
+    change.title = target && !movable ? t('このバージョンの保存先は変更できません','This version cannot be installed elsewhere') : ''
+  }
+
   function hint() {
     const errors: Record<string,string> = {
       network:t('ダウンロードできません。接続を確認して再試行してください。','Download failed. Check your connection and retry.'),
       changed:t('配布ファイルが変わりました。バージョンを選び直してください。','The release changed. Choose the version again.'),
       write:t('保存できません。空き容量と書き込み権限を確認してください。','Could not save setup. Check free space and permissions.'),
-      running:t('VRCQ が起動中です。終了してからもう一度お試しください。','VRCQ is running. Close it and try again.'),
+      running:t('VRCQ を終了できませんでした。手動で閉じて再試行してください。','Could not close VRCQ. Close it yourself and try again.'),
+      folder:t('このフォルダーには書き込めません。別の場所を選んでください。','Cannot write to this folder. Choose another location.'),
       start:t('セットアップを起動できませんでした。','Could not start setup.'),
       install:t('インストールを確認できませんでした。再試行してください。','Could not confirm installation. Please try again.'),
       language:t('言語を保存できませんでした。起動後に「設定 → 一般」で変更できます。','Language was left unchanged. Set it in Settings → General after launch.'),
@@ -95,11 +111,11 @@
     if (stage === 'install') return t('インストールが終わるまでお待ちください。','Please wait for installation to finish.')
     if (stage === 'prepare') return t('インストールの準備をしています。','Preparing the installation.')
     if (stage === 'download') return t('GitHub から選んだバージョンを取得しています。','Fetching the selected release from GitHub.')
-    if (older()) return t('古い版に戻します。VRCQ を終了し、設定をバックアップしてください。','This replaces a newer version. Close VRCQ and back up your settings first.')
+    if (older()) return t('古い版に戻します。先に設定をバックアップしてください。','This replaces a newer version. Back up your settings first.')
     if (!catalog?.online) return t('接続を確認してバージョン欄をもう一度開いてください。','Check your connection and reopen the version menu.')
     if (!catalog.versions.length) return t('インストールできる正式版がありません。','No stable releases are available.')
     if (!target) return t('バージョンを選び直してください。','Please select a version again.')
-    return t('VRCQ を起動している場合は、先に閉じてください。','If VRCQ is running, close it before installing.')
+    return ''
   }
 
   function render() {
@@ -128,6 +144,7 @@
       text('label[for=language]', t('表示言語','Language'))
       versions.setAttribute('aria-busy',String(stage === 'list'))
       options()
+      location()
     } else {
       const labels = [t('ダウンロード','Download release'),t('ファイルを準備','Prepare files'),t('インストール','Install VRCQ')]
       const current = ['download','prepare','install','complete'].indexOf(stage)
@@ -169,6 +186,11 @@
     stage = 'ready'
     render()
   }
+  window.chosen = path => {
+    folder = path
+    error = ''
+    render()
+  }
   window.downloaded = (bytes,total) => {
     const kb = (n:number) => Math.ceil(n / 1024).toLocaleString(language.value)
     amount.textContent = kb(bytes) + ' / ' + kb(total) + ' KiB'
@@ -208,6 +230,7 @@
     checkedOnOpen = false
   }
   language.onchange = render
+  change.onclick = () => send({action:'browse'})
   install.onclick = () => {
     if (stage === 'complete') { send({action:'open'}); return }
     if (stage !== 'ready' || !target) return

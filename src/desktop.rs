@@ -47,7 +47,7 @@ pub fn error(text: &str) {
 
 enum UiEvent {
     Update(u64, Result<Outcome, &'static str>),
-    Restart,
+    Exit,
     Window(u64, String),
     Script(String),
     Reply {
@@ -284,7 +284,7 @@ pub fn run() -> Res<()> {
     event_loop.run(move |event, _, flow| {
         *flow = ControlFlow::WaitUntil(last_check + Duration::from_millis(400));
         match event {
-            Event::UserEvent(UiEvent::Restart) => *flow = ControlFlow::Exit,
+            Event::UserEvent(UiEvent::Exit) => *flow = ControlFlow::Exit,
             Event::UserEvent(UiEvent::Update(id, result)) => {
                 let result = match result {
                     Ok(Outcome::Checked(version, portable)) => {

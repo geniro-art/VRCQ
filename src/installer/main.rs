@@ -2,6 +2,8 @@
 
 #[cfg(any(windows, test))]
 mod catalog;
+#[cfg(any(windows, test))]
+mod folder;
 #[cfg(windows)]
 mod http;
 #[cfg(windows)]
@@ -10,6 +12,8 @@ mod instance;
 #[cfg(windows)]
 #[path = "../logo.rs"]
 mod logo;
+#[cfg(windows)]
+mod running;
 #[cfg(windows)]
 mod windows;
 
