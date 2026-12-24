@@ -389,8 +389,12 @@ async function main(){
  assert.equal(await b('go:updates').count(),0)
  assert.equal(await p.locator('.general>.panel:first-child>.setting:first-child').getAttribute('id'),'updates')
  assert.deepEqual(updates,[])
+ const checkRow=await p.locator('#updates').evaluate(el=>[el.parentElement!.children.length,el.getBoundingClientRect().height])
  await click('update:check')
- await b('update:apply').waitFor()
+ // The update replaces the check button in the same row.
+ await p.locator('#updates [data-action="update:apply"]').waitFor()
+ assert.equal(await b('update:check').count(),0)
+ assert.deepEqual(await p.locator('#updates').evaluate(el=>[el.parentElement!.children.length,el.getBoundingClientRect().height]),checkRow)
  assert.deepEqual(updates,[undefined])
  assert.match(await p.locator('main').innerText(),/1\.2\.3/)
  await checkWidth('updates')
