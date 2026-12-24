@@ -265,12 +265,7 @@ impl Engine {
         if r.ready_at.is_none() {
             let mut delay = Duration::ZERO;
             if let Some(path) = &r.plan.dolly {
-                if self
-                    .access
-                    .telemetry
-                    .get("/dolly/Play")
-                    .is_some_and(|a| a[0] == true)
-                {
+                if self.access.signal_bool("/dolly/Play") == Some(true) {
                     return Err("Another Dolly is playing".into());
                 }
                 self.send("/dolly/Import", vec![Arg::String(path.clone())])?;
@@ -318,7 +313,7 @@ impl Engine {
                         .get(p)
                         .filter(|_| !self.access.unknown.contains(p))
                 } else {
-                    self.access.telemetry.get(path).and_then(|a| a.get(0))
+                    self.access.signal(path)
                 };
                 if let Some(value) = old {
                     let arg = match kind {

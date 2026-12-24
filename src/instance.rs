@@ -3,25 +3,24 @@ use std::{
     os::windows::io::{FromRawHandle, OwnedHandle},
     ptr,
 };
-use windows_sys::{
-    Win32::{
-        Foundation::{ERROR_ALREADY_EXISTS, GetLastError},
-        System::Threading::CreateEventW,
-    },
-    core::{PCWSTR, w},
+use vrcq::win32::wide;
+use windows_sys::Win32::{
+    Foundation::{ERROR_ALREADY_EXISTS, GetLastError},
+    System::Threading::CreateEventW,
 };
 
 #[cfg(not(test))]
-pub const APP: PCWSTR = w!("Local\\VRCQ.Show");
+pub const APP: &str = r"Local\VRCQ.Show";
 #[cfg(test)]
-pub const APP: PCWSTR = w!("Local\\VRCQ.Test.Show");
+pub const APP: &str = r"Local\VRCQ.Test.Show";
 
 // An auto-reset event also serves as a lifetime guard in this logon session.
-pub fn named_event(name: PCWSTR) -> Option<(OwnedHandle, bool)> {
-    // SAFETY: callers pass valid NUL-terminated names; successful handles are
-    // owned by this process and dropped exactly once.
+pub fn named_event(name: &str) -> Option<(OwnedHandle, bool)> {
+    let name = wide(name);
+    // SAFETY: the name is NUL-terminated. Successful handles are owned by this
+    // process and dropped exactly once.
     unsafe {
-        let handle = CreateEventW(ptr::null(), 0, 0, name);
+        let handle = CreateEventW(ptr::null(), 0, 0, name.as_ptr());
         if handle.is_null() {
             return None;
         }

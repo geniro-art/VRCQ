@@ -17,6 +17,7 @@ import subprocess
 import sys
 
 import installer
+import msix
 import notices
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -29,8 +30,8 @@ VERSION = tomllib.loads((ROOT / "Cargo.toml").read_text(encoding="utf-8"))["pack
 RELEASE = BUILD / "release" / f"v{VERSION}"
 ARCHIVES = BUILD / "archives" / f"v{VERSION}"
 SETUP = BUILD / "setup"
+MSIX = BUILD / "msix"
 EXE = CARGO / notices.TARGET / "release/vrcq.exe"
-STAMP = (2026, 12, 20, 0, 0, 0)
 PROFILES = ("Bloom.vrcq.json", "Longrun.vrcq.json")
 DESKTOP_FILES = (
     "docs/Studio.md",
@@ -148,7 +149,7 @@ def zipped(archive, files):
         for filename, original in sorted(files.items()):
             assert not filename.startswith("/") and ".." not in filename
             out.writestr(
-                zipfile.ZipInfo(filename, STAMP),
+                zipfile.ZipInfo(filename, msix.STAMP),
                 original.read_bytes(),
                 compress_type=zipfile.ZIP_DEFLATED,
                 compresslevel=9,
@@ -227,13 +228,17 @@ def desktop_profiles(out):
     return profiles
 
 
-def setup_inputs():
-    import window  # It shares the paths defined here.
-
+def built_icon():
     # Select the icon used by this executable even with multiple Cargo profiles.
     binary = EXE.read_bytes()
     icons = (EXE.parent / "build").glob("vrcq-*/out/app.ico")
-    return next(p for p in icons if p.read_bytes()[22:] in binary), window.build()
+    return next(p for p in icons if p.read_bytes()[22:] in binary)
+
+
+def setup_inputs():
+    import window  # It shares the paths defined here.
+
+    return built_icon(), window.build()
 
 
 def package_archives(stage, signed):
@@ -273,29 +278,51 @@ def package_archives(stage, signed):
     publish(stage, RELEASE if signed else ARCHIVES, archives)
 
 
+def package_msix(stage, edition):
+    files = {**desktop_files(stage), **desktop_profiles(stage)}
+    icon = built_icon()
+    name = f"VRCQ-{edition}.msix"
+    msix.build(stage / name, edition, VERSION, files, icon.parent)
+    MSIX.mkdir(exist_ok=True)
+    (stage / name).replace(MSIX / name)
+    print(f"Ready: {(MSIX / name).relative_to(ROOT)} (unsigned)")
+
+
+def package_desktop():
+    DESKTOP.mkdir(parents=True, exist_ok=True)
+    checksums(DESKTOP, [*desktop_files(DESKTOP), *desktop_profiles(DESKTOP)])
+    print(f"Ready: {DESKTOP.relative_to(ROOT)}")
+
+
+def package_setup(stage):
+    desktop_files(stage)
+    desktop_profiles(stage)
+    installer.compile(stage, VERSION, *setup_inputs())
+    SETUP.mkdir(exist_ok=True)
+    (stage / installer.SETUP).replace(SETUP / installer.SETUP)
+    print(f"Ready: {(SETUP / installer.SETUP).relative_to(ROOT)} (unsigned)")
+
+
+# Each of these stages its files in a temporary directory.
+OUTPUTS = {
+    "--archives": lambda stage: package_archives(stage, signed=False),
+    "--setup": package_setup,
+    "--installer": lambda stage: package_archives(stage, signed=True),
+    "--msix": lambda stage: package_msix(stage, "github"),
+    "--store": lambda stage: package_msix(stage, "store"),
+}
+
+
 def main():
     args = sys.argv[1:]
-    if args not in ([], ["--archives"], ["--setup"], ["--installer"]):
-        raise SystemExit("usage: package.py [--archives|--setup|--installer]")
+    if len(args) > 1 or not OUTPUTS.keys() >= set(args):
+        raise SystemExit(f"usage: package.py [{'|'.join(OUTPUTS)}]")
     validate_build()
     if not args:
-        DESKTOP.mkdir(parents=True, exist_ok=True)
-        base = desktop_files(DESKTOP)
-        profiles = desktop_profiles(DESKTOP)
-        checksums(DESKTOP, [*base, *profiles])
-        print(f"Ready: {DESKTOP.relative_to(ROOT)}")
+        package_desktop()
         return
     with TemporaryDirectory(dir=BUILD / "work") as temp:
-        if args == ["--setup"]:
-            stage = Path(temp)
-            desktop_files(stage)
-            desktop_profiles(stage)
-            installer.compile(stage, VERSION, *setup_inputs())
-            SETUP.mkdir(exist_ok=True)
-            (stage / installer.SETUP).replace(SETUP / installer.SETUP)
-            print(f"Ready: {(SETUP / installer.SETUP).relative_to(ROOT)} (unsigned)")
-            return
-        package_archives(Path(temp), signed=args == ["--installer"])
+        OUTPUTS[args[0]](Path(temp))
 
 
 if __name__ == "__main__":

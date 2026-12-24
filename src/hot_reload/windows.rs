@@ -1,5 +1,6 @@
 //! Only VRCQ's own approved session, for this Windows user on this PC.
 use super::{api::valid_cookie, session};
+use crate::win32::wide;
 use std::{ffi::OsString, os::windows::ffi::OsStringExt, path::Path, ptr, slice};
 use windows_sys::{
     Win32::{
@@ -153,7 +154,7 @@ fn forget_legacy() -> bool {
 }
 
 pub(super) fn open(url: &str) -> bool {
-    let url: Vec<u16> = url.encode_utf16().chain([0]).collect();
+    let url = wide(url);
     // SAFETY: the URL is validated by the device response parser, never a UI argument.
     unsafe {
         ShellExecuteW(

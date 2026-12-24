@@ -8,6 +8,8 @@ mod instance;
 #[cfg(windows)]
 mod logo;
 #[cfg(windows)]
+mod package;
+#[cfg(windows)]
 mod startup;
 #[cfg(any(windows, test))]
 mod update;
@@ -25,7 +27,7 @@ fn main() {
     }
     #[cfg(windows)]
     if let Err(err) = desktop::run() {
-        desktop::error(&err);
+        vrcq::win32::show_error("VRCQ", &err);
     }
     #[cfg(not(windows))]
     eprintln!("The VRCQ desktop app targets Windows. Use cargo test for the portable engine.");

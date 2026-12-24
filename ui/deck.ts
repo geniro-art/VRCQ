@@ -12,10 +12,11 @@ function oscGuide(){
 }
 
 const welcome='<div id="welcome" class="links"></div>'
+const emptyView=(title:string,action='')=>
+ `<div class="empty">${welcome}<h1>${title}</h1>${action?`<div class="row">${action}</div>`:''}</div>`
 function emptyDeck(){
- const title=t('操作が見つかりません','No matching controls')
  const discover=state.hasExpressions?btn('go:expressions',t('Expression Menuを開く','Open Expression Menu'),'primary'):''
- return `<div class="empty">${welcome}<h1>${title}</h1>${discover?`<div class="row">${discover}</div>`:''}</div>`
+ return emptyView(t('操作が見つかりません','No matching controls'),discover)
 }
 
 function longrunSwitch(){
@@ -32,8 +33,7 @@ function toggleProfile(b:HTMLButtonElement){
  b.setAttribute('aria-expanded',String(!list.hidden))
 }
 function deck(){
- const {config,active}=state
- if(!config.osc||!state.connected)return welcome
+ const {active}=state
  if(!active.length)return emptyDeck()
  // Keep the engine's indices when grouping controls by profile.
  const groups=new Map<string,number[]>()

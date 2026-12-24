@@ -17,6 +17,7 @@ async function main(){
  const server=spawn(bin,[],{stdio:['pipe','pipe','inherit']})
  const socket=udp.createSocket('udp4')
  type DesktopReply={data:UiState;error?:string}
+ let keepAlive:NodeJS.Timeout|undefined
  const errors:string[]=[],packets:Buffer[]=[],q:((reply:DesktopReply)=>void)[]=[]
  try{
  await new Promise<void>(r=>socket.bind(0,'127.0.0.1',r))
@@ -78,6 +79,21 @@ async function main(){
    assert.ok(await p.evaluate(()=>$('main').scrollWidth<=$('main').clientWidth+1),page+' horizontal overflow')
    assert.ok(await p.evaluate(()=>document.body.scrollWidth<=innerWidth&&[...document.querySelectorAll('header button')].every(b=>b.scrollHeight<=b.clientHeight+1)),page+' header overflow')
  }
+ // Pages that need VRChat show only the connection view, under the same navigation.
+ const checkOffline=async()=>{
+   const tabs=await p.locator('header nav button').allTextContents()
+   assert.equal(tabs.length,6)
+   for(const page of ['avatar','expressions','camera','parameters','deck']){
+     await click('go:'+page)
+     assert.equal(await b('go:'+page).getAttribute('aria-current'),'page')
+     assert.deepEqual(await p.locator('#content > *').evaluateAll(nodes=>nodes.map(el=>el.id)),['welcome'],page)
+     assert.ok(await p.locator('#welcome img').isVisible())
+     assert.deepEqual(await p.locator('header nav button').allTextContents(),tabs)
+     await checkWidth('offline '+page)
+     await checkHeight('offline '+page)
+     await snap('Offline-'+page)
+   }
+ }
  const checkHeight=async (page:string)=>{
    assert.ok(await p.evaluate(()=>$('main').scrollHeight<=$('main').clientHeight+1),page+' vertical overflow')
  }
@@ -136,7 +152,7 @@ async function main(){
  clients={}
  await p.waitForFunction(()=>!document.querySelector('.client-icon svg'))
  assert.equal(await p.locator('header > nav:first-child').count(),1)
- assert.deepEqual(await p.locator('header nav button').allTextContents(),['専用ギミック','アバター','カメラ','パラメータ','設定'])
+ assert.deepEqual(await p.locator('header nav button').allTextContents(),['専用ギミック','アバター','Expression Menu','カメラ','パラメータ','設定'])
  assert.ok(!(await p.locator('header').textContent()??"").includes('VRCQ'))
  assert.equal(await p.locator('.subnav').count(),0)
  assert.equal(await b('go:deck').getAttribute('aria-current'),'page')
@@ -144,6 +160,7 @@ async function main(){
  assert.equal(await p.locator('.profile').count(),0)
  assert.equal(await b('keys').count(),0)
  await snap('Home')
+ await checkOffline()
  const pin=b('window:pin')
  const checkPin=async (on:boolean)=>{
    assert.equal(await pin.getAttribute('aria-pressed'),String(on))
@@ -300,6 +317,8 @@ async function main(){
  assert.equal(await captionIcon(),neonIcon)
  assert.equal(await picker.inputValue(),'#43a5ff')
  assert.equal(await p.locator('html').getAttribute('data-custom-accent'),null)
+ clients={connected:true}
+ await p.waitForFunction(()=>state.connected)
  await click('go:camera')
  await checkBackdrop()
  const checkOutlines=async(selector:string)=>{
@@ -328,6 +347,9 @@ async function main(){
    const css=getComputedStyle(el)
    return css.getPropertyValue('--track-radius').trim()==='0px'&&css.getPropertyValue('--knob-radius').trim()==='0px'
  })))
+ clients={}
+ await p.waitForFunction(()=>!state.connected)
+ await welcome.waitFor()
  await click('go:settings')
  await checkOutlines('.general .switch,#focusKey')
  assert.deepEqual(await b('keys').evaluate(el=>{
@@ -379,6 +401,15 @@ async function main(){
  assert.deepEqual(updates,[undefined,'1.2.3'])
  assert.equal(await b('update:apply').count(),0)
  await click('go:general')
+ // Windows updates and removes the MSIX editions.
+ clients={packaged:true}
+ await b('update:check').waitFor({state:'detached'})
+ assert.match(await p.locator('#updates').innerText(),/Microsoft Store/)
+ assert.equal(await b('uninstall').count(),0)
+ await checkWidth('packaged updates')
+ await checkHeight('packaged updates')
+ clients={}
+ await b('update:check').waitFor()
  // The portable edition has nothing to uninstall.
  assert.equal(await b('uninstall').count(),0)
  clients={installed:true}
@@ -557,6 +588,8 @@ async function main(){
  rx=(await getState()).receive
  send('/avatar/parameters/LastnoteBloomMouseDown',',F')
  await p.waitForFunction(()=>snapshot.connected&&snapshot.presets[0]?.active)
+ // Without OSCQuery the engine treats eight quiet seconds as a disconnect.
+ keepAlive=setInterval(()=>send('/keepalive',','),2000)
  assert.equal(await connection.getAttribute('data-status'),'connected')
  assert.deepEqual(await captionLayout(),running)
  assert.ok(await p.locator('#key0').isEnabled())
@@ -579,8 +612,11 @@ async function main(){
  assert.equal(await p.locator('.card').count(),0)
  assert.equal(await p.locator('.profile').count(),0)
  await snap('NoMatch')
- assert.equal(await p.locator('[data-action="go:expressions"]').count(),0)
+ assert.equal(await p.locator('main [data-action="go:expressions"]').count(),0)
  assert.equal((await getState()).hasExpressions,false)
+ await click('go:expressions')
+ assert.equal(await p.locator('.empty h1').textContent(),'このアバターには Expression Menu がありません')
+ await click('go:deck')
  // Actual OSC, no VRChat or personal data.
  send('/avatar/change',',s','avtr_00000000-0000-4000-8000-000000000001')
  send('/avatar/parameters/Lantern/Light',',F')
@@ -950,9 +986,23 @@ async function main(){
  await p.waitForTimeout(100)
  assert.deepEqual(packets.slice(beforeFine),[floats(position,[0.24,0.12,-0.151])])
  assert.equal(await p.locator('[data-path="'+position+'"] .components').textContent(),'0.24, 0.12, -0.151')
+ // A lost connection replaces the page even while typing, and keeps the message.
+ await text.fill('unsent')
+ clients={connected:false}
+ await welcome.waitFor()
+ assert.equal(await text.count(),0)
+ clients={}
+ await text.waitFor()
+ assert.equal(await text.inputValue(),'unsent')
+ await text.fill('')
+ await text.blur()
  await call({op:'pause',value:true})
  await p.waitForFunction(()=>state.paused)
  assert.equal(await p.locator('.input-fields :enabled').count(),0)
+ assert.equal(await p.locator('[data-hold]:enabled').count(),0)
+ assert.ok(await p.locator('#heightBar').isDisabled())
+ assert.ok(await sync.isDisabled())
+ assert.ok(await b('chat').isDisabled())
  await call({op:'pause',value:false})
  await p.waitForFunction(()=>!state.paused)
  assert.ok(await p.locator('#input-trackers .orbit').first().isEnabled())
@@ -1156,7 +1206,7 @@ async function main(){
  await click('startup:unity:ui')
  await checkStartup('ui','off')
  await snap('SettingsEnglish')
- assert.deepEqual(await p.locator('header nav button').allTextContents(),['Gimmicks','Avatar','Camera','Parameters','Settings'])
+ assert.deepEqual(await p.locator('header nav button').allTextContents(),['Gimmicks','Avatar','Expression Menu','Camera','Parameters','Settings'])
  assert.equal(await link.getAttribute('aria-label'),'Connect to VRChat')
  assert.equal(await b('keys').getAttribute('aria-label'),'Mouse & key bindings')
  await checkWidth('English settings')
@@ -1206,17 +1256,9 @@ async function main(){
  for(const page of ['settings','advanced','general','appearance','camera','avatar','parameters','deck']){
    await click('go:'+page)
    await checkWidth(page)
-   if(page==='avatar'){
-     assert.equal(await p.locator('.vector button:disabled').count(),25)
-     await changeAll('drag')
-     assert.equal(await p.locator('.input-fields :enabled').count(),0)
-     assert.equal(await p.locator('[data-hold]:enabled').count(),0)
-     assert.ok(await p.locator('#heightBar').isDisabled())
-     assert.ok(await sync.isDisabled())
-     assert.ok(await b('chat').isDisabled())
-   }
    if(page==='general')assert.ok(await b('reloadAvatar').isDisabled())
  }
+ await checkOffline()
  await checkHeight('small deck')
  await snap('Small')
  assert.deepEqual(errors,[])
@@ -1226,6 +1268,6 @@ async function main(){
    await p.screenshot({path:(dir||screenshots)+'/Failure.png'}).catch(()=>{})
    throw e
  }
- finally{socket.close();server.stdin.end();await browser.close()}
+ finally{clearInterval(keepAlive);socket.close();server.stdin.end();await browser.close()}
 }
 main().catch(e=>{console.error(e);process.exitCode=1})

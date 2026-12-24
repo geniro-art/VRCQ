@@ -1,14 +1,19 @@
-'use strict'
 // Page routing, polling and the document-wide event handlers.
+
+// Every page but Settings needs VRChat. Until it answers, they all show the
+// connection view while the navigation stays the same.
+const linked=()=>state.config.osc&&state.connected
+const isSettings=(page:string)=>['general','appearance','advanced'].includes(page)
 
 function paint(){
  if(tab==='appearance')return paintAppearance()
  if(tab==='general'||tab==='advanced')paintSettings()
  if(tab==='general')return paintGeneral()
  if(tab==='advanced')return paintMonitor()
+ if(!linked())return
  if(isCamera(tab))return paintCamera()
  if(tab==='expressions')return paintExpressions()
- if(tab==='deck'&&state.config.osc&&state.connected)return paintControls()
+ if(tab==='deck')return paintControls()
  if(tab==='avatar'){
    paintMicrophone()
    paintAfk()
@@ -24,7 +29,7 @@ function navigation(page:string){
  $('nav').innerHTML=
    navButton('deck',t('専用ギミック','Gimmicks'),page)+
    navButton('avatar',t('アバター','Avatar'),page)+
-   (state.hasExpressions?navButton('expressions','Expression Menu',page):'')+
+   navButton('expressions','Expression Menu',page)+
    navButton('camera',t('カメラ','Camera'),page)+
    navButton('parameters',t('パラメータ','Parameters'),page)+
    navButton('settings',t('設定','Settings'),page)
@@ -34,22 +39,22 @@ function subnav(pages:Record<string,string>){
  return `<div class="subnav">${Object.entries(pages).map(([page,label])=>navButton(page,label,tab)).join('')}</div>`
 }
 function view(page:string){
- if(page==='deck')return deck()
- if(page==='expressions')return expressionView()
  if(page==='settings'){
    return subnav({general:t('一般','General'),appearance:t('外観','Appearance'),advanced:t('詳細設定','Advanced')})+
      (tab==='advanced'?advanced():tab==='appearance'?appearancePanel():settings())
  }
- return (state.config.osc?'':openAdvanced())+(page==='parameters'?parametersView():avatarView())
+ if(!linked())return welcome
+ if(page==='deck')return deck()
+ if(page==='expressions')return expressionView()
+ return page==='parameters'?parametersView():avatarView()
 }
 function render(force=false){
  const s=state, c=s.config
- if(tab==='expressions'&&!s.hasExpressions)tab='deck'
  lang=c.locale||(navigator.language.startsWith('ja')?'ja':'en')
  applyAppearance()
  paintTitlebar()
  paintConnection()
- if(!isCamera(tab))closePreview()
+ if(!isCamera(tab)||!linked())closePreview()
  const errs=s.errors.filter(Boolean)
  if(s.mcpError)errs.push(s.mcpError)
  if(isCamera(tab)&&s.timeline?.error)errs.push(s.timeline.error)
@@ -60,26 +65,28 @@ function render(force=false){
  if(alert.textContent!==message)alert.textContent=message
  // Preserve the switch under the pointer and any open port fields when a
  // setting changes. Only rebuild a page for changes to its structure.
- const layout=tab==='expressions'?[c.osc,c.port,s.avatar]:tab==='appearance'?[c.locale]:tab==='general'?[c.locale,c.osc,shotBusy(),s.hotReload,!!s.avatar,s.installed]:
+ const layout=tab==='expressions'?[c.osc,c.port,s.avatar]:tab==='appearance'?[c.locale]:tab==='general'?[c.locale,c.osc,shotBusy(),s.hotReload,!!s.avatar,s.installed,s.packaged]:
    tab==='advanced'?[c.osc,c.port,c.mcpPort,c.library,c.launchProfiles,s.receive,s.remote]:
    [c,s.generation,s.unity,s.presets,s.avatar,s.receive,s.remote,isCamera(tab)&&cameraSignature()]
  const key=JSON.stringify([tab,lang,layout,s.connected,s.paused,s.hasExpressions])
  if(force||key!==signature){
    // A focused form field must never hide a recording started from MCP.
-   const editing=tab!=='expressions'&&!isCamera(tab)&&$('main :is(input:not([data-slider]),select,textarea):focus')
+   // Without a connection there is nothing left to edit outside Settings.
+   const editing=(linked()||isSettings(tab))&&tab!=='expressions'&&!isCamera(tab)&&$('main :is(input:not([data-slider]),select,textarea):focus')
    if(!force&&(pressed||dialog().open||editing))return
    releaseCompass()
    stopTyping()
-   const draft=textBox()?.value, sound=input('sound')?.checked
+   if(tab!=='avatar')chatDraft={text:'',sound:false}
+   else if(textBox())chatDraft={text:textBox().value,sound:input('sound').checked}
    signature=key
    document.documentElement.lang=lang
-   const page=['general','appearance','advanced'].includes(tab)?'settings':tab
+   const page=isSettings(tab)?'settings':tab
    navigation(page)
-   if(page==='camera')renderCamera()
+   if(page==='camera'&&linked())renderCamera()
    else $('#content').innerHTML=view(page)
    if($('#welcome'))paintLinks($('#welcome'))
-   if(tab==='avatar'){textBox().value=draft||'';input('sound').checked=!!sound}
-   if(!c.osc||s.paused)document.querySelectorAll<HTMLInputElement|HTMLButtonElement>('[data-hold],#heightBar,#heightValue,.avatar-chat :is(input,textarea,button)').forEach(el=>el.disabled=true)
+   if(textBox()){textBox().value=chatDraft.text;input('sound').checked=chatDraft.sound}
+   if(s.paused)document.querySelectorAll<HTMLInputElement|HTMLButtonElement>('[data-hold],#heightBar,#heightValue,.avatar-chat :is(input,textarea,button)').forEach(el=>el.disabled=true)
  }
  paint()
  document.querySelectorAll<HTMLInputElement>('input[type=range]').forEach(paintRange)
@@ -104,7 +111,6 @@ async function poll(){
 }
 
 function go(page:string){
- if(page==='expressions'&&!state.hasExpressions)return
  if(tab==='expressions'&&page!==tab)rpc('closeExpressions').catch(fail)
  $('#toast').hidden=true
  endPress()
@@ -113,35 +119,6 @@ function go(page:string){
  render(true)
  if(needsCameraState(tab)||tab==='expressions')poll()
  $('main').scrollTop=0
-}
-$('#editor').onsubmit=async e=>{
- e.preventDefault()
- if($('#profileNumber'))return saveLaunchProfile()
- if($('#keyList'))return saveShortcuts()
- if($('#focusSelect'))return saveFocusKey()
- const data=(id:string)=>$<HTMLInputElement|HTMLSelectElement>('#'+id).value.trim()
- const p=data('parameter').replace(/^\/avatar\/parameters\//,'')
- const c:Partial<PanelControl>={label:data('label'),kind:data('kind') as PanelControl['kind'],address:PREFIX+p}
- if(!$('#limits').hidden){c.min=Number(data('min'));c.max=Number(data('max'))}else c.key=data('key')
- const m:{name?:string;version:number;controls:Partial<PanelControl>[];avatar?:string;requires?:string[]}={name:c.label,version:1,controls:[c]}
- if(data('match')==='avatar')m.avatar=$('#editor').dataset.avatar
- if(data('match')==='params')m.requires=[p]
- try{
-   await rpc('import',{value:m})
-   dialog().close()
-   await poll()
-   go('advanced')
- }catch(error){$('#issue').textContent=errorText(error)}
-}
-input('file').onchange=async()=>{
- const file=input('file').files?.[0]
- if(!file)return
- try{
-   if(file.size>524288)throw new Error('512 KiB max')
-   const m=JSON.parse(await file.text())
-   await send('import',{value:m},t('登録しました','Imported'))
- }catch(error){fail(error)}
- input('file').value=''
 }
 async function act(b:HTMLButtonElement){
  const [a,i,mode]=b.dataset.action!.split(':'),index=Number(i)
@@ -159,9 +136,7 @@ async function act(b:HTMLButtonElement){
  case 'launchRemove':return saveLaunchProfile(true)
  case 'newWindow':return send('newWindow',{profile:index})
  case 'oscHelp':
-   $('#fields').innerHTML=oscGuide()+btn('cancel',t('閉じる','Close'))
-   dialog().showModal()
-   return
+   return openDialog(oscGuide()+btn('cancel',t('閉じる','Close')))
  case 'stopStudio':return send(a)
  case 'camera':return cameraAction(i,b)
  case 'streamOutput':return setStreamOutput(!streamOutput())

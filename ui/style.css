@@ -240,7 +240,6 @@ dialog:has(.osc-guide){width:min(780px,95vw)}
 main{overflow:auto;flex:1;display:flex;flex-direction:column;padding:clamp(10px,2vh,18px) clamp(12px,2.4vw,28px)}
 main>*{margin-inline:auto;width:min(100%,840px);flex:none}
 #content{display:flex;flex-direction:column;align-items:stretch;gap:10px;flex:auto}
-#content>.primary{align-self:flex-start}
 #content>.section:not(:first-child,.subnav + .section){margin-top:6px}
 .panel,.subnav,#take{border:1px solid var(--divider);border-radius:var(--panel-radius)}
 .panel>:is(.entry,.setting)+*{border-top:1px solid var(--divider)}

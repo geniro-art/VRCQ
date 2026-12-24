@@ -1,4 +1,3 @@
-'use strict'
 // Screen directions are shared by momentary input axes and relative tracking.
 // Keep the dot and the pointer in the same coordinate system. Up is positive.
 const compassFace=`<svg aria-hidden="true" viewBox="0 0 64 64" fill="none">

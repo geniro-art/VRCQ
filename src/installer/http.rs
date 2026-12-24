@@ -5,7 +5,10 @@ use std::{
     io::{self, Read},
     ptr::{null, null_mut},
 };
-use vrcq::release::{Result, setup_url};
+use vrcq::{
+    release::{Result, setup_url},
+    win32::wide,
+};
 use windows_sys::{Win32::Networking::WinHttp::*, core::w};
 
 struct Handle(*mut c_void);
@@ -56,7 +59,7 @@ fn get(url: &str, timeout_ms: i32) -> Result<Body> {
         "github.com" => w!("github.com"),
         _ => return Err("invalid"),
     };
-    let path: Vec<u16> = format!("/{path}").encode_utf16().chain([0]).collect();
+    let path = wide(&format!("/{path}"));
     // SAFETY: NUL-terminated inputs and owned handles stay alive for these synchronous calls.
     // WinHTTP follows GitHub's asset redirects and rejects HTTPS-to-HTTP by default.
     unsafe {

@@ -20,19 +20,7 @@ mod windows;
 fn main() {
     #[cfg(windows)]
     if let Err(message) = windows::run() {
-        use windows_sys::{
-            Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MessageBoxW},
-            core::w,
-        };
-        let text: Vec<u16> = message.encode_utf16().chain([0]).collect();
-        unsafe {
-            MessageBoxW(
-                std::ptr::null_mut(),
-                text.as_ptr(),
-                w!("VRCQ Setup"),
-                MB_ICONERROR,
-            );
-        }
+        vrcq::win32::show_error("VRCQ Setup", &message);
     }
     #[cfg(not(windows))]
     eprintln!("The VRCQ installer targets Windows x64.");

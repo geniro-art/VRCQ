@@ -1,4 +1,3 @@
-'use strict'
 const $ = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<T>(selector)!
 const input = (id: string) => $<HTMLInputElement>('#'+id)
 const select = (id: string) => $<HTMLSelectElement>('#'+id)
@@ -108,6 +107,44 @@ async function optimistic(group:EditGroup,key:string,value:EditValue,op:string,b
   if(group==='eyeHeight')return // Use the regular poll while dragging.
   return poll()
 }
+
+// One dialog at a time. The content goes away with it, so a draft never
+// outlives Cancel or Escape. The first heading names the dialog.
+interface DialogOptions {
+  setup?:()=>void
+  submit?:()=>unknown
+  closed?:()=>void
+}
+function openDialog(content:string,{setup,submit,closed}:DialogOptions={}){
+  const box=dialog(),fields=$('#fields')
+  fields.innerHTML=content
+  const title=fields.querySelector<HTMLElement>('h1,h2')
+  if(title){
+    title.id='dialogTitle'
+    box.setAttribute('aria-labelledby',title.id)
+  }
+  $('#editor').onsubmit=e=>{
+    e.preventDefault()
+    submit?.()
+  }
+  box.onclose=()=>{
+    if(box.open)return // A late event from the previous dialog.
+    box.onclose=null
+    box.removeAttribute('aria-labelledby')
+    fields.replaceChildren()
+    closed?.()
+  }
+  setup?.()
+  box.showModal()
+}
+const issueLine='<p id="issue" class="danger" role="alert" hidden></p>'
+function showIssue(message:string){
+  const issue=$('#issue')
+  issue.textContent=message
+  issue.hidden=!message
+}
+const dialogActions=(left:string,save:string)=>`<div class="between">${left||'<span></span>'}
+ <div class="row">${btn('cancel',t('キャンセル','Cancel'),'ghost')}<button id="${save}" class="primary">${t('保存','Save')}</button></div></div>`
 const setting=(key:SettingKey,value=!state.config[key])=>optimistic('config',key,value,'settings',{[key]:value})
 const btn=(a:string,text:string,cls='',extra='')=>`<button type="button" data-action="${a}" class="${cls}" ${extra}>${text}</button>`
 const section=(title:string,extra='')=>`<div class="section"><h2>${title}</h2>${extra}</div>`
@@ -118,7 +155,6 @@ const toggle=(action:string,title:string,on:boolean,symbol:SymbolName|''='',extr
  <h3 class="grow">${title}</h3>${extra}
  ${btn(action,'','switch',`role="switch" aria-label="${esc(title)}" aria-checked="${on}"`)}</div>`
 const addControl=()=>btn('new',icon('add')+t('操作を追加','Add control'))
-const openAdvanced=(cls='primary')=>btn('go:advanced',icon('sliders')+t('詳細設定を開く','Open Advanced'),cls)
 const shortVal=(v:unknown)=>typeof v==='number'?String(+v.toFixed(4)):String(v??'—')
 function paintRange(field:HTMLInputElement){
  const min=Number(field.min||0),max=Number(field.max||100)

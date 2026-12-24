@@ -53,7 +53,9 @@ impl Engine {
     }
 
     // Save a preference without releasing held inputs or reselecting controls.
-    pub(super) fn store(&mut self, config: Config) -> Res<()> {
+    pub(super) fn prefer(&mut self, edit: impl FnOnce(&mut Config)) -> Res<()> {
+        let mut config = self.config.clone();
+        edit(&mut config);
         config.save(&self.root)?;
         self.config = config;
         Ok(())
@@ -80,6 +82,13 @@ impl Engine {
         }
         Ok(())
     }
+
+    fn reconfigure(&mut self, edit: impl FnOnce(&mut Config) -> Res<()>) -> Res<()> {
+        let mut config = self.config.clone();
+        edit(&mut config)?;
+        self.configure(config)
+    }
+
     pub fn dispatch(&mut self, v: &Value) -> Res<Value> {
         let op = v["op"].as_str().ok_or("Missing operation")?;
         let value = &v["value"];
@@ -105,12 +114,10 @@ impl Engine {
             }
             "appearance" => {
                 // Visual changes must not release held inputs or interrupt a shot.
-                let mut config = self.config.clone();
-                config
-                    .appearance
-                    .set(v["key"].as_str().unwrap_or_default(), value)?;
-                if config.appearance != self.config.appearance {
-                    self.store(config)?;
+                let mut next = self.appearance();
+                next.set(v["key"].as_str().unwrap_or_default(), value)?;
+                if next != self.config.appearance {
+                    self.prefer(|config| config.appearance = next)?;
                 }
             }
             "pause" => {
@@ -122,9 +129,7 @@ impl Engine {
             "pauseGimmicksWithCamera" => {
                 let enabled = flag()?;
                 if enabled != self.config.pause_gimmicks_with_camera {
-                    let mut config = self.config.clone();
-                    config.pause_gimmicks_with_camera = enabled;
-                    self.store(config)?;
+                    self.prefer(|config| config.pause_gimmicks_with_camera = enabled)?;
                     if self.camera_pauses_gimmicks() {
                         self.release_gimmicks();
                     }
@@ -133,9 +138,7 @@ impl Engine {
             "cameraPreview" => {
                 let preview = parse(value)?;
                 if self.config.camera_preview != preview {
-                    let mut config = self.config.clone();
-                    config.camera_preview = preview;
-                    self.store(config)?;
+                    self.prefer(|config| config.camera_preview = preview)?;
                 }
             }
             "refresh" => {
@@ -159,23 +162,7 @@ impl Engine {
                 }
                 self.panel_button(n, flag()?)?;
             }
-            "axis" => {
-                let n = name()?;
-                if !AXES.contains(&n) {
-                    return Err("Unknown axis".into());
-                }
-                let path = format!("/input/{n}");
-                if self.flight_axis(&path) {
-                    return Err("Axis is in use by the camera".into());
-                }
-                self.ui_last = Instant::now();
-                let f = wire::float(value)?.clamp(-1., 1.);
-                self.take_over(&path);
-                if n == "Horizontal" {
-                    self.stop_step();
-                }
-                self.set_held(&path, Arg::Float(f), Arg::Float(0.), f != 0.)?;
-            }
+            "axis" => self.panel_axis(name()?, value)?,
             "direct"
                 if v.get("generation").is_some()
                     && v["generation"].as_u64() != Some(self.generation) =>
@@ -209,28 +196,46 @@ impl Engine {
                     self.configure(next)?;
                 }
             }
-            "import" | "mode" | "delete" | "settings" => {
-                let mut c = self.config.clone();
-                match op {
-                    "import" => import(&mut c, v)?,
-                    "mode" => {
-                        c.library.get_mut(index()?).ok_or("Missing entry")?.mode = parse(value)?
-                    }
-                    "delete" => {
-                        let i = index()?;
-                        if i >= c.library.len() {
-                            return Err("Missing entry".into());
-                        }
-                        c.library.remove(i);
-                    }
-                    _ => apply_settings(&mut c, v)?,
-                }
-                self.configure(c)?;
+            "import" => self.reconfigure(|c| import(c, v))?,
+            "mode" => {
+                let i = index()?;
+                self.reconfigure(|c| {
+                    c.library.get_mut(i).ok_or("Missing entry")?.mode = parse(value)?;
+                    Ok(())
+                })?;
             }
+            "delete" => {
+                let i = index()?;
+                self.reconfigure(|c| {
+                    if i >= c.library.len() {
+                        return Err("Missing entry".into());
+                    }
+                    c.library.remove(i);
+                    Ok(())
+                })?;
+            }
+            "settings" => self.reconfigure(|c| apply_settings(c, v))?,
             "export" => return self.export(index()?),
             _ => return Err("Unknown operation".into()),
         }
         Ok(Value::Null)
+    }
+
+    fn panel_axis(&mut self, name: &str, value: &Value) -> Res<()> {
+        if !AXES.contains(&name) {
+            return Err("Unknown axis".into());
+        }
+        let path = format!("/input/{name}");
+        if self.flight_axis(&path) {
+            return Err("Axis is in use by the camera".into());
+        }
+        self.ui_last = Instant::now();
+        let value = wire::float(value)?.clamp(-1., 1.);
+        self.take_over(&path);
+        if name == "Horizontal" {
+            self.stop_step();
+        }
+        self.set_held(&path, Arg::Float(value), Arg::Float(0.), value != 0.)
     }
 
     fn touch(&mut self, v: &Value) -> Res<()> {

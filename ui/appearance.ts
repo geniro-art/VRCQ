@@ -1,4 +1,3 @@
-'use strict'
 // Totex's built-in light/dark palette pairs, with VRCQ and Mono. Keep the
 // values here so the installed app and browser preview need no external files.
 const paletteVars=['--page','--surface','--line','--ink','--muted','--accent','--alt','--danger'] as const

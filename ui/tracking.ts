@@ -1,4 +1,3 @@
-'use strict'
 // Each column keeps its own input mode and drafts across tab changes.
 const numericGroups=new Set<string>()
 const trackingValues=new Map<string,string>()

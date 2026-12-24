@@ -3,21 +3,24 @@ mod foreground;
 mod window;
 mod worker;
 use crate::{
-    startup,
+    package, startup,
     update::{self, Outcome},
 };
 use foreground::Focus;
 use serde_json::{Value, json};
 use std::{
+    cell::{Cell, RefCell},
     env,
     path::{Path, PathBuf},
+    rc::Rc,
+    sync::mpsc::Sender,
     thread,
     time::{Duration, Instant},
 };
 use tao::{
     dpi::LogicalSize,
     event::{Event, WindowEvent},
-    event_loop::{ControlFlow, EventLoopBuilder},
+    event_loop::{ControlFlow, EventLoopBuilder, EventLoopProxy},
     platform::windows::{EventLoopBuilderExtWindows, WindowExtWindows},
     window::WindowBuilder,
 };
@@ -26,24 +29,13 @@ use vrcq::{
     runtime::{self, Runtime},
 };
 use window::{backdrop, icon, theme};
-use windows_sys::{
-    Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MessageBoxW},
-    core::w,
-};
 use worker::{Request, Worker};
 use wry::{NewWindowResponse, WebContext, WebView, WebViewBuilder};
 
-pub fn error(text: &str) {
-    let wide: Vec<u16> = text.encode_utf16().chain([0]).collect();
-    unsafe {
-        MessageBoxW(
-            std::ptr::null_mut(),
-            wide.as_ptr(),
-            w!("VRCQ"),
-            MB_ICONERROR,
-        );
-    }
-}
+// Keep the control deck at its original size below the WebView title bar.
+const TITLEBAR_HEIGHT: f64 = 32.;
+const UI_POLL: Duration = Duration::from_millis(400);
+const GAME_POLL: Duration = Duration::from_secs(2);
 
 enum UiEvent {
     Update(u64, Result<Outcome, &'static str>),
@@ -85,6 +77,68 @@ fn reply(web: &WebView, id: u64, result: &Value) {
     let _ = web.evaluate_script(&format!("window.receive?.({id},{result})"));
 }
 
+/// Routes page messages. Everything that can block runs on another thread.
+struct Ipc {
+    proxy: EventLoopProxy<UiEvent>,
+    requests: Sender<Request>,
+    frames: Sender<(u64, Option<usize>)>,
+    root: PathBuf,
+    updating: Rc<Cell<bool>>,
+}
+
+impl Ipc {
+    fn emit(&self, event: UiEvent) {
+        let _ = self.proxy.send_event(event);
+    }
+
+    fn receive(&self, id: u64, req: Value) {
+        match req["op"].as_str() {
+            Some("update") => self.update(id, req["version"].as_str()),
+            Some("cameraFrame") => {
+                let edge = (req["active"] == true).then(|| {
+                    req["edge"]
+                        .as_u64()
+                        .filter(|n| (1..=1920).contains(n))
+                        .unwrap_or(640) as usize
+                });
+                if self.frames.send((id, edge)).is_err() {
+                    self.emit(frame_reply(id, None));
+                }
+            }
+            Some("window") => {
+                let action = req["action"].as_str().unwrap_or_default().to_owned();
+                self.emit(UiEvent::Window(id, action));
+            }
+            _ => {
+                let _ = self
+                    .requests
+                    .send(Request::Run(id, req, self.proxy.clone()));
+            }
+        }
+    }
+
+    fn update(&self, id: u64, version: Option<&str>) {
+        if self.updating.replace(true) {
+            self.emit(UiEvent::Script(format!(
+                r#"window.receive?.({id},{{"error":"busy"}})"#
+            )));
+            return;
+        }
+        let root = self.root.clone();
+        let version = version.map(str::to_owned);
+        let reply = self.proxy.clone();
+        let task = thread::Builder::new()
+            .name("vrcq-update".into())
+            .spawn(move || {
+                let result = update::run(&root, version.as_deref());
+                let _ = reply.send_event(UiEvent::Update(id, result));
+            });
+        if task.is_err() {
+            self.emit(UiEvent::Update(id, Err("start")));
+        }
+    }
+}
+
 fn window_root(base: &Path, slot: u16) -> PathBuf {
     if slot == 0 {
         base.to_owned()
@@ -123,10 +177,28 @@ fn claim_extra_window(base: &Path, profile: Option<&str>) -> Res<u16> {
     Ok(slot)
 }
 
+// Wait on the existing single-instance event before creating any UI. Returns
+// false once the linked game closes. `watch_unity` is None for other launches.
+fn wait_for_window(switch: &mut focus::Switch, watch_unity: Option<bool>) -> bool {
+    let mut last_check = Instant::now();
+    while !startup::wait_for_show(80) && !switch.requested() {
+        if last_check.elapsed() < GAME_POLL {
+            continue;
+        }
+        last_check = Instant::now();
+        if watch_unity.is_some_and(startup::game_closed) {
+            return false;
+        }
+    }
+    true
+}
+
 pub fn run() -> Res<()> {
     let arg = env::args_os().nth(1);
     let arg = arg.as_deref().and_then(|s| s.to_str());
-    if matches!(arg, Some("--watch" | "--watch-unity" | "--watch-both")) {
+    if matches!(arg, Some("--watch" | "--watch-unity" | "--watch-both"))
+        || arg.is_none() && package::started_at_sign_in()
+    {
         startup::watch();
         return Ok(());
     }
@@ -146,7 +218,7 @@ pub fn run() -> Res<()> {
     let root = window_root(&base, slot);
     let mut rt = Runtime::new(root.clone(), false)?;
     startup::clients::configure(rt.engine.launch_profiles());
-    rt.locate_vrchat = Some(startup::vrchat_query_port);
+    rt.locate_vrchat = Some(startup::clients::query_port);
     if arg == Some("--enable-mcp") {
         rt.engine.dispatch(&json!({"op":"settings","mcp":true}))?;
     }
@@ -161,20 +233,10 @@ pub fn run() -> Res<()> {
     let mut appearance = rt.engine.appearance();
     let mut switch = focus::Switch::new(rt.engine.focus_key());
     let mut worker = Worker::start(rt, slot);
-    if headless {
-        // Wait on the existing single-instance event before creating any UI.
-        let mut last_check = Instant::now();
-        while !startup::wait_for_show(80) && !switch.requested() {
-            if last_check.elapsed() < Duration::from_secs(2) {
-                continue;
-            }
-            last_check = Instant::now();
-            if close_with_game && startup::game_closed(targets.unity) {
-                return Ok(());
-            }
-        }
+    if headless && !wait_for_window(&mut switch, close_with_game.then_some(targets.unity)) {
+        return Ok(());
     }
-    let switch = std::rc::Rc::new(std::cell::RefCell::new(switch));
+    let switch = Rc::new(RefCell::new(switch));
     let events = switch.clone();
     let event_loop = EventLoopBuilder::<UiEvent>::with_user_event()
         .with_msg_hook(move |message| {
@@ -182,8 +244,6 @@ pub fn run() -> Res<()> {
             events.borrow_mut().message(unsafe { &*message.cast() })
         })
         .build();
-    // Keep the control deck at its original size below the WebView title bar.
-    const TITLEBAR_HEIGHT: f64 = 32.;
     let window = WindowBuilder::new()
         .with_title(if slot == 0 {
             "VRCQ".into()
@@ -212,15 +272,18 @@ pub fn run() -> Res<()> {
             let _ = proxy.send_event(frame_reply(id, frame));
         }
     })?;
-    let requests = worker.requests.clone();
-    let update_root = root.clone();
-    let update_proxy = proxy.clone();
-    let update_busy = std::rc::Rc::new(std::cell::Cell::new(false));
-    let pending = update_busy.clone();
+    let update_busy = Rc::new(Cell::new(false));
+    let ipc = Ipc {
+        proxy: proxy.clone(),
+        requests: worker.requests.clone(),
+        frames,
+        root: root.clone(),
+        updating: update_busy.clone(),
+    };
     let mut unity = targets.unity;
     let mut context = WebContext::new(Some(root.join("View")));
     // WebView2 navigates to the embedded document once, using a data URI.
-    let loaded = std::cell::Cell::new(false);
+    let loaded = Cell::new(false);
     let web = WebViewBuilder::new_with_web_context(&mut context)
         .with_transparent(true)
         .with_html(runtime::document())
@@ -233,40 +296,7 @@ pub fn run() -> Res<()> {
                 && let Ok(req) = serde_json::from_str::<Value>(msg.body())
                 && let Some(id) = req["id"].as_u64()
             {
-                if req["op"] == "update" {
-                    if pending.replace(true) {
-                        let _ = proxy.send_event(UiEvent::Script(format!(
-                            r#"window.receive?.({id},{{"error":"busy"}})"#
-                        )));
-                        return;
-                    }
-                    let root = update_root.clone();
-                    let reply = proxy.clone();
-                    let task = thread::Builder::new()
-                        .name("vrcq-update".into())
-                        .spawn(move || {
-                            let result = update::run(&root, req["version"].as_str());
-                            let _ = reply.send_event(UiEvent::Update(id, result));
-                        });
-                    if task.is_err() {
-                        let _ = proxy.send_event(UiEvent::Update(id, Err("start")));
-                    }
-                } else if req["op"] == "cameraFrame" {
-                    let edge = (req["active"] == true).then(|| {
-                        req["edge"]
-                            .as_u64()
-                            .filter(|n| (1..=1920).contains(n))
-                            .unwrap_or(640) as usize
-                    });
-                    if frames.send((id, edge)).is_err() {
-                        let _ = proxy.send_event(frame_reply(id, None));
-                    }
-                } else if req["op"] == "window" {
-                    let action = req["action"].as_str().unwrap_or_default().to_owned();
-                    let _ = proxy.send_event(UiEvent::Window(id, action));
-                } else {
-                    let _ = requests.send(Request::Run(id, req, proxy.clone()));
-                }
+                ipc.receive(id, req);
             }
         })
         .build(&window)
@@ -282,7 +312,7 @@ pub fn run() -> Res<()> {
     let mut last_check = Instant::now();
     let mut last_game = Instant::now();
     event_loop.run(move |event, _, flow| {
-        *flow = ControlFlow::WaitUntil(last_check + Duration::from_millis(400));
+        *flow = ControlFlow::WaitUntil(last_check + UI_POLL);
         match event {
             Event::UserEvent(UiEvent::Exit) => *flow = ControlFlow::Exit,
             Event::UserEvent(UiEvent::Update(id, result)) => {
@@ -291,10 +321,9 @@ pub fn run() -> Res<()> {
                         json!({"data":{"version":version,"portable":portable}})
                     }
                     Ok(Outcome::Ready(child)) => {
-                        let _ =
-                            worker
-                                .requests
-                                .send(Request::Install(id, child, update_proxy.clone()));
+                        let _ = worker
+                            .requests
+                            .send(Request::Install(id, child, proxy.clone()));
                         return;
                     }
                     Err(error) => json!({"error":error}),
@@ -347,21 +376,21 @@ pub fn run() -> Res<()> {
             } => *flow = ControlFlow::Exit,
             // WebView2 takes focus from the native parent on an in-app
             // click. The document handles actual blur and visibility changes.
-            Event::MainEventsCleared if last_check.elapsed() >= Duration::from_millis(400) => {
+            Event::MainEventsCleared if last_check.elapsed() >= UI_POLL => {
                 last_check = Instant::now();
                 switch.borrow_mut().maintain();
                 if startup::wait_for_show(0) {
                     window.set_minimized(false);
                     window.set_focus()
                 }
-                if close_with_game && last_game.elapsed() >= Duration::from_secs(2) {
+                if close_with_game && last_game.elapsed() >= GAME_POLL {
                     last_game = Instant::now();
                     if startup::game_closed(unity) {
                         *flow = ControlFlow::Exit;
                     }
                 }
                 if !matches!(*flow, ControlFlow::ExitWithCode(_)) {
-                    *flow = ControlFlow::WaitUntil(last_check + Duration::from_millis(400));
+                    *flow = ControlFlow::WaitUntil(last_check + UI_POLL);
                 }
             }
             Event::LoopDestroyed => worker.shutdown(),

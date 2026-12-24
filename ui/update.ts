@@ -26,6 +26,11 @@ function updatePanel(){
     target?t('利用可能なバージョン','Available version')+' '+target:
     updateInfo?t('最新版です','Up to date'):''
   const apply=updateInfo?.portable?t('インストールして再起動','Install and restart'):t('更新して再起動','Update and restart')
+  if(state.packaged)return `<div class="setting" id="updates">
+    ${icon('sync',24)}
+    <h3>${esc($('#caption').title)}</h3>
+    <span class="grow">${t('Microsoft Store 版は Windows が自動で更新します。GitHub の MSIX 版は新しいファイルを開いて更新します。','Windows updates the Microsoft Store edition. For the MSIX from GitHub, open the newer file.')}</span>
+  </div>`
   return `<div class="setting" id="updates">
     ${icon('sync',24)}
     <h3>${esc($('#caption').title)}</h3>

@@ -1,5 +1,3 @@
-'use strict'
-
 // The engine owns Flying and the OSC axes. The view sends a heartbeat only
 // while the user has explicitly focused an active camera preview.
 interface CameraFlight {

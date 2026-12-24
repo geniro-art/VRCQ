@@ -50,47 +50,55 @@ impl Peer {
                 .is_some_and(|t| t.elapsed() < Duration::from_secs(8))
     }
 
-    fn poll(&mut self, e: &mut Engine, primary: bool) {
-        if !primary {
-            // Drain secondary inputs independently. A different avatar must
-            // never overwrite the primary's values or authorize its bindings.
-            for _ in 0..128 {
-                let Ok((len, from)) = self.socket.recv_from(&mut e.rx_buffer) else {
-                    break;
-                };
-                if from.ip().is_loopback()
-                    && let Some(messages) = wire::decode(&e.rx_buffer[..len])
-                    && !messages.is_empty()
-                {
-                    self.traffic = Some(Instant::now());
-                    if let Some(q) = &self.query {
-                        q.received_osc()
-                    }
-                    for msg in messages {
-                        if msg.addr == "/avatar/change" {
-                            self.recent.clear();
-                            self.last_tree = None;
-                            if let Some(q) = &self.query {
-                                q.refresh()
-                            }
-                        } else if !(msg.addr.starts_with(PREFIX) || msg.addr == "/usercamera/Mode")
-                        {
-                            continue;
-                        }
-                        if msg.addr.len() <= 256
-                            && msg.args.len() == 1
-                            && matches!(
-                                &msg.args[0],
-                                Arg::Bool(_) | Arg::Float(_) | Arg::Int(_) | Arg::String(_)
-                            )
-                            && !matches!(&msg.args[0],Arg::String(s) if s.len()>128)
-                            && (self.recent.len() < 1024 || self.recent.contains_key(&msg.addr))
-                        {
-                            self.recent.insert(msg.addr.clone(), msg);
-                        }
-                    }
+    // Drain secondary inputs independently. A different avatar must never
+    // overwrite the primary's values or authorize its bindings.
+    fn drain(&mut self, buffer: &mut [u8]) {
+        for _ in 0..128 {
+            let Ok((len, from)) = self.socket.recv_from(buffer) else {
+                break;
+            };
+            if from.ip().is_loopback()
+                && let Some(messages) = wire::decode(&buffer[..len])
+                && !messages.is_empty()
+            {
+                self.traffic = Some(Instant::now());
+                if let Some(q) = &self.query {
+                    q.received_osc()
+                }
+                for msg in messages {
+                    self.remember(msg);
                 }
             }
+        }
+    }
+
+    // Keep the latest values, to replay if this client becomes the source.
+    fn remember(&mut self, msg: OscMessage) {
+        if msg.addr == "/avatar/change" {
+            self.recent.clear();
+            self.last_tree = None;
+            if let Some(q) = &self.query {
+                q.refresh()
+            }
+        } else if !(msg.addr.starts_with(PREFIX) || msg.addr == "/usercamera/Mode") {
+            return;
+        }
+        let simple = match msg.args.as_slice() {
+            [Arg::Bool(_) | Arg::Float(_) | Arg::Int(_)] => true,
+            [Arg::String(s)] => s.len() <= 128,
+            _ => false,
+        };
+        if simple
+            && msg.addr.len() <= 256
+            && (self.recent.len() < 1024 || self.recent.contains_key(&msg.addr))
+        {
+            self.recent.insert(msg.addr.clone(), msg);
+        }
+    }
+
+    fn poll(&mut self, e: &mut Engine, primary: bool) {
+        if !primary {
+            self.drain(&mut e.rx_buffer);
         }
         let Some(q) = &self.query else { return };
         while let Some(update) = q.poll() {

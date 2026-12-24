@@ -1,23 +1,15 @@
 //! Resolve VRChat in this Windows session without reading command lines,
 //! account data or game memory. Each launch profile has a distinct OSC port.
-use super::{Targets, named_event, processes};
+use super::{Targets, named_event, ports, processes::processes};
 use std::{
-    collections::{BTreeMap, BTreeSet},
+    collections::BTreeMap,
     os::windows::io::OwnedHandle,
     path::PathBuf,
     process::Command,
-    ptr,
     sync::{LazyLock, Mutex, MutexGuard},
     time::{Duration, Instant},
 };
 use vrcq::model::{LaunchProfile, Res};
-use windows_sys::Win32::{
-    Foundation::ERROR_INSUFFICIENT_BUFFER,
-    NetworkManagement::IpHelper::{
-        GetExtendedUdpTable, MIB_UDPROW_OWNER_PID, MIB_UDPTABLE_OWNER_PID, UDP_TABLE_OWNER_PID,
-    },
-    Networking::WinSock::AF_INET,
-};
 use winreg::{
     RegKey,
     enums::{HKEY_CLASSES_ROOT, HKEY_LOCAL_MACHINE, KEY_READ, KEY_WOW64_64KEY},
@@ -58,7 +50,12 @@ fn clients() -> MutexGuard<'static, Clients> {
     state
 }
 
-pub fn running(id: u16) -> Option<u32> {
+/// Only consider the game process in this session and a single loopback listener.
+pub fn query_port(id: u16) -> Option<u16> {
+    ports::listener(running(id)?)
+}
+
+fn running(id: u16) -> Option<u32> {
     clients().pids.get(&id).copied()
 }
 
@@ -110,7 +107,7 @@ impl Clients {
         if games.is_empty() {
             return;
         }
-        let ports = game_ports(&games);
+        let ports = ports::receivers(&games);
         for pid in ports.values() {
             if let Some(Some(end)) = self.boot.get_mut(pid) {
                 *end = (*end).min(Instant::now() + PORT_OPEN);
@@ -139,44 +136,6 @@ impl Clients {
             }
         }
     }
-}
-
-fn game_ports(games: &BTreeSet<u32>) -> BTreeMap<u16, u32> {
-    let mut result = BTreeMap::new();
-    let mut size = 0;
-    let table = |buffer, len| unsafe {
-        GetExtendedUdpTable(buffer, len, 0, AF_INET.into(), UDP_TABLE_OWNER_PID, 0)
-    };
-    if table(ptr::null_mut(), &mut size) != ERROR_INSUFFICIENT_BUFFER
-        || !(4..=2 * 1024 * 1024).contains(&size)
-    {
-        return result;
-    }
-    let mut buf = vec![0u32; (size as usize).div_ceil(4)];
-    if table(buf.as_mut_ptr().cast(), &mut size) != 0 {
-        return result;
-    }
-    let offset = std::mem::offset_of!(MIB_UDPTABLE_OWNER_PID, table);
-    let count = buf[0] as usize;
-    if count > (std::mem::size_of_val(buf.as_slice()) - offset) / size_of::<MIB_UDPROW_OWNER_PID>()
-    {
-        return result;
-    }
-    // SAFETY: the table has DWORD alignment and the row count fits in buf.
-    let rows = unsafe {
-        std::slice::from_raw_parts(
-            buf.as_ptr().byte_add(offset).cast::<MIB_UDPROW_OWNER_PID>(),
-            count,
-        )
-    };
-    for row in rows {
-        if games.contains(&row.dwOwningPid)
-            && matches!(row.dwLocalAddr.to_ne_bytes(), [0, 0, 0, 0] | [127, 0, 0, 1])
-        {
-            result.insert(u16::from_be(row.dwLocalPort as u16), row.dwOwningPid);
-        }
-    }
-    result
 }
 
 // The URI handler can still point to a previous Steam library after a move.
@@ -215,11 +174,8 @@ pub fn launch(profile: &LaunchProfile) -> Res<()> {
     if state.pids.contains_key(&profile.id) || state.starting.contains_key(&profile.id) {
         return Ok(());
     }
-    let name: Vec<u16> = format!(r"Local\VRCQ.Launch.{}", profile.id)
-        .encode_utf16()
-        .chain([0])
-        .collect();
-    let (lock, existing) = named_event(name.as_ptr()).ok_or("VRChat launch unavailable")?;
+    let (lock, existing) = named_event(&format!(r"Local\VRCQ.Launch.{}", profile.id))
+        .ok_or("VRChat launch unavailable")?;
     if existing {
         return Ok(());
     }

@@ -104,6 +104,10 @@ mod windows {
                 portable,
             ));
         };
+        // Windows installs a package's updates. Setup would add a second copy.
+        if crate::package::packaged() {
+            return Err("start");
+        }
         // Check again so an approval can never install a different version.
         if !available || release.version != target {
             return Err("changed");

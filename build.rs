@@ -95,6 +95,10 @@ fn main() {
     }
     ico.extend([0; 512]);
     fs::write(dir.join("app.ico"), ico).unwrap();
+    // tools/msix.py stores these as the package's PNG assets.
+    for size in [44, 50, 150] {
+        fs::write(dir.join(format!("logo-{size}.rgba")), logo::render(size)).unwrap();
+    }
     let version = env!("CARGO_PKG_VERSION");
     let quad = version.replace('.', ",") + ",0";
     for (bin, description, filename) in [

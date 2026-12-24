@@ -25,7 +25,7 @@ impl Engine {
     }
 
     fn flying(&self) -> Option<bool> {
-        self.access.telemetry.get(FLYING)?.get(0)?.as_bool()
+        self.access.signal_bool(FLYING)
     }
 
     fn can_fly(&self) -> bool {
@@ -35,16 +35,8 @@ impl Engine {
             && self.camera_open
             && !self.studio.playing()
             && self.access.extra.get(FLYING) == Some(&Kind::Toggle)
-            && !self
-                .access
-                .telemetry
-                .get("/usercamera/Streaming")
-                .is_some_and(|v| v[0] == false)
-            && !self
-                .access
-                .telemetry
-                .get("/dolly/Play")
-                .is_some_and(|v| v[0] == true)
+            && self.access.signal_bool("/usercamera/Streaming") != Some(false)
+            && self.access.signal_bool("/dolly/Play") != Some(true)
     }
 
     pub(super) fn stop_flight(&mut self) {

@@ -122,6 +122,8 @@ interface UiState {
   windowSlot?: number
   // False for the portable edition. Absent in the preview.
   installed?: boolean
+  // True for the MSIX editions, which Windows updates and removes.
+  packaged?: boolean
   paused: boolean
   avatar: string
   params: Record<string, Scalar>

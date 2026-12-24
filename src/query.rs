@@ -32,6 +32,15 @@ pub struct Access {
 }
 
 impl Access {
+    /// The first value VRChat reported at a path, such as a camera setting.
+    pub(crate) fn signal(&self, path: &str) -> Option<&Value> {
+        self.telemetry.get(path)?.get(0)
+    }
+
+    pub(crate) fn signal_bool(&self, path: &str) -> Option<bool> {
+        self.signal(path)?.as_bool()
+    }
+
     pub(crate) fn is_telemetry(&self, path: &str) -> bool {
         self.extra.contains_key(path)
             || matches!(

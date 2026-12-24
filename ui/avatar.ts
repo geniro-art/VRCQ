@@ -1,7 +1,8 @@
-'use strict'
 // Avatar panel, transient inputs and live OSC feedback.
 let filter=''
 const textBox = () => $<HTMLTextAreaElement>('#text')
+// Keeps an unsent message while a lost connection hides the page.
+let chatDraft={text:'',sound:false}
 
 function addParameter(name:string){
  const label=t('追加','Add')

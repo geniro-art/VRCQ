@@ -12,7 +12,7 @@ VRCQ は操作ごとに 1 つの MCP ツールを用意する。`vrc_state` で�
 2. Windows 側で VRCQ を起動する。**設定 → 詳細設定** で **OSC 通信** と **MCP** をオンにする。MCP の初期設定はオフ。VRCQ が起動していない場合は `VRCQ.exe --enable-mcp` で設定を保存して起動できる。
 3. MCP クライアントで stdio を選び、実行ファイルに `VRCQ.exe` の絶対パス、引数に `--mcp-stdio` を登録する。WSL でビルドした場合も Windows 側の実行ファイルを指定する。
 
-`--mcp-stdio` は Windows 上で動く中継プロセス。起動中の VRCQ に同じ PC 内で接続する。WSL の NAT 環境でも LAN へのポート公開は不要。VRCQ を移動した場合は登録先も変更する。
+`--mcp-stdio` は Windows 上で動く中継プロセス。起動中の VRCQ に同じ PC 内で接続する。WSL の NAT 環境でも LAN へのポート公開は不要。VRCQ を移動した場合は登録先も変更する。MSIX 版では `%LOCALAPPDATA%\Microsoft\WindowsApps\VRCQ.exe` を実際の絶対パスに直して指定する。
 
 ## 操作例
 

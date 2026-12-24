@@ -1,6 +1,9 @@
 //! In-game camera state: when it pauses gimmicks, and the saved Spout output.
 use super::*;
 
+const MODE: &str = "/usercamera/Mode";
+const STREAMING: &str = "/usercamera/Streaming";
+
 impl Engine {
     // Only a camera mode reported by VRChat counts. Spout can stay enabled
     // with the camera closed, and opening the preview needs no input lock.
@@ -23,14 +26,10 @@ impl Engine {
         if mode < 0 {
             return;
         }
-        if self.flight.is_some()
-            && self.access.telemetry.get("/usercamera/Mode") != Some(&json!([mode]))
-        {
+        if self.flight.is_some() && self.access.telemetry.get(MODE) != Some(&json!([mode])) {
             self.stop_flight();
         }
-        self.access
-            .telemetry
-            .insert("/usercamera/Mode".into(), json!([mode]));
+        self.access.telemetry.insert(MODE.into(), json!([mode]));
         let was_paused = self.camera_pauses_gimmicks();
         if self.requested_camera_mode.is_some_and(|(requested, sent)| {
             mode != requested || (!self.camera_open && sent.elapsed() > Duration::from_secs(2))
@@ -45,17 +44,16 @@ impl Engine {
     // Apply the saved Spout preference once per connection. A later rescan or
     // avatar change must not undo a change made in VRChat.
     pub(super) fn initialize_stream_output(&mut self) {
-        const PATH: &str = "/usercamera/Streaming";
         if self.stream_initialized
             || !self.online
             || !self.wants_osc()
             || self.paused
             || self.studio.playing()
-            || self.access.extra.get(PATH) != Some(&Kind::Toggle)
+            || self.access.extra.get(STREAMING) != Some(&Kind::Toggle)
         {
             return;
         }
-        let Some(current) = self.access.telemetry.get(PATH).and_then(|v| v[0].as_bool()) else {
+        let Some(current) = self.access.signal_bool(STREAMING) else {
             return;
         };
         self.stream_initialized = true;
@@ -72,14 +70,12 @@ impl Engine {
         if !enabled {
             self.stop_flight();
         }
-        if self.online && self.access.extra.get("/usercamera/Streaming") == Some(&Kind::Toggle) {
+        if self.online && self.access.extra.get(STREAMING) == Some(&Kind::Toggle) {
             self.camera_command("vrc_camera_streaming", &json!({"value":enabled}))?;
             self.stream_initialized = true;
         }
         if enabled != self.config.stream_output {
-            let mut c = self.config.clone();
-            c.stream_output = enabled;
-            self.store(c)?;
+            self.prefer(|config| config.stream_output = enabled)?;
         }
         Ok(())
     }

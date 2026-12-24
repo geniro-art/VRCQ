@@ -9,6 +9,10 @@ interface ShortcutRow {
  changed:boolean
  integer:boolean
 }
+const mouseKeys=['MouseLeft','MouseRight','MouseMiddle','Mouse4','Mouse5']
+const letterKeys=[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ']
+const digitKeys=Array.from('1234567890',n=>'Digit'+n)
+const functionKeys=(count:number)=>Array.from({length:count},(_,i)=>'F'+(i+1))
 let shortcuts:ShortcutRow[]=[]
 let draftKeys=new Map<string,string|null>()
 
@@ -60,32 +64,29 @@ async function editShortcuts(){
  draftKeys.clear()
  const profiles=[...new Set(rows.map(r=>r.profile))]
  const current=profiles.find(name=>state.active.some(a=>a.source.endsWith(' · '+name)))??profiles[0]
- $('#fields').innerHTML=`<div class="between"><h2 id="keyTitle">${t('キー割り当て','Key bindings')}</h2>
+ openDialog(`<div class="between"><h2>${t('キー割り当て','Key bindings')}</h2>
  <select id="keyProfile" aria-label="${t('操作設定','Profile')}">${profiles.map(name=>choice(name,name,current)).join('')}</select></div>
  <p>${t('変更はこの PC に保存します。配布ファイルは変わりません。','Changes stay on this PC. The original file is unchanged.')}</p>
  <div id="keyList"></div>
- <p id="issue" role="alert" class="danger" hidden></p>
- <div class="between">${btn('resetKeys',t('この設定を初期化','Reset profile'),'ghost')}
- <div class="row">${btn('cancel',t('キャンセル','Cancel'),'ghost')}<button id="saveKeys" class="primary">${t('保存','Save')}</button></div></div>`
- select('keyProfile').onchange=showShortcuts
- $('[data-action="resetKeys"]').onclick=()=>{
-   for(const row of shortcuts)if(row.profile===select('keyProfile').value)draftKeys.set(row.id,null)
-   showShortcuts()
- }
- dialog().setAttribute('aria-labelledby','keyTitle')
- dialog().onclose=()=>{
-   dialog().removeAttribute('aria-labelledby')
-   dialog().onclose=null
-   $('#fields').replaceChildren()
-   shortcuts=[]
-   draftKeys.clear()
- }
- showShortcuts()
- dialog().showModal()
+ ${issueLine}
+ ${dialogActions(btn('resetKeys',t('この設定を初期化','Reset profile'),'ghost'),'saveKeys')}`,{
+   setup(){
+     select('keyProfile').onchange=showShortcuts
+     $('[data-action="resetKeys"]').onclick=()=>{
+       for(const row of shortcuts)if(row.profile===select('keyProfile').value)draftKeys.set(row.id,null)
+       showShortcuts()
+     }
+     showShortcuts()
+   },
+   submit:saveShortcuts,
+   closed(){
+     shortcuts=[]
+     draftKeys.clear()
+   }
+ })
 }
 function showShortcuts(){
- const keys=['','MouseLeft','MouseRight','MouseMiddle','Mouse4','Mouse5','Space','Alt',
-   ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ',...Array.from('1234567890',n=>'Digit'+n),...Array.from({length:12},(_,i)=>'F'+(i+1))]
+ const keys=['',...mouseKeys,'Space','Alt',...letterKeys,...digitKeys,...functionKeys(12)]
  const selected=select('keyProfile').value
  const list=$('#keyList')
  list.innerHTML=shortcuts.map((r,i)=>{
@@ -119,7 +120,6 @@ function showShortcuts(){
  }
 }
 async function saveShortcuts(){
- const issue=$('#issue')
  const save=$<HTMLButtonElement>('#saveKeys')
  save.disabled=true
  try{
@@ -129,8 +129,7 @@ async function saveShortcuts(){
    toast(t('キー割り当てを保存しました','Key bindings saved'))
  }catch(error){
    const message=errorText(error)
-   issue.textContent=message.includes('different key')?t('同じ整数操作の各ボタンには異なるキーを選んでください。','Choose different keys for actions on the same parameter.'):message
-   issue.hidden=false
+   showIssue(message.includes('different key')?t('同じ整数操作の各ボタンには異なるキーを選んでください。','Choose different keys for actions on the same parameter.'):message)
  }finally{save.disabled=false}
 }
 
@@ -141,30 +140,29 @@ function focusLabel(value:string){
 function editFocusKey(){
  const parts=state.config.focusKey.split('+')
  const current=parts.pop()!
- const keys=['',...'ABCDEFGHIJKLMNOPQRSTUVWXYZ',...Array.from('1234567890',n=>'Digit'+n),'Space',
-   ...Array.from({length:11},(_,i)=>'F'+(i+1))]
+ const keys=['',...letterKeys,...digitKeys,'Space',...functionKeys(11)]
  const label=t('ウィンドウ切替','Switch windows')
- $('#fields').innerHTML=`<h2 id="focusTitle">${label}</h2>
+ openDialog(`<h2>${label}</h2>
    <p>${t('VRChat から VRCQ を開き、もう一度押すと VRChat に戻ります。','Bring VRCQ forward from VRChat. Press again to return to VRChat.')}</p>
    <div id="focusModifiers" role="group" aria-label="${label}">
      ${['Ctrl','Shift','Alt'].map(m=>`<button type="button" value="${m}" aria-pressed="${parts.includes(m)}">${m}</button>`).join('')}
      <select id="focusSelect" aria-label="${t('キー','Key')}">${keys.map(k=>choice(k,focusLabel(k),current)).join('')}</select>
    </div>
-   <p id="issue" role="alert" class="danger" hidden></p>
-   <div class="between">${btn('focusDefault',t('初期値に戻す','Restore default'),'ghost')}
-   <div class="row">${btn('cancel',t('キャンセル','Cancel'),'ghost')}<button id="focusSave" class="primary">${t('保存','Save')}</button></div></div>`
+   ${issueLine}
+   ${dialogActions(btn('focusDefault',t('初期値に戻す','Restore default'),'ghost'),'focusSave')}`,{setup:setupFocusKey,submit:saveFocusKey})
+}
+function setupFocusKey(){
  const key=select('focusSelect')
  const mods=document.querySelectorAll<HTMLButtonElement>('#focusModifiers button')
  function update(){
    for(const b of mods)b.disabled=!key.value
    const [ctrl,,alt]=[...mods].map(b=>b.getAttribute('aria-pressed')==='true')
-   const issue=$('#issue')
    const invalid=key.value&&!ctrl&&!alt&&!/^F\d+$/.test(key.value)
    const reserved=alt&&key.value==='F4'
-   issue.textContent=reserved?t('Alt + F4 は使用できません。','Alt + F4 is unavailable.'):
-     t('Ctrl または Alt を選択してください。F キーは単独でも使えます。','Include Ctrl or Alt, or choose a function key.')
-   issue.hidden=!invalid&&!reserved
-   $<HTMLButtonElement>('#focusSave').disabled=!issue.hidden
+   const issue=reserved?t('Alt + F4 は使用できません。','Alt + F4 is unavailable.'):
+     invalid?t('Ctrl または Alt を選択してください。F キーは単独でも使えます。','Include Ctrl or Alt, or choose a function key.'):''
+   showIssue(issue)
+   $<HTMLButtonElement>('#focusSave').disabled=!!issue
  }
  for(const b of mods)b.onclick=()=>{
    b.setAttribute('aria-pressed',String(b.getAttribute('aria-pressed')!=='true'))
@@ -176,14 +174,7 @@ function editFocusKey(){
    for(const b of mods)b.setAttribute('aria-pressed',String(b.value!=='Alt'))
    update()
  }
- dialog().setAttribute('aria-labelledby','focusTitle')
- dialog().onclose=()=>{
-   dialog().removeAttribute('aria-labelledby')
-   dialog().onclose=null
-   $('#fields').replaceChildren()
- }
  update()
- dialog().showModal()
 }
 
 async function saveFocusKey(){
@@ -195,7 +186,6 @@ async function saveFocusKey(){
    dialog().close()
    await poll()
  }catch(e){
-   $('#issue').textContent=errorText(e)
-   $('#issue').hidden=false
+   showIssue(errorText(e))
  }
 }

@@ -6,4 +6,6 @@ pub mod model;
 pub mod query;
 pub mod release;
 pub mod runtime;
+#[cfg(windows)]
+pub mod win32;
 pub mod wire;

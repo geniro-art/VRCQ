@@ -3,7 +3,7 @@ use super::*;
 
 impl Engine {
     pub(super) fn snapshot(&self, monitor: bool) -> Value {
-        let height = |path: &str| self.access.telemetry.get(path)?.get(0)?.as_f64();
+        let height = |path: &str| self.access.signal(path)?.as_f64();
         // Built-in states reported by the avatar; null until VRChat sends them.
         let reported = |name: &str| {
             self.observed
@@ -18,13 +18,8 @@ impl Engine {
             .zip(self.observed.get("ScaleFactor").and_then(Value::as_f64))
             .map(|(metres, scale)| metres / scale)
             .filter(|h| (0.1..=100.).contains(h));
-        let scaling_allowed = self
-            .access
-            .telemetry
-            .get("/avatar/eyeheightscalingallowed")
-            .and_then(|t| t.get(0))
-            .and_then(Value::as_bool)
-            != Some(false);
+        let scaling_allowed =
+            self.access.signal_bool("/avatar/eyeheightscalingallowed") != Some(false);
         let mode = |enabled: bool, hidden: bool| match (enabled, hidden) {
             (false, _) => "off",
             (true, false) => "ui",

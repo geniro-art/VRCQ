@@ -1,7 +1,7 @@
-'use strict'
 // The bridge supplies ordered menu levels. Only item indices go back to the
 // engine, so labels, duplicated parameter names and HTTP-like text stay inert.
 function expressionView(){
+ if(!state.hasExpressions)return emptyView(t('このアバターには Expression Menu がありません','This avatar has no Expression Menu'))
  return `<div class="tree" id="expressions"><p class="padded">${t('読み込み中…','Loading…')}</p></div>`
 }
 type MenuExpansion='leaf'|'more'|'all'

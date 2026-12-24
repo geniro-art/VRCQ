@@ -97,6 +97,21 @@ function Test-VrcqMcp {
     }
     Write-Output 'PASS authenticated MCP stdio relay, Windows look tools and OSC turn with automatic reset'
 }
+# These controls need a live connection. Without one the page shows only the connection view.
+function Test-VrcqAvatarPage {
+    (Wait-VrcqElement 'Avatar' -Button).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+    [void](Wait-VrcqElement 'AFK' -Button)
+    [void](Wait-VrcqElement 'Enable Safe Mode' -Button)
+    [void](Wait-VrcqElement 'Avatar height')
+    [void](Wait-VrcqElement 'Chatbox message')
+    [void](Wait-VrcqElement 'Sync typing')
+    [void](Wait-VrcqElement 'Send draft' -Button)
+    [void](Wait-VrcqElement 'Axes, eyes & trackers' -Button)
+    [void](Wait-VrcqElement 'Eyes' -Button)
+    [void](Wait-VrcqElement 'Trackers' -Button)
+    [void](Wait-VrcqElement 'Parameters')
+    (Wait-VrcqElement 'Gimmicks' -Button).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+}
 function Get-VrcqSecurityWindows {
     # Do not load UI Automation providers for other applications on this desktop.
     foreach ($item in Get-Process) {
@@ -243,16 +258,14 @@ try {
     [void](Wait-VrcqElement 'Manual registration')
     [void](Wait-VrcqElement 'Monitor')
     (Wait-VrcqElement 'Avatar' -Button).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
-    [void](Wait-VrcqElement 'AFK' -Button)
-    [void](Wait-VrcqElement 'Enable Safe Mode' -Button)
-    [void](Wait-VrcqElement 'Avatar height')
-    [void](Wait-VrcqElement 'Chatbox message')
-    [void](Wait-VrcqElement 'Sync typing')
-    [void](Wait-VrcqElement 'Send draft' -Button)
-    [void](Wait-VrcqElement 'Axes, eyes & trackers' -Button)
-    [void](Wait-VrcqElement 'Eyes' -Button)
-    [void](Wait-VrcqElement 'Trackers' -Button)
-    [void](Wait-VrcqElement 'Parameters')
+    if (!$Loopback) {
+        [void](Wait-VrcqElement 'Connect to VRChat' -Toggle)
+        Start-Sleep -Milliseconds 500
+        $window = [Windows.Automation.AutomationElement]::FromHandle($process.MainWindowHandle)
+        $afk = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, 'AFK')
+        if ($window.FindFirst([Windows.Automation.TreeScope]::Descendants, $afk)) { throw 'Avatar controls are visible offline' }
+        Write-Output 'PASS offline avatar page shows only the connection view'
+    }
     (Wait-VrcqElement 'Gimmicks' -Button).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
     if ($Loopback) {
         $owner = @(Get-NetUDPEndpoint -LocalAddress '127.0.0.1' -LocalPort 9001)
@@ -265,6 +278,8 @@ try {
         if ($otherUdp.Count -or $listeners.Count) { throw 'Unexpected network listener' }
         Write-Output 'PASS local OSC only, no multicast or HTTP listener'
         if (!$Headless) { Send-VrcqTestMessage '/avatar/change' ',s' $avatarId }
+        [void](Wait-VrcqElement 'Test lamp')
+        Test-VrcqAvatarPage
         [void](Wait-VrcqElement 'Test lamp')
         Send-VrcqTestMessage '/avatar/parameters/LastnoteBloomMouseDown' ',F'
         [void](Wait-VrcqElement 'Pick up flower')

@@ -3,7 +3,7 @@ use super::{
     folder, http, logo, running,
 };
 use serde::Deserialize;
-use serde_json::json;
+use serde_json::{Value, json};
 use std::{
     cell::Cell,
     env,
@@ -26,7 +26,7 @@ use vrcq::release::{
     windows::{EXE, default_dir, installed, launch},
 };
 use windows_sys::Win32::Graphics::Dwm::{DWMWA_CAPTION_COLOR, DwmSetWindowAttribute};
-use wry::{NewWindowResponse, WebContext, WebViewBuilder};
+use wry::{NewWindowResponse, WebContext, WebView, WebViewBuilder};
 
 // Match --bg in the WebView while retaining native caption buttons and Snap.
 fn caption_color(window: &Window, theme: Theme) {
@@ -62,7 +62,7 @@ enum Message {
     Versions(Result<Vec<Package>>),
     Picked(Option<String>),
     Download(usize, usize),
-    Prepared(Result<Arc<Vec<u8>>>, Package, String),
+    Prepared(Result<(Arc<Vec<u8>>, Package, String)>),
     Installing,
     Finished(Result<bool>),
     Removed(Result<()>),
@@ -137,21 +137,231 @@ fn uninstall(dir: &Path) -> Result<()> {
     Ok(())
 }
 
-pub fn run() -> std::result::Result<(), String> {
-    let mut bundled = None;
-    let mut removing = None;
-    let mut confirmed = false;
-    for arg in env::args().skip(1) {
-        if let Some(path) = arg.strip_prefix("--setup=") {
-            bundled = std::fs::read(path)
-                .ok()
-                .map(|bytes| (Package::bundled(&bytes), Arc::new(bytes)));
-        } else if let Some(path) = arg.strip_prefix("--uninstall=") {
-            removing = Some(PathBuf::from(path));
-        } else if arg == "--confirmed" {
-            confirmed = true;
+/// What the launching process asked for on the command line.
+#[derive(Default)]
+struct Options {
+    /// A setup that can be installed without a download.
+    bundled: Option<(Package, Arc<Vec<u8>>)>,
+    /// The folder to remove, instead of installing.
+    removing: Option<PathBuf>,
+    confirmed: bool,
+}
+
+impl Options {
+    fn parse(args: impl Iterator<Item = String>) -> Self {
+        let mut options = Self::default();
+        for arg in args {
+            if let Some(path) = arg.strip_prefix("--setup=") {
+                options.bundled = std::fs::read(path)
+                    .ok()
+                    .map(|bytes| (Package::bundled(&bytes), Arc::new(bytes)));
+            } else if let Some(path) = arg.strip_prefix("--uninstall=") {
+                options.removing = Some(PathBuf::from(path));
+            } else if arg == "--confirmed" {
+                options.confirmed = true;
+            }
         }
+        options
     }
+}
+
+/// The page shows each phase. Work runs on other threads and reports back here.
+struct Setup {
+    options: Options,
+    root: PathBuf,
+    web: WebView,
+    window: Window,
+    proxy: EventLoopProxy<Message>,
+    phase: Phase,
+    packages: Vec<Package>,
+    chosen: Option<String>,
+}
+
+impl Setup {
+    /// Call one of the page's global functions with JSON arguments.
+    fn page(&self, function: &str, args: &[Value]) {
+        let args: Vec<_> = args.iter().map(Value::to_string).collect();
+        let _ = self
+            .web
+            .evaluate_script(&format!("window.{function}({})", args.join(",")));
+    }
+
+    fn failed(&self, error: &str) {
+        self.page("failed", &[json!(error)]);
+    }
+
+    fn language(&self) -> String {
+        Config::load(&self.root)
+            .map(|c| c.locale)
+            .unwrap_or_default()
+    }
+
+    fn work(&self, task: impl FnOnce(&EventLoopProxy<Message>) -> Message + Send + 'static) {
+        let proxy = self.proxy.clone();
+        thread::spawn(move || {
+            let message = task(&proxy);
+            let _ = proxy.send_event(message);
+        });
+    }
+
+    /// Requests that do not fit the current phase are ignored. Returns true to exit.
+    fn request(&mut self, request: Request) -> bool {
+        match (request, &self.phase) {
+            (Request::List, Phase::Ready) => {
+                if let Some(dir) = &self.options.removing {
+                    let data = json!({
+                        "folder": dir, "version": installed().map(|(version, _)| version),
+                        "language": self.language(), "start": self.options.confirmed,
+                    });
+                    self.options.confirmed = false;
+                    self.page("removal", &[data]);
+                } else {
+                    self.phase = Phase::Listing;
+                    self.work(|_| Message::Versions(http::versions()));
+                }
+            }
+            (Request::Uninstall, Phase::Ready) => {
+                if let Some(dir) = self.options.removing.clone() {
+                    self.phase = Phase::Installing;
+                    self.work(move |_| Message::Removed(uninstall(&dir)));
+                }
+            }
+            (Request::Browse, Phase::Ready) if installed().is_none() => {
+                self.phase = Phase::Browsing;
+                let owner = self.window.hwnd();
+                let start = self
+                    .chosen
+                    .as_ref()
+                    .map_or_else(|| default_dir(&self.root), PathBuf::from);
+                self.work(move |_| Message::Picked(folder::pick(owner, &start)));
+            }
+            (Request::Install { version, language }, Phase::Ready)
+                if matches!(language.as_str(), "ja" | "en") =>
+            {
+                if let Some(package) = self.packages.iter().find(|p| p.version == version) {
+                    self.prepare(package.clone(), language);
+                }
+            }
+            (Request::Close, Phase::Complete) => return true,
+            (Request::Open, Phase::Complete) => {
+                if installed().is_some_and(|(_, dir)| Command::new(dir.join(EXE)).spawn().is_ok()) {
+                    return true;
+                }
+                self.failed("open");
+            }
+            _ => {}
+        }
+        false
+    }
+
+    fn prepare(&mut self, package: Package, language: String) {
+        self.phase = Phase::Preparing;
+        if let Some((own, bytes)) = &self.options.bundled
+            && own.version == package.version
+        {
+            let ready = Message::Prepared(Ok((bytes.clone(), package, language)));
+            let _ = self.proxy.send_event(ready);
+            return;
+        }
+        self.work(move |proxy| {
+            let result = http::download(&package, |read| {
+                let _ = proxy.send_event(Message::Download(read, package.size));
+            });
+            Message::Prepared(result.map(|bytes| (Arc::new(bytes), package, language)))
+        });
+    }
+
+    fn list(&mut self, online: Result<Vec<Package>>) {
+        let connected = online.is_ok();
+        if let Ok(list) = online {
+            self.packages = list;
+        }
+        if let Some((package, _)) = &self.options.bundled {
+            catalog::include(&mut self.packages, package.clone());
+        }
+        let standard = default_dir(&self.root);
+        let (installed, current) = installed().unzip();
+        // An old setup would leave a second copy next to a moved one.
+        if current
+            .as_ref()
+            .is_some_and(|dir| !dir.as_os_str().eq_ignore_ascii_case(&standard))
+        {
+            self.packages.retain(|p| folder::movable(&p.version));
+        }
+        let versions: Vec<_> = self.packages.iter().map(|p| &p.version).collect();
+        let movable: Vec<_> = versions.iter().filter(|v| folder::movable(v)).collect();
+        let data = json!({
+            "versions": versions, "movable": movable, "online": connected,
+            "installed": installed, "current": current, "standard": standard,
+            "language": self.language(),
+        });
+        self.page("catalog", &[data]);
+    }
+
+    /// Update the phase and the page. Returns true to exit.
+    fn handle(&mut self, message: Message) -> bool {
+        match message {
+            Message::Request(request) => return self.request(request),
+            Message::Versions(result) => {
+                self.phase = Phase::Ready;
+                self.list(result);
+            }
+            Message::Picked(picked) => {
+                self.phase = Phase::Ready;
+                match picked.as_deref().map(folder::destination) {
+                    None => (),
+                    Some(Ok(path)) => {
+                        self.page("chosen", &[json!(path)]);
+                        self.chosen = Some(path);
+                    }
+                    Some(Err(error)) => self.failed(error),
+                }
+            }
+            Message::Download(read, total) => {
+                self.page("downloaded", &[json!(read), json!(total)]);
+            }
+            Message::Prepared(Ok((bytes, package, language))) => {
+                // Closing during the network request cancels before this handoff.
+                self.phase = Phase::Installing;
+                self.page("preparing", &[]);
+                let root = self.root.clone();
+                let chosen = self
+                    .chosen
+                    .clone()
+                    .filter(|_| folder::movable(&package.version) && installed().is_none());
+                self.work(move |proxy| {
+                    Message::Finished(install(
+                        &root,
+                        chosen.as_deref(),
+                        package,
+                        &bytes,
+                        &language,
+                        proxy,
+                    ))
+                });
+            }
+            Message::Installing => self.page("installing", &[]),
+            Message::Finished(Ok(saved)) => {
+                self.phase = Phase::Complete;
+                self.page("complete", &[json!(saved)]);
+            }
+            Message::Removed(Ok(())) => {
+                self.phase = Phase::Complete;
+                self.page("removed", &[]);
+            }
+            Message::Prepared(Err(error))
+            | Message::Finished(Err(error))
+            | Message::Removed(Err(error)) => {
+                self.phase = Phase::Ready;
+                self.failed(error);
+            }
+        }
+        false
+    }
+}
+
+pub fn run() -> std::result::Result<(), String> {
+    let options = Options::parse(env::args().skip(1));
     let root =
         PathBuf::from(env::var_os("LOCALAPPDATA").ok_or("LOCALAPPDATA unavailable")?).join("VRCQ");
     let event_loop = EventLoopBuilder::<Message>::with_user_event().build();
@@ -184,193 +394,46 @@ pub fn run() -> std::result::Result<(), String> {
         .build(&window)
         .map_err(|e| format!("WebView2: {e}"))?;
     window.set_visible(true);
-    let mut phase = Phase::Ready;
-    let mut packages: Vec<Package> = Vec::new();
-    let mut chosen: Option<String> = None;
+    let mut setup = Setup {
+        options,
+        root,
+        window,
+        web,
+        proxy,
+        phase: Phase::Ready,
+        packages: Vec::new(),
+        chosen: None,
+    };
     let mut closing = false;
     event_loop.run(move |event, _, flow| {
         *flow = ControlFlow::Wait;
-        let message = match event {
+        let exit = match event {
             Event::WindowEvent {
                 event: WindowEvent::ThemeChanged(theme),
                 ..
             } => {
-                caption_color(&window, theme);
-                return;
+                caption_color(&setup.window, theme);
+                false
             }
             Event::WindowEvent {
                 event: WindowEvent::CloseRequested,
                 ..
             } => {
-                if phase == Phase::Installing {
+                if setup.phase == Phase::Installing {
                     // Setup may already be writing files. Reap it and save the language.
-                    window.set_visible(false);
+                    setup.window.set_visible(false);
                     closing = true;
+                    false
                 } else {
-                    *flow = ControlFlow::Exit;
+                    true
                 }
-                return;
             }
-            Event::UserEvent(message) => message,
-            _ => return,
+            Event::UserEvent(message) => {
+                setup.handle(message) || (closing && setup.phase != Phase::Installing)
+            }
+            _ => false,
         };
-        match message {
-            Message::Request(Request::List)
-                if phase == Phase::Ready
-                    && let Some(dir) = &removing =>
-            {
-                let language = Config::load(&root).map(|c| c.locale).unwrap_or_default();
-                let data = json!({
-                    "folder": dir, "version": installed().map(|(version, _)| version),
-                    "language": language, "start": std::mem::take(&mut confirmed),
-                });
-                let _ = web.evaluate_script(&format!("window.removal({data})"));
-            }
-            Message::Request(Request::Uninstall)
-                if phase == Phase::Ready
-                    && let Some(dir) = removing.clone() =>
-            {
-                phase = Phase::Installing;
-                let reply = proxy.clone();
-                thread::spawn(move || {
-                    let _ = reply.send_event(Message::Removed(uninstall(&dir)));
-                });
-            }
-            Message::Removed(result) => {
-                phase = if result.is_ok() {
-                    Phase::Complete
-                } else {
-                    Phase::Ready
-                };
-                let script = match result {
-                    Ok(()) => "window.removed()".into(),
-                    Err(error) => format!("window.failed({})", json!(error)),
-                };
-                let _ = web.evaluate_script(&script);
-            }
-            Message::Request(Request::Close) if phase == Phase::Complete => {
-                *flow = ControlFlow::Exit;
-            }
-            Message::Request(Request::List) if phase == Phase::Ready => {
-                phase = Phase::Listing;
-                let reply = proxy.clone();
-                thread::spawn(move || {
-                    let _ = reply.send_event(Message::Versions(http::versions()));
-                });
-            }
-            Message::Versions(result) => {
-                phase = Phase::Ready;
-                let online = result.is_ok();
-                if let Ok(list) = result {
-                    packages = list;
-                }
-                if let Some((package, _)) = &bundled {
-                    catalog::include(&mut packages, package.clone());
-                }
-                let standard = default_dir(&root);
-                let (installed, current) = installed().unzip();
-                // An old setup would leave a second copy next to a moved one.
-                if current
-                    .as_ref()
-                    .is_some_and(|dir| !dir.as_os_str().eq_ignore_ascii_case(&standard))
-                {
-                    packages.retain(|p| folder::movable(&p.version));
-                }
-                let versions: Vec<_> = packages.iter().map(|p| &p.version).collect();
-                let movable: Vec<_> = versions.iter().filter(|v| folder::movable(v)).collect();
-                let data = json!({
-                    "versions": versions, "movable": movable, "online": online,
-                    "installed": installed, "current": current, "standard": standard,
-                    "language": Config::load(&root).map(|c| c.locale).unwrap_or_default(),
-                });
-                let _ = web.evaluate_script(&format!("window.catalog({data})"));
-            }
-            Message::Request(Request::Browse) if phase == Phase::Ready && installed().is_none() => {
-                phase = Phase::Browsing;
-                let reply = proxy.clone();
-                let owner = window.hwnd();
-                let start = chosen
-                    .as_ref()
-                    .map_or_else(|| default_dir(&root), PathBuf::from);
-                thread::spawn(move || {
-                    let _ = reply.send_event(Message::Picked(folder::pick(owner, &start)));
-                });
-            }
-            Message::Picked(picked) => {
-                phase = Phase::Ready;
-                let script = match picked.as_deref().map(folder::destination) {
-                    None => return,
-                    Some(Ok(path)) => {
-                        let script = format!("window.chosen({})", json!(path));
-                        chosen = Some(path);
-                        script
-                    }
-                    Some(Err(error)) => format!("window.failed({})", json!(error)),
-                };
-                let _ = web.evaluate_script(&script);
-            }
-            Message::Request(Request::Install { version, language })
-                if phase == Phase::Ready
-                    && let Some(package) =
-                        packages.iter().find(|p| p.version == version).cloned()
-                    && matches!(language.as_str(), "ja" | "en") =>
-            {
-                phase = Phase::Preparing;
-                let reply = proxy.clone();
-                if let Some((own, bytes)) = &bundled
-                    && own.version == package.version
-                {
-                    let _ =
-                        reply.send_event(Message::Prepared(Ok(bytes.clone()), package, language));
-                    return;
-                }
-                thread::spawn(move || {
-                    let result = http::download(&package, |read| {
-                        let _ = reply.send_event(Message::Download(read, package.size));
-                    });
-                    let result = result.map(Arc::new);
-                    let _ = reply.send_event(Message::Prepared(result, package, language));
-                });
-            }
-            Message::Download(read, total) => {
-                let _ = web.evaluate_script(&format!("window.downloaded({read},{total})"));
-            }
-            Message::Prepared(Ok(bytes), package, language) => {
-                // Closing during the network request cancels before this handoff.
-                phase = Phase::Installing;
-                let _ = web.evaluate_script("window.preparing()");
-                let reply = proxy.clone();
-                let root = root.clone();
-                let chosen = chosen
-                    .clone()
-                    .filter(|_| folder::movable(&package.version) && installed().is_none());
-                thread::spawn(move || {
-                    let result =
-                        install(&root, chosen.as_deref(), package, &bytes, &language, &reply);
-                    let _ = reply.send_event(Message::Finished(result));
-                });
-            }
-            Message::Installing => {
-                let _ = web.evaluate_script("window.installing()");
-            }
-            Message::Finished(Ok(saved)) => {
-                phase = Phase::Complete;
-                let _ = web.evaluate_script(&format!("window.complete({saved})"));
-            }
-            Message::Prepared(Err(error), _, _) | Message::Finished(Err(error)) => {
-                phase = Phase::Ready;
-                let _ = web.evaluate_script(&format!("window.failed({})", json!(error)));
-            }
-            Message::Request(Request::Open) if phase == Phase::Complete => {
-                if installed().is_some_and(|(_, dir)| Command::new(dir.join(EXE)).spawn().is_ok()) {
-                    *flow = ControlFlow::Exit;
-                } else {
-                    let _ = web.evaluate_script("window.failed('open')");
-                }
-            }
-            Message::Request(_) => {}
-        }
-        if closing && phase != Phase::Installing {
+        if exit {
             *flow = ControlFlow::Exit;
         }
     })
