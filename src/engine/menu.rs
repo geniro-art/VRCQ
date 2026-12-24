@@ -43,6 +43,12 @@ impl Engine {
         }
         self.generation += 1;
     }
+    pub(super) fn replace_products(&mut self, parts: &BTreeSet<String>) {
+        let (products, errors) = document::products(parts, &self.avatar);
+        self.products = products;
+        self.product_error = errors.join(" · ");
+        self.generation += 1;
+    }
     pub(super) fn sync_menu(&mut self) {
         if self.viewer.embedded.is_some() {
             if let Some(message) = &self.viewer.error {

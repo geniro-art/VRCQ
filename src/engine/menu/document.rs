@@ -1,7 +1,8 @@
 //! The menu exported by Unity. Validate it completely before anything uses it.
 use super::{MAX_ROWS, Res};
 use crate::model::{
-    MANIFEST_PREFIX, MAX_FILE, MAX_MANIFEST_PARTS, Manifest, avatar_id, check_manifests,
+    MANIFEST_PREFIX, MAX_FILE, MAX_MANIFEST_PARTS, Manifest, PRODUCT_PREFIX, avatar_id,
+    check_manifests,
 };
 use base64::{
     Engine as _,
@@ -18,6 +19,7 @@ use std::{
 };
 
 const MAX_BYTES: u64 = 8 * 1024 * 1024;
+const CHUNK_SIZE: usize = 208;
 
 /// The complete document travels in names, so no initial value or UDP ordering
 /// is required. Only reconstruct it from one snapshot of the current avatar.
@@ -32,35 +34,10 @@ pub(super) struct AvatarManifest {
 
 impl AvatarManifest {
     pub fn decode(parts: &BTreeSet<String>, id: &str) -> Res<Self> {
-        const CHUNK_SIZE: usize = 208;
         if !avatar_id(id) || !(1..=MAX_MANIFEST_PARTS).contains(&parts.len()) {
             return Err("Invalid avatar or fragment count".into());
         }
-        let mut encoded = String::with_capacity(parts.len() * CHUNK_SIZE);
-        for (index, part) in parts.iter().enumerate() {
-            let header = format!("{MANIFEST_PREFIX}{index:04}_{:04}_", parts.len());
-            let payload = part
-                .strip_prefix(&header)
-                .filter(|s| {
-                    (1..=CHUNK_SIZE).contains(&s.len())
-                        && (index + 1 == parts.len() || s.len() == CHUNK_SIZE)
-                })
-                .ok_or("Incomplete avatar manifest")?;
-            encoded.push_str(payload);
-        }
-        let compressed = URL_SAFE_NO_PAD
-            .decode(encoded)
-            .map_err(|_| "Invalid avatar manifest encoding")?;
-        let mut decoder = GzDecoder::new(compressed.as_slice());
-        let mut bytes = Vec::new();
-        decoder
-            .by_ref()
-            .take(MAX_BYTES + 1)
-            .read_to_end(&mut bytes)
-            .map_err(|_| "Corrupt avatar manifest")?;
-        if bytes.len() as u64 > MAX_BYTES || !decoder.into_inner().is_empty() {
-            return Err("Invalid avatar manifest size".into());
-        }
+        let bytes = unpack(MANIFEST_PREFIX, parts.iter(), parts.len(), MAX_BYTES)?;
         let mut doc: Self = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
         // First-time uploads may receive their blueprint ID after the build.
         if doc.version != 1 || (!doc.avatar.is_empty() && doc.avatar != id) {
@@ -79,6 +56,79 @@ impl AvatarManifest {
         }
         Ok(doc)
     }
+}
+
+/// Join the sorted fragments of one document and decompress it.
+fn unpack<'a>(
+    prefix: &str,
+    parts: impl Iterator<Item = &'a String>,
+    count: usize,
+    limit: u64,
+) -> Res<Vec<u8>> {
+    let mut encoded = String::with_capacity(count * CHUNK_SIZE);
+    for (index, part) in parts.enumerate() {
+        let payload = part
+            .strip_prefix(&format!("{prefix}{index:04}_{count:04}_"))
+            .filter(|s| {
+                (1..=CHUNK_SIZE).contains(&s.len()) && (index + 1 == count || s.len() == CHUNK_SIZE)
+            })
+            .ok_or("Incomplete avatar manifest")?;
+        encoded.push_str(payload);
+    }
+    let compressed = URL_SAFE_NO_PAD
+        .decode(encoded)
+        .map_err(|_| "Invalid avatar manifest encoding")?;
+    let mut decoder = GzDecoder::new(compressed.as_slice());
+    let mut bytes = Vec::new();
+    decoder
+        .by_ref()
+        .take(limit + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|_| "Corrupt avatar manifest")?;
+    if bytes.len() as u64 > limit || !decoder.into_inner().is_empty() {
+        return Err("Invalid avatar manifest size".into());
+    }
+    Ok(bytes)
+}
+
+/// Each product embeds one plain manifest under its own eight-digit ID. A
+/// damaged product must not disable the others.
+pub(super) fn products(parts: &BTreeSet<String>, id: &str) -> (Vec<Manifest>, Vec<String>) {
+    if parts.len() > MAX_MANIFEST_PARTS {
+        return (vec![], vec!["Too many product fragments".into()]);
+    }
+    let mut groups = BTreeMap::<&str, Vec<&String>>::new();
+    for part in parts {
+        // Names come from the avatar. Slice only at valid character boundaries.
+        let end = PRODUCT_PREFIX.len() + 9;
+        groups
+            .entry(part.get(..end).unwrap_or(part))
+            .or_default()
+            .push(part);
+    }
+    let (mut manifests, mut errors) = (Vec::<Manifest>::new(), vec![]);
+    for (prefix, group) in groups {
+        let read = || -> Res<Manifest> {
+            let key = prefix
+                .strip_prefix(PRODUCT_PREFIX)
+                .and_then(|s| s.strip_suffix('_'))
+                .unwrap_or_default();
+            if key.len() != 8 || !key.bytes().all(|b| b.is_ascii_hexdigit()) {
+                return Err("Invalid product ID".into());
+            }
+            let count = group.len();
+            let bytes = unpack(prefix, group.into_iter(), count, MAX_FILE)?;
+            let manifest: Manifest = serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
+            check_manifests(std::slice::from_ref(&manifest), id)?;
+            Ok(manifest)
+        };
+        match read() {
+            Ok(m) if manifests.iter().any(|old| old.name == m.name) => {}
+            Ok(m) => manifests.push(m),
+            Err(err) => errors.push(format!("VRCQ — {err}")),
+        }
+    }
+    (manifests, errors)
 }
 
 #[derive(Clone, Copy, Deserialize, PartialEq)]

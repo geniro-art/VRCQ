@@ -66,6 +66,60 @@ fn embedded_menu_and_presets_follow_the_live_avatar_without_local_exports() {
     assert_eq!(r.menu()["levels"][0][0]["label"], "表情");
 }
 
+#[test]
+fn products_embed_their_own_profiles_side_by_side() {
+    let mut r = Rig::new();
+    let port = r.peer.local_addr().unwrap().port();
+    let discover = |r: &mut Rig, id: &str, manifest, products| {
+        r.rt.engine.discovered_tree(
+            port,
+            Some(id.into()),
+            [("Expression".into(), json!(0))].into(),
+            vrcq::query::Access {
+                manifest,
+                products,
+                writable: ["Expression".into()].into(),
+                ..Default::default()
+            },
+        );
+    };
+    let lantern = encoded_parts("VRCQ_P1_0123abcd_", value(LANTERN));
+    let sample = encoded_parts("VRCQ_P1_89abcdef_", value(SAMPLE));
+    assert!(sample.len() > 1);
+    let both: std::collections::BTreeSet<_> = lantern.union(&sample).cloned().collect();
+    discover(&mut r, AV, Default::default(), both.clone());
+    assert_eq!(r.state()["unity"], json!(["Lantern", "Sample"]));
+    assert_eq!(r.state()["errors"][1], "");
+    assert!(r.menu().is_null());
+
+    // VRCQ for Unity can list a product again and adds the menu.
+    let doc =
+        json!({"version":1,"avatar":AV,"manifests":[value(LANTERN)],"expressions":menu_fixture()});
+    discover(&mut r, AV, manifest_parts(doc), both.clone());
+    assert_eq!(r.state()["unity"], json!(["Lantern", "Sample"]));
+    assert_eq!(r.menu()["levels"][0][0]["label"], "表情");
+
+    // One damaged product leaves the other usable.
+    let mut damaged = both.clone();
+    damaged.remove(sample.first().unwrap());
+    damaged.insert("VRCQ_P1_日本語".into());
+    discover(&mut r, AV, Default::default(), damaged);
+    assert_eq!(r.state()["unity"], json!(["Lantern"]));
+    assert_ne!(r.state()["errors"][1], "");
+
+    let mut personal = value(LANTERN);
+    personal["avatar"] = json!(AV);
+    let personal = encoded_parts("VRCQ_P1_0123abcd_", personal);
+    discover(&mut r, OTHER, Default::default(), personal);
+    assert_eq!(r.state()["unity"], json!([]));
+
+    discover(&mut r, AV, Default::default(), both);
+    r.ok(json!({"op":"settings","presets":false}));
+    assert_eq!(r.state()["unity"], json!([]));
+    discover(&mut r, AV, Default::default(), Default::default());
+    assert_eq!(r.state()["errors"][1], "");
+}
+
 impl Rig {
     fn menu_file(&self, menu: Value) {
         write_json(

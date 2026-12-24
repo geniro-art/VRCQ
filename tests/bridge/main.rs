@@ -127,6 +127,10 @@ fn menu_fixture() -> Value {
 }
 
 fn manifest_parts(doc: Value) -> std::collections::BTreeSet<std::string::String> {
+    encoded_parts("VRCQ_M1_", doc)
+}
+
+fn encoded_parts(prefix: &str, doc: Value) -> std::collections::BTreeSet<std::string::String> {
     use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
     use flate2::{Compression, write::GzEncoder};
     let mut zip = GzEncoder::new(Vec::new(), Compression::default());
@@ -138,7 +142,7 @@ fn manifest_parts(doc: Value) -> std::collections::BTreeSet<std::string::String>
         .enumerate()
         .map(|(i, chunk)| {
             format!(
-                "VRCQ_M1_{i:04}_{count:04}_{}",
+                "{prefix}{i:04}_{count:04}_{}",
                 std::str::from_utf8(chunk).unwrap()
             )
         })

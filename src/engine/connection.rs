@@ -127,10 +127,7 @@ impl Engine {
     pub(super) fn inbound(&mut self, m: OscMessage) -> bool {
         self.last_rx = Some(Instant::now());
         self.rx += 1;
-        if m.addr
-            .strip_prefix(PREFIX)
-            .is_some_and(|p| p.starts_with(MANIFEST_PREFIX))
-        {
+        if m.addr.strip_prefix(PREFIX).is_some_and(metadata) {
             return false;
         }
         self.record("RX", &m.addr, &m.args);
@@ -233,10 +230,15 @@ impl Engine {
         } else {
             self.query_avatar_known = false;
             access.manifest.clear();
+            access.products.clear();
         }
-        let manifest_changed = self.access.manifest != access.manifest;
+        let mut manifest_changed = self.access.manifest != access.manifest;
         if manifest_changed {
             self.replace_manifest(&access.manifest);
+        }
+        if self.access.products != access.products {
+            self.replace_products(&access.products);
+            manifest_changed = true;
         }
         // Re-uploading can remove or retype parameters without changing the ID.
         // Treat each complete tree as a fresh set of supported names.

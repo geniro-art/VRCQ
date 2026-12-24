@@ -1,5 +1,7 @@
 //! Read VRChat's OSCQuery tree on loopback. This client never advertises a service.
-use crate::model::{Kind, MANIFEST_PREFIX, MAX_MANIFEST_PARTS, PREFIX, Params, avatar_id, param};
+use crate::model::{
+    Kind, MANIFEST_PREFIX, MAX_MANIFEST_PARTS, PREFIX, Params, avatar_id, metadata, param,
+};
 use serde_json::{Value, json};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -22,6 +24,7 @@ const MAX_TREE: u64 = 2 * 1024 * 1024;
 pub struct Access {
     /// Metadata belongs to one complete OSCQuery snapshot. Never treat these as controls.
     pub manifest: BTreeSet<String>,
+    pub products: BTreeSet<String>,
     pub dolly_import: bool,
     pub writable: BTreeSet<String>,
     pub unknown: BTreeSet<String>,
@@ -423,10 +426,15 @@ fn read_params(node: &Value, params: &mut Params, access: &mut Access) {
     else {
         return;
     };
-    if name.starts_with(MANIFEST_PREFIX) {
+    if metadata(name) {
+        let parts = if name.starts_with(MANIFEST_PREFIX) {
+            &mut access.manifest
+        } else {
+            &mut access.products
+        };
         // Retain one excess fragment to distinguish overflow from a complete set.
-        if access.manifest.len() <= MAX_MANIFEST_PARTS {
-            access.manifest.insert(if name.len() <= 240 {
+        if parts.len() <= MAX_MANIFEST_PARTS {
+            parts.insert(if name.len() <= 240 {
                 name.into()
             } else {
                 String::new()
@@ -465,6 +473,7 @@ mod tests {
     fn avatar_manifest_is_metadata_even_when_the_parameter_list_is_full() {
         let mut access = Access::default();
         let mut params: Params = (0..2048).map(|i| (i.to_string(), json!(false))).collect();
+        let product = "VRCQ_P1_0123abcd_0000_0001_H4sI";
         let part = "VRCQ_M1_0000_0001_H4sI";
         read_params(
             &json!({"FULL_PATH":format!("{PREFIX}{part}"),"ACCESS":3,"TYPE":"F","VALUE":[false]}),
@@ -474,6 +483,14 @@ mod tests {
         assert_eq!(access.manifest, [part.to_owned()].into());
         assert!(access.writable.is_empty());
         assert!(!param(part));
+        read_params(
+            &json!({"FULL_PATH":format!("{PREFIX}{product}"),"ACCESS":3,"TYPE":"F","VALUE":[false]}),
+            &mut params,
+            &mut access,
+        );
+        assert_eq!(access.products, [product.to_owned()].into());
+        assert_eq!(access.manifest.len(), 1);
+        assert!(!params.contains_key(product) && !param(product));
         assert!(!params.contains_key(part));
     }
 

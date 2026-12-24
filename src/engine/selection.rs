@@ -149,7 +149,21 @@ impl Engine {
                 vec![]
             })
         };
+        if self.config.presets {
+            // The avatar's own manifest can list the same product.
+            for m in &self.products {
+                if !self.unity.iter().any(|u| u.name == m.name) {
+                    self.unity.push(m.clone());
+                }
+            }
+        }
         self.sync_menu();
+        if !self.product_error.is_empty() {
+            if !self.bundle_error.is_empty() {
+                self.bundle_error.push_str(" · ");
+            }
+            self.bundle_error.push_str(&self.product_error);
+        }
         self.choose();
     }
 }

@@ -16,6 +16,8 @@ pub type Params = BTreeMap<String, Value>;
 pub type Res<T> = Result<T, String>;
 pub const PREFIX: &str = "/avatar/parameters/";
 pub(crate) const MANIFEST_PREFIX: &str = "VRCQ_M1_";
+/// Profiles a product adds by itself, independent of the avatar's own manifest.
+pub(crate) const PRODUCT_PREFIX: &str = "VRCQ_P1_";
 pub(crate) const MAX_MANIFEST_PARTS: usize = 256;
 pub const MAX_FILE: u64 = 512 * 1024;
 

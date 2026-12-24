@@ -14,10 +14,14 @@ pub fn avatar_id(s: &str) -> bool {
             }
         })
 }
+/// Names that carry profiles. They are never controls.
+pub(crate) fn metadata(s: &str) -> bool {
+    s.starts_with(MANIFEST_PREFIX) || s.starts_with(PRODUCT_PREFIX)
+}
 pub fn param(s: &str) -> bool {
     !s.trim().is_empty()
         && s.len() <= 240
-        && !s.starts_with(MANIFEST_PREFIX)
+        && !metadata(s)
         && !s.starts_with('/')
         && !s.chars().any(|c| c.is_control() || "*?[]{}#,".contains(c))
 }
