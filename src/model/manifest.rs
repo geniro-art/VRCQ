@@ -30,7 +30,7 @@ pub fn key_code(key: &str) -> Option<u16> {
         "Mouse5" => Some(6),
         "Alt" => Some(0x12),
         "Space" => Some(32),
-        "Q" | "E" => Some(u16::from(key.as_bytes()[0])),
+        "E" | "H" | "J" | "Q" | "T" => Some(u16::from(key.as_bytes()[0])),
         "Digit1" | "Digit2" | "Digit3" => Some(u16::from(key.as_bytes()[5])),
         s => s
             .strip_prefix('F')?
@@ -40,6 +40,127 @@ pub fn key_code(key: &str) -> Option<u16> {
             .map(|i| 111 + i),
     }
 }
+/// Accepted values of a reported parameter. A bool counts as 0 or 1.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(untagged)]
+pub enum Condition {
+    Values(Vec<i32>),
+    Range(Limits),
+}
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Limits {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub min: Option<i32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max: Option<i32>,
+}
+pub type Conditions = BTreeMap<String, Condition>;
+
+impl Condition {
+    fn accepts(&self, value: &Value) -> bool {
+        let Some(n) = value
+            .as_f64()
+            .or_else(|| value.as_bool().map(|b| f64::from(u8::from(b))))
+        else {
+            return false;
+        };
+        match self {
+            Self::Values(values) => values.iter().any(|&v| f64::from(v) == n),
+            Self::Range(r) => {
+                r.min.is_none_or(|v| n >= f64::from(v)) && r.max.is_none_or(|v| n <= f64::from(v))
+            }
+        }
+    }
+}
+/// A parameter the avatar has not reported never meets a condition.
+pub(crate) fn met(conditions: &Conditions, params: &Params) -> bool {
+    conditions
+        .iter()
+        .all(|(name, c)| params.get(name).is_some_and(|v| c.accepts(v)))
+}
+fn check_conditions(conditions: &Conditions) -> Res<()> {
+    let valid = |c: &Condition| match c {
+        Condition::Values(v) => (1..=32).contains(&v.len()),
+        Condition::Range(r) => match (r.min, r.max) {
+            (None, None) => false,
+            (Some(min), Some(max)) => min <= max,
+            _ => true,
+        },
+    };
+    if conditions.len() > 16 || !conditions.iter().all(|(p, c)| param(p) && valid(c)) {
+        return Err("Invalid conditions".into());
+    }
+    Ok(())
+}
+
+/// A short, bounded step to the side while a hold is down. The avatar uses the
+/// offset, a fraction of `range`, to keep its feet planted.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Sidestep {
+    pub left: String,
+    pub right: String,
+    pub offset: String,
+    /// Metres represented by an offset of 1.
+    pub range: f32,
+    /// Distance by stance, from the lowest Upright value to the highest.
+    pub reach: Vec<Reach>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub when: Conditions,
+    /// At least one of these sets must be met.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub any: Vec<Conditions>,
+}
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Reach {
+    pub upright: f32,
+    pub metres: f32,
+}
+impl Sidestep {
+    fn check(&self, manifest: &Manifest) -> Res<()> {
+        let hold = |name: &str| {
+            manifest
+                .controls
+                .iter()
+                .any(|c| c.kind == Kind::Hold && &c.address[PREFIX.len()..] == name)
+        };
+        if !manifest.desktop
+            || self.left == self.right
+            || !hold(&self.left)
+            || !hold(&self.right)
+            || !param(&self.offset)
+            || manifest
+                .controls
+                .iter()
+                .any(|c| c.address[PREFIX.len()..] == self.offset)
+            || !(0.05..=0.3).contains(&self.range)
+            || !(1..=4).contains(&self.reach.len())
+            || !self
+                .reach
+                .iter()
+                .all(|r| (0. ..=1.).contains(&r.upright) && (0.02..=self.range).contains(&r.metres))
+            || !self.reach.is_sorted_by(|a, b| a.upright < b.upright)
+            || self.any.len() > 8
+        {
+            return Err("Invalid sidestep".into());
+        }
+        check_conditions(&self.when)?;
+        self.any.iter().try_for_each(check_conditions)
+    }
+    pub(crate) fn ready(&self, params: &Params) -> bool {
+        met(&self.when, params) && (self.any.is_empty() || self.any.iter().any(|c| met(c, params)))
+    }
+    pub(crate) fn metres(&self, upright: f32) -> Option<f32> {
+        self.reach
+            .iter()
+            .rev()
+            .find(|r| upright > r.upright)
+            .map(|r| r.metres)
+    }
+}
+
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum Kind {
@@ -63,27 +184,11 @@ pub struct Control {
     pub min: f32,
     #[serde(default = "one")]
     pub max: f32,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub when: Conditions,
 }
 fn one() -> f32 {
     1.
-}
-// Keep the same desktop-only gate for unified and legacy profiles.
-pub fn longrun_address(address: &str) -> bool {
-    matches!(
-        address.strip_prefix(PREFIX),
-        Some(
-            "LR_Desktop"
-                | "LR_SelectRifle"
-                | "LR_SelectRevolver"
-                | "LR_Holster"
-                | "LR_LeanLeft"
-                | "LR_LeanRight"
-                | "LR_LeanOffset"
-                | "LR_ScopeZoom"
-                | "LR_ZeroDown"
-                | "LR_ZeroUp"
-        )
-    )
 }
 impl Control {
     pub(crate) fn accepts(&self, value: &Value) -> bool {
@@ -95,6 +200,7 @@ impl Control {
     }
 
     pub fn check(&self) -> Res<()> {
+        check_conditions(&self.when)?;
         if self.label.trim().is_empty() || self.label.chars().count() > 64 {
             return Err("Invalid control label".into());
         }
@@ -131,6 +237,14 @@ pub struct Manifest {
     pub controls: Vec<Control>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub bindings: BTreeMap<String, DefaultBinding>,
+    /// Read physical shortcuts only outside VR.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub desktop: bool,
+    /// Read physical shortcuts only while the avatar reports these values.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub when: Conditions,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sidestep: Option<Sidestep>,
 }
 impl Manifest {
     pub fn check(&self) -> Res<()> {
@@ -156,7 +270,20 @@ impl Manifest {
                 return Err(format!("Duplicate address: {}", c.address));
             }
         }
+        check_conditions(&self.when)?;
+        if let Some(step) = &self.sidestep {
+            step.check(self)?;
+        }
         self.check_bindings()
+    }
+    pub(crate) fn accepts_input(&self, params: &Params) -> bool {
+        (!self.desktop || params.get("VRMode").is_none_or(|v| v == 0)) && met(&self.when, params)
+    }
+    /// Parameters whose value, not only their type, selects the controls.
+    pub(crate) fn gates(&self) -> impl Iterator<Item = &String> {
+        self.when
+            .keys()
+            .chain(self.controls.iter().flat_map(|c| c.when.keys()))
     }
     pub fn matches(&self, avatar: &str, params: &Params) -> bool {
         if !self.avatar.is_empty() {
@@ -226,7 +353,7 @@ impl Bindings {
             || self.keys().any(|b| {
                 b.label.trim().is_empty()
                     || b.label.chars().count() > 64
-                    || (b.key != "T" && key_code(&b.key).is_none())
+                    || key_code(&b.key).is_none()
                     || !seen.insert(&b.key)
                     || !in_range(b.value)
                     || b.modified.is_some_and(|v| !in_range(v))

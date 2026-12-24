@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "name": "Sample",
+  "requires": ["Sample/Action", "Sample/Tool"],
+  "controls": [
+    {
+      "label": "Sample",
+      "kind": "int",
+      "address": "/avatar/parameters/Sample/Action",
+      "min": 0,
+      "max": 5
+    }
+  ]
+}

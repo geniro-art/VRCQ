@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "name": "Basic",
+  "requires": ["Basic/Hold"],
+  "controls": [
+    {
+      "label": "Pick up",
+      "kind": "hold",
+      "address": "/avatar/parameters/Basic/Hold",
+      "key": "MouseLeft"
+    }
+  ]
+}

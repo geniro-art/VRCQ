@@ -1,13 +1,18 @@
-//! Bounded desktop sidestep for longrun. The avatar bends first, then
+//! Bounded desktop sidestep declared by a profile. The avatar bends first, then
 //! compensates its feet using lateral speed reported by the client.
 use std::time::{Duration, Instant};
 
 pub const AXIS: &str = "/input/Horizontal";
-pub const OFFSET: &str = "/avatar/parameters/LR_LeanOffset";
-const RANGE: f32 = 0.16; // metres, matches the avatar's LeanRange
 const BEND: Duration = Duration::from_millis(160);
 const LIMIT: Duration = Duration::from_millis(280);
 const BRAKE: Duration = Duration::from_millis(56);
+
+/// Metres: the distance an offset of 1 stands for, and how far to go.
+#[derive(Clone, Copy)]
+pub struct Stride {
+    pub range: f32,
+    pub reach: f32,
+}
 
 #[derive(Default, PartialEq, Clone, Copy, Debug)]
 pub struct Output {
@@ -50,7 +55,7 @@ impl Step {
         now: Instant,
         direction: i8,
         speed: f32,
-        upright: f32,
+        stride: Stride,
         manual: bool,
     ) -> Output {
         use Phase::*;
@@ -80,7 +85,7 @@ impl Step {
         // Never infer a displacement from the key duration. A wall can
         // absorb the whole pulse. Keep sampling briefly after sending zero.
         if matches!(self.phase, Out | Back | Settle) || self.phase == Hold && age <= BRAKE {
-            self.distance = (self.distance + v * dt).clamp(0., RANGE);
+            self.distance = (self.distance + v * dt).clamp(0., stride.range);
         }
         match self.phase {
             Idle | Blocked => return Output::default(),
@@ -96,10 +101,7 @@ impl Step {
                 axis = 0.46;
             }
             Out => {
-                // Match longrun's arm stance threshold and the measured
-                // horizontal eye travel in the two standing poses.
-                let reach = if upright > 0.775 { 0.153 } else { 0.116 };
-                let remaining = reach - self.distance;
+                let remaining = stride.reach - self.distance;
                 if !held || age >= LIMIT || remaining <= 0.002 + v.max(0.) * 0.010 {
                     self.enter(Hold, now);
                 } else {
@@ -135,7 +137,7 @@ impl Step {
         // before the first horizontal velocity sample reaches the app.
         Output {
             axis: side * axis,
-            offset: side * (self.distance / RANGE * 127.).round().max(1.) / 127.,
+            offset: side * (self.distance / stride.range * 127.).round().max(1.) / 127.,
         }
     }
 }
@@ -144,7 +146,17 @@ impl Step {
 mod tests {
     use super::*;
 
-    fn walk(side: i8, wall: f32, release: usize, speed: f32, upright: f32) -> (f32, f32, bool) {
+    const RANGE: f32 = 0.16;
+    const TALL: Stride = Stride {
+        range: RANGE,
+        reach: 0.153,
+    };
+    const LOW: Stride = Stride {
+        range: RANGE,
+        reach: 0.116,
+    };
+
+    fn walk(side: i8, wall: f32, release: usize, speed: f32, stride: Stride) -> (f32, f32, bool) {
         let mut step = Step::default();
         let now = Instant::now();
         let (mut x, mut v, mut max_x, mut returning) = (0f32, 0f32, 0f32, false);
@@ -155,7 +167,7 @@ mod tests {
                 now + Duration::from_millis(8 * tick as u64),
                 input,
                 v,
-                upright,
+                stride,
                 false,
             );
             if !(20..=140).contains(&tick) {
@@ -179,17 +191,17 @@ mod tests {
     fn steps_both_ways_and_only_returns_distance_travelled() {
         for direction in [-1, 1] {
             for speed in [1.0, 2., 3.0] {
-                let (reach, drift, returned) = walk(direction, 1., 90, speed, 1.);
+                let (reach, drift, returned) = walk(direction, 1., 90, speed, TALL);
                 assert!(returned && (0.11..=0.16).contains(&reach) && drift < 0.016);
-                let (reach, drift, returned) = walk(direction, 1., 90, speed, 0.5);
+                let (reach, drift, returned) = walk(direction, 1., 90, speed, LOW);
                 assert!(returned && (0.096..=0.12).contains(&reach) && drift < 0.016);
-                let (reach, drift, returned) = walk(direction, 0.045, 90, speed, 1.);
+                let (reach, drift, returned) = walk(direction, 0.045, 90, speed, TALL);
                 assert!(returned && reach == 0.045 && drift < 0.016);
-                let (reach, drift, returned) = walk(direction, 1., 26, speed, 1.);
+                let (reach, drift, returned) = walk(direction, 1., 26, speed, TALL);
                 assert!(returned && reach < 0.08 && drift < 0.016);
             }
-            assert_eq!(walk(direction, 0., 90, 2., 1.), (0., 0., false));
-            assert_eq!(walk(direction, 1., 10, 2., 1.), (0., 0., false));
+            assert_eq!(walk(direction, 0., 90, 2., TALL), (0., 0., false));
+            assert_eq!(walk(direction, 1., 10, 2., TALL), (0., 0., false));
         }
     }
 
@@ -199,7 +211,7 @@ mod tests {
             let mut step = Step::default();
             let now = Instant::now();
             for i in 0..=20 {
-                step.update(now + Duration::from_millis(8 * i), 1, 0., 1., false);
+                step.update(now + Duration::from_millis(8 * i), 1, 0., TALL, false);
             }
             assert!(step.phase == Phase::Out);
             let end = if stall { 360 } else { 168 };
@@ -209,7 +221,7 @@ mod tests {
                         now + Duration::from_millis(t),
                         1,
                         0.,
-                        1.,
+                        TALL,
                         !stall && t == end
                     ),
                     Output::default()

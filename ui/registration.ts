@@ -12,7 +12,7 @@ function manualLibrary(){
 const field=(id:string,label:string,v='')=>`<label>${label}<input id="${id}" required maxlength="100" value="${esc(v)}"></label>`
 function create(name=''){
  // A profile can only declare these. Other keys are local overrides.
- const keys=['',...mouseKeys,'Space','Alt','Q','E','Digit1','Digit2','Digit3',...functionKeys(12)]
+ const keys=['',...mouseKeys,'Space','Alt','Q','E','T','H','J','Digit1','Digit2','Digit3',...functionKeys(12)]
  const val=state.params[name]
  const kind=typeof val==='number'?(state.floats.includes(name)?'float':'int'):'toggle'
  const kinds=[['hold',t('押している間','Hold')],['toggle',t('切り替え','Toggle')],['float',t('小数','Float')],['int',t('整数','Int')]]

@@ -96,7 +96,6 @@ impl Engine {
             && self.access.writable.contains(key)
             && self.observed.get(key).is_some_and(|v| kind.accepts(v))
             && self.params.get(key).is_some_and(|v| kind.accepts(v))
-            && !longrun_address(&path)
             && !self.reserved_addresses().any(|a| a == path))
         .then_some(kind)
     }

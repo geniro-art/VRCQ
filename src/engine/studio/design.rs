@@ -182,6 +182,6 @@ pub(super) fn animation(e: &Engine, args: &Value) -> Res<Value> {
     Ok(
         json!({"file":format!("VRCQ/Animations/{file}"),"parameter":format!("VRCQ_{name}"),
         "layer":if muscle {"Action"}else{"FX"},"duration_ms":duration,
-        "next":"Import the recipe via Geniro/longrun/VRCQ in Unity, integrate and upload the avatar."}),
+        "next":"Import the recipe via Geniro/VRCQ in Unity, integrate and upload the avatar."}),
     )
 }

@@ -40,7 +40,7 @@ interface ActiveControl {
   control: PanelControl
   bindings?: { modifier: Binding; pulses: Binding[]; rest: number }
   armed: boolean
-  longrun: boolean
+  profile: string
 }
 interface LaunchProfile {
   id: number
@@ -136,7 +136,7 @@ interface UiState {
   trackers: string[]
   eyes: [string,string[]][]
   eyeHeight: {metres:number|null; min:number|null; max:number|null; adjustable:boolean; defaultMetres:number|null}
-  longrunEnabled: boolean
+  disabledProfiles: string[]
   cameraOpen: boolean
   gimmicksPausedByCamera: boolean
   micMuted: boolean|null

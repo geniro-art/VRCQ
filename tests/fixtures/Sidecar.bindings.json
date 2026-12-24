@@ -1,0 +1,10 @@
+{
+  "when": "Sample/Tool",
+  "enabled": [1, 2],
+  "rest": 1,
+  "modifier": {"label": "Raise", "key": "MouseRight", "value": 2},
+  "pulses": [
+    {"label": "Use", "key": "MouseLeft", "value": 3, "modified": 4},
+    {"label": "Refill", "key": "T", "value": 5}
+  ]
+}

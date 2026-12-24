@@ -613,11 +613,11 @@ mod tests {
         reply(
             "/",
             json!({"CONTENTS":{"avatar":{"CONTENTS":{"parameters":{"CONTENTS":{
-                "LastnoteBloomMouseDown":{"FULL_PATH":"/avatar/parameters/LastnoteBloomMouseDown","TYPE":"T","VALUE":[false]}
+                "Basic/Hold":{"FULL_PATH":"/avatar/parameters/Basic/Hold","TYPE":"T","VALUE":[false]}
             }}}}}}),
         );
         assert!(
-            matches!(update(), Update::Connected { params, .. } if params["LastnoteBloomMouseDown"] == false)
+            matches!(update(), Update::Connected { params, .. } if params["Basic/Hold"] == false)
         );
         running.store(false, Relaxed);
         query.refresh();

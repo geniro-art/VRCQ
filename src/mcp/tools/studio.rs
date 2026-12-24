@@ -106,7 +106,7 @@ impl Tools {
         );
         register(
             "animation_create",
-            "Export a Unity animation recipe under VRCQ/Animations. Import via Unity Geniro/longrun/VRCQ. No uploads or live changes.",
+            "Export a Unity animation recipe under VRCQ/Animations. Import via Unity Geniro/VRCQ. No uploads or live changes.",
             json!({
                 "name":{"type":"string","minLength":1,"maxLength":40,"description":"ASCII letters, digits and underscores."},
                 "kind":{"type":"string","enum":["muscle","blendshape"],"maxLength":10},

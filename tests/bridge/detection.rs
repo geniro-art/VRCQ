@@ -74,7 +74,7 @@ fn matching_and_manual_priority_survive_relaunch() {
 fn no_scripts_hosts_or_wrong_paths_from_files() {
     let mut r = Rig::new();
     for extra in ["run", "exe", "host", "script", "startup"] {
-        let mut m = value(BLOOM);
+        let mut m = value(BASIC);
         m[extra] = json!("no");
         assert!(!r.rt.request(&json!({"op":"import","value":m}))["error"].is_null())
     }
@@ -84,7 +84,7 @@ fn no_scripts_hosts_or_wrong_paths_from_files() {
         "/avatar/parameters/*",
         "/avatar/parameters/a\0b",
     ] {
-        let mut m = value(BLOOM);
+        let mut m = value(BASIC);
         m["controls"][0]["address"] = json!(bad);
         assert!(!r.rt.request(&json!({"op":"import","value":m}))["error"].is_null())
     }
@@ -113,10 +113,10 @@ fn nested_bundle_is_bounded() {
 #[test]
 fn presets_detect_reuploads_without_a_bridge_or_manual_registration() {
     let mut r = Rig::new();
-    r.path.preset("Bloom", value(BLOOM));
+    r.path.preset("Basic", value(BASIC));
     r.ok(json!({"op":"settings","input":true}));
-    let path = "/avatar/parameters/LastnoteBloomMouseDown";
-    let tree = |v| Params::from([("LastnoteBloomMouseDown".into(), v)]);
+    let path = "/avatar/parameters/Basic/Hold";
+    let tree = |v| Params::from([("Basic/Hold".into(), v)]);
     r.rt.engine
         .discovered(9000, Some(AV.into()), tree(json!(0)));
     assert!(r.state()["config"].get("unity").is_none());
@@ -127,7 +127,7 @@ fn presets_detect_reuploads_without_a_bridge_or_manual_registration() {
         .discovered(9000, Some(AV.into()), tree(json!(false)));
     assert_eq!(
         r.state()["presets"],
-        json!([{"name":"Bloom","active":true}])
+        json!([{"name":"Basic","active":true}])
     );
     assert!(r.rt.engine.needs_keys());
     r.rt.engine.sample(true, |_| false);
@@ -139,7 +139,7 @@ fn presets_detect_reuploads_without_a_bridge_or_manual_registration() {
     assert_eq!(r.state()["active"], json!([]));
     assert!(!r.rt.engine.needs_keys());
     r.receive(path, Bool(false));
-    assert_eq!(r.state()["active"][0]["source"], "Preset · Bloom");
+    assert_eq!(r.state()["active"][0]["source"], "Preset · Basic");
     r.receive("/avatar/change", String(OTHER.into()));
     assert_eq!(r.state()["active"], json!([]));
     assert_eq!(r.state()["tx"], 2);
@@ -148,22 +148,22 @@ fn presets_detect_reuploads_without_a_bridge_or_manual_registration() {
 #[test]
 fn local_echo_never_activates_a_preset_and_explicit_off_is_respected() {
     let mut r = Rig::new();
-    r.path.preset("Bloom", value(BLOOM));
+    r.path.preset("Basic", value(BASIC));
     r.ok(json!({"op":"refresh"}));
-    let path = "/avatar/parameters/LastnoteBloomMouseDown";
+    let path = "/avatar/parameters/Basic/Hold";
     r.ok(json!({"op":"direct","name":path,"value":[false]}));
     r.expect(path, &[Bool(false)]);
     r.ok(json!({"op":"refresh"}));
     assert_eq!(r.state()["active"], json!([]));
     r.receive(path, Bool(false));
-    assert_eq!(r.state()["active"][0]["source"], "Preset · Bloom");
-    r.ok(json!({"op":"import","value":value(BLOOM)}));
-    assert_eq!(r.state()["active"][0]["source"], "Auto · Bloom");
+    assert_eq!(r.state()["active"][0]["source"], "Preset · Basic");
+    r.ok(json!({"op":"import","value":value(BASIC)}));
+    assert_eq!(r.state()["active"][0]["source"], "Auto · Basic");
     assert_eq!(r.state()["conflicts"], json!([]));
     r.ok(json!({"op":"mode","index":0,"value":"off"}));
     assert_eq!(r.state()["active"], json!([]));
     r.ok(json!({"op":"delete","index":0}));
-    assert_eq!(r.state()["active"][0]["source"], "Preset · Bloom");
+    assert_eq!(r.state()["active"][0]["source"], "Preset · Basic");
     r.ok(json!({"op":"settings","presets":false}));
     assert_eq!(r.state()["active"], json!([]));
     assert!(!Config::load(&r.path.0).unwrap().presets);
@@ -172,7 +172,7 @@ fn local_echo_never_activates_a_preset_and_explicit_off_is_respected() {
 #[test]
 fn catalog_requires_a_selector_and_isolates_bad_files() {
     let mut r = Rig::new();
-    let mut m = value(BLOOM);
+    let mut m = value(BASIC);
     m["requires"] = json!([]);
     r.path.preset("MissingSelector", m.clone());
     m["avatar"] = json!(AV);
@@ -191,7 +191,7 @@ fn catalog_requires_a_selector_and_isolates_bad_files() {
         assert!(s["errors"].to_string().contains(bad));
     }
     r.receive("/avatar/change", String(AV.into()));
-    assert_eq!(r.state()["active"][0]["source"], "Preset · Bloom");
+    assert_eq!(r.state()["active"][0]["source"], "Preset · Basic");
     r.receive("/avatar/parameters/Lantern/Light", Bool(false));
     assert_eq!(r.state()["active"].as_array().unwrap().len(), 1);
     r.receive("/avatar/parameters/Lantern/Lift", Bool(false));
@@ -204,22 +204,22 @@ fn catalog_requires_a_selector_and_isolates_bad_files() {
 #[test]
 fn package_export_before_first_launch_needs_no_import_and_deduplicates_presets() {
     let root = Dir::new();
-    root.preset("Bloom", value(BLOOM));
-    root.export(AV, &[value(BLOOM), value(LANTERN)]);
+    root.preset("Basic", value(BASIC));
+    root.export(AV, &[value(BASIC), value(LANTERN)]);
     let mut app = Runtime::new(root.0.clone(), true).unwrap();
     assert!(app.engine.wants_osc());
     assert!(!app.engine.needs_keys());
     app.engine.discovered(
         9000,
         Some(AV.into()),
-        Params::from([("LastnoteBloomMouseDown".into(), json!(false))]),
+        Params::from([("Basic/Hold".into(), json!(false))]),
     );
     let state = app.request(&json!({"op":"state"}))["data"].clone();
     assert_eq!(state["config"]["library"], json!([]));
-    assert_eq!(state["unity"], json!(["Bloom", "Lantern"]));
+    assert_eq!(state["unity"], json!(["Basic", "Lantern"]));
     assert_eq!(state["active"].as_array().unwrap().len(), 4);
     assert_eq!(state["conflicts"], json!([]));
-    assert_eq!(state["active"][0]["source"], "Unity · Bloom");
+    assert_eq!(state["active"][0]["source"], "Unity · Basic");
     assert_eq!(state["tx"], 0);
     assert!(!root.0.join("settings.json").exists());
 }
@@ -228,7 +228,7 @@ fn package_export_before_first_launch_needs_no_import_and_deduplicates_presets()
 fn identically_named_presets_follow_the_current_avatar_independently() {
     let mut r = Rig::new();
     for (file, id) in [("One", AV), ("Two", OTHER)] {
-        let mut m = value(BLOOM);
+        let mut m = value(BASIC);
         m["avatar"] = json!(id);
         m["requires"] = json!([]);
         r.path.preset(file, m);

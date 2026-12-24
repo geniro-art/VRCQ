@@ -107,9 +107,9 @@ fn camera_mode_echo_from_vrcq_alone_does_not_pause_gimmicks() {
 #[test]
 fn camera_snapshot_releases_panel_hold_and_ignores_spout_preference() {
     let mut r = Rig::new();
-    let path = "/avatar/parameters/LastnoteBloomMouseDown";
+    let path = "/avatar/parameters/Basic/Hold";
     let port = r.peer.local_addr().unwrap().port();
-    r.ok(json!({"op":"import","value":value(BLOOM)}));
+    r.ok(json!({"op":"import","value":value(BASIC)}));
     let discover = |r: &mut Rig, mode: i32| {
         let mut access = vrcq::query::Access::default();
         access
@@ -121,7 +121,7 @@ fn camera_snapshot_releases_panel_hold_and_ignores_spout_preference() {
         r.rt.engine.discovered_tree(
             port,
             Some(AV.into()),
-            [("LastnoteBloomMouseDown".into(), json!(false))].into(),
+            [("Basic/Hold".into(), json!(false))].into(),
             access,
         );
     };

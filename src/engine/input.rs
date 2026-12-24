@@ -34,7 +34,7 @@ impl Engine {
                 keys.entry(code).or_insert_with(|| pressed(code));
             }
         }
-        // Do not send e.g. longrun's Q lean during the window change. Require
+        // Do not send e.g. a Q shortcut during the window change. Require
         // an up sample before allowing the same physical key to fire again.
         if let Some(key) = self.focus_key()
             && keys.get(&key.code) == Some(&true)
@@ -94,15 +94,16 @@ impl Engine {
         self.step(&mut pressed);
         self.keys.previous = keys;
     }
-    // Automatic movement belongs to the foreground keyboard, never to a
-    // manifest or the panel. Release our own two outputs on every reset.
+    // Automatic movement belongs to the foreground keyboard, never to the
+    // panel. A manifest only declares a bounded step for its own two holds.
+    // Release our own two outputs on every reset.
     fn send_step(&mut self, out: lean::Output) -> Res<()> {
         if out.axis == 0. && self.lean.sent.axis != 0. {
             self.send(lean::AXIS, vec![Arg::Float(0.)])?;
             self.lean.sent.axis = 0.;
         }
         if out.offset != self.lean.sent.offset {
-            self.send(lean::OFFSET, vec![Arg::Float(out.offset)])?;
+            self.send(&self.lean_offset.clone(), vec![Arg::Float(out.offset)])?;
             self.lean.sent.offset = out.offset;
         }
         if out.axis != self.lean.sent.axis {
@@ -119,40 +120,39 @@ impl Engine {
         }
     }
     fn step(&mut self, pressed: &mut impl FnMut(u16) -> bool) {
-        let p = &self.params;
+        // Require the avatar's OSC output, not a local parameter echo.
+        // Without the offset the hold still leans in place.
+        let p = &self.observed;
         let number = |name: &str| p.get(name).and_then(Value::as_f64);
-        let yes = |name: &str| p.get(name).is_some_and(|v| v == true || v == 1);
-        // Require the new avatar's OSC output, not a local parameter echo.
-        // Older avatars and keyboard-only profiles retain the original lean.
         let upright = number("Upright").unwrap_or_default() as f32;
-        let ready = self.longrun_enabled
-            && self
-                .observed
-                .get("LR_LeanOffset")
-                .is_some_and(Value::is_f64)
-            && !self.held.contains_key(lean::AXIS)
-            && yes("LR_Battle")
-            && yes("Grounded")
-            && number("LR_HP").is_some_and(|h| h > 0.)
+        let owner = self
+            .active
+            .iter()
+            .find(|a| a.sidestep.is_some() && a.open && !self.disabled.contains(&a.profile))
+            .and_then(|a| a.sidestep.as_ref());
+        let ready = !self.held.contains_key(lean::AXIS)
+            && p.get("Grounded").is_some_and(|v| v == true || v == 1)
             && number("VRMode") == Some(0.)
-            && upright > 0.445
             && number("VelocityZ").is_some_and(|z| z.abs() < 0.08);
-        let Some(speed) = number("VelocityX").filter(|_| ready) else {
+        let stride = owner
+            .filter(|s| ready && p.get(&s.offset).is_some_and(Value::is_f64))
+            .and_then(|s| {
+                Some(lean::Stride {
+                    range: s.range,
+                    reach: s.metres(upright)?,
+                })
+            });
+        let (Some(owner), Some(stride), Some(speed)) = (owner, stride, number("VelocityX")) else {
             self.stop_step();
             return;
         };
-        let aiming = match p.get("LR_Weapon").and_then(Value::as_i64) {
-            Some(1) => matches!(number("LR_Motion"), Some(28. | 30.)),
-            Some(2) => matches!(
-                number("LR_RifleMotion").or_else(|| number("LR_Motion")),
-                Some(28. | 30. | 37.)
-            ),
-            _ => false,
+        let physical = |name: &str| {
+            self.physical
+                .iter()
+                .any(|a| a.strip_prefix(PREFIX) == Some(name))
         };
-        let physical = |name: &str| self.physical.iter().any(|a| a == name);
-        let direction = if aiming {
-            i8::from(physical("/avatar/parameters/LR_LeanRight"))
-                - i8::from(physical("/avatar/parameters/LR_LeanLeft"))
+        let direction = if owner.ready(p) {
+            i8::from(physical(&owner.right)) - i8::from(physical(&owner.left))
         } else {
             0
         };
@@ -164,7 +164,7 @@ impl Engine {
                 .any(pressed);
         let output = self
             .lean
-            .update(Instant::now(), direction, speed as f32, upright, manual);
+            .update(Instant::now(), direction, speed as f32, stride, manual);
         if self.send_step(output).is_err() {
             self.stop_step();
         }
@@ -231,17 +231,12 @@ impl Engine {
     }
     pub(super) fn operate(&mut self, index: usize, v: &Value) -> Res<()> {
         let active = self.active.get(index).ok_or("Select a control")?;
-        if active.longrun && !self.longrun_enabled {
-            return Err("longrun is off".into());
+        if self.disabled.contains(&active.profile) {
+            return Err("This profile is off".into());
         }
         if active.bindings.is_some() {
             let addr = active.control.address.clone();
             return match v.as_i64() {
-                Some(-1) => {
-                    self.actions.remove(&addr);
-                    self.physical.retain(|p| p != &addr);
-                    self.set_held(&addr, Arg::Int(0), Arg::Int(0), false)
-                }
                 Some(0) => self.action(
                     index,
                     Some(!self.actions.get(&addr).is_some_and(|s| s.modified)),

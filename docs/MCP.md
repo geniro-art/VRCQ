@@ -18,7 +18,7 @@ VRCQ は操作ごとに 1 つの MCP ツールを用意する。`vrc_state` で�
 
 | やりたいこと | ツール | 引数の例 |
 | --- | --- | --- |
-| 状態を見る | `vrc_state` | `{}` または `{"prefix":"LR_"}` |
+| 状態を見る | `vrc_state` | `{}` または `{"prefix":"Sample/"}` |
 | 右を向く | `vrc_look_right` | `{"duration_ms":300}` |
 | 上を向く | `vrc_look_up` | `{"duration_ms":100}` |
 | ゆっくり左を向く | `vrc_look_horizontal` | `{"value":-0.35,"duration_ms":250}` |

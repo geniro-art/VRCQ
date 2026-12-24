@@ -6,7 +6,6 @@ from io import BytesIO
 from tempfile import TemporaryDirectory
 import gzip
 import hashlib
-import json
 import os
 import re
 import shutil
@@ -32,7 +31,6 @@ ARCHIVES = BUILD / "archives" / f"v{VERSION}"
 SETUP = BUILD / "setup"
 MSIX = BUILD / "msix"
 EXE = CARGO / notices.TARGET / "release/vrcq.exe"
-PROFILES = ("Bloom.vrcq.json", "Longrun.vrcq.json")
 DESKTOP_FILES = (
     "docs/Studio.md",
     "docs/MCP.md",
@@ -212,22 +210,6 @@ def desktop_files(out):
     }
 
 
-def desktop_profiles(out):
-    (out / "Manifests").mkdir(exist_ok=True)
-    profiles = {}
-    for name in PROFILES:
-        source = ROOT / "examples" / name
-        manifest = json.loads(source.read_bytes())
-        assert not manifest.get("avatar")
-        assert manifest["requires"]
-        if name == "Longrun.vrcq.json":
-            assert manifest["bindings"]["LR_Desktop"]["pulses"]
-        relative = "Manifests/" + name
-        shutil.copyfile(source, out / relative)
-        profiles[relative] = out / relative
-    return profiles
-
-
 def built_icon():
     # Select the icon used by this executable even with multiple Cargo profiles.
     binary = EXE.read_bytes()
@@ -243,7 +225,6 @@ def setup_inputs():
 
 def package_archives(stage, signed):
     base = desktop_files(stage)
-    profiles = desktop_profiles(stage)
     unitypackage(
         stage / "VRCQ-Emotes.unitypackage",
         unity_files(
@@ -253,7 +234,7 @@ def package_archives(stage, signed):
         "fac21b2d4c2b4fad8bfc8aa973034849",
     )
     zipped(stage / "VRCQ-Windows.zip", base)
-    zipped(stage / "VRCQ.zip", {**base, **profiles})
+    zipped(stage / "VRCQ.zip", base)
     archives = [
         "VRCQ.zip",
         "VRCQ-Windows.zip",
@@ -279,7 +260,7 @@ def package_archives(stage, signed):
 
 
 def package_msix(stage, edition):
-    files = {**desktop_files(stage), **desktop_profiles(stage)}
+    files = desktop_files(stage)
     icon = built_icon()
     name = f"VRCQ-{edition}.msix"
     msix.build(stage / name, edition, VERSION, files, icon.parent)
@@ -290,13 +271,12 @@ def package_msix(stage, edition):
 
 def package_desktop():
     DESKTOP.mkdir(parents=True, exist_ok=True)
-    checksums(DESKTOP, [*desktop_files(DESKTOP), *desktop_profiles(DESKTOP)])
+    checksums(DESKTOP, desktop_files(DESKTOP))
     print(f"Ready: {DESKTOP.relative_to(ROOT)}")
 
 
 def package_setup(stage):
     desktop_files(stage)
-    desktop_profiles(stage)
     installer.compile(stage, VERSION, *setup_inputs())
     SETUP.mkdir(exist_ok=True)
     (stage / installer.SETUP).replace(SETUP / installer.SETUP)

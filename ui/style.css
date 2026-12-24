@@ -377,7 +377,7 @@ main>*{margin-inline:auto;width:min(100%,840px);flex:none}
 .card,.shortcuts>.entry{overflow-wrap:anywhere;gap:8px;padding:2px 7px;min-height:32px}
 .card h3,.shortcuts h3{color:color-mix(in srgb,var(--ink) 76%,var(--muted))}
 .card:is(:hover,:focus-within,:has(.down)) h3{color:var(--accent-ink)}
-.card>button,.shortcuts .ghost,.longrun-switch{min-height:28px;padding:3px 8px;box-shadow:var(--depth)}
+.card>button,.shortcuts .ghost,.profile-switch{min-height:28px;padding:3px 8px;box-shadow:var(--depth)}
 .card>button{min-width:84px}
 .card>button:enabled{border-color:color-mix(in srgb,var(--control-edge) 70%,var(--accent-ink) 15%)}
 .card>button:is(:hover,.down):enabled{border-color:var(--accent-ink);color:var(--strong)}
@@ -409,8 +409,8 @@ svg.mouse-key{fill:var(--key-face);stroke:var(--key-ink);stroke-width:1.5;stroke
 .card input[type=range]{min-width:0}
 [data-hold^="button:"],.card button{touch-action:none;user-select:none}
 .shortcuts .ghost{margin-left:auto;color:var(--accent-ink)}
-.longrun-switch{min-width:42px;font-size:12px;color:var(--muted)}
-.longrun-switch[aria-pressed=true]{color:var(--accent-ink);border-color:var(--accent-line)}
+.profile-switch{min-width:42px;font-size:12px;color:var(--muted)}
+.profile-switch[aria-pressed=true]{color:var(--accent-ink);border-color:var(--accent-line)}
 
 #content:has(.tree){gap:4px}
 .input-pad{

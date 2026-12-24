@@ -44,9 +44,9 @@ try {
 foreach ($name in "Start.txt", "LICENSE.txt", "ThirdPartyNotices.txt", "docs\MCP.md", "docs\Studio.md") {
     [IO.File]::Copy((Join-Path $source $name), (Join-Path $dir $name), $true)
 }
-# Install only examples and presets listed by the current build. Keep local edits.
+# Install only examples listed by the current build. Keep local edits.
 foreach ($line in Get-Content -LiteralPath (Join-Path $source "SHA256SUMS")) {
-    if ($line -cmatch "^[0-9a-f]{64}  ((?:Manifests|examples/Studio)/[A-Za-z0-9_.-]+\.json)$") {
+    if ($line -cmatch "^[0-9a-f]{64}  (examples/Studio/[A-Za-z0-9_.-]+\.json)$") {
         $destination = Join-Path $dir $Matches[1]
         if (![IO.File]::Exists($destination)) {
             [IO.File]::Copy((Join-Path $source $Matches[1]), $destination)

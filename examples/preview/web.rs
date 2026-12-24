@@ -96,8 +96,8 @@ fn demo_avatar(app: &mut Runtime, port: u16) {
         .insert("/dolly/Play".into(), json!([false]));
     // Simulate OSCQuery permissions, including both registered and unbound controls.
     access.writable = [
-        "LastnoteBloomMouseDown",
-        "LR_Desktop",
+        "Basic/Hold",
+        "Sample/Action",
         "Outfit/Jacket",
         "Accessories/Glasses",
         "Expression",
@@ -120,9 +120,10 @@ fn demo_avatar(app: &mut Runtime, port: u16) {
         port,
         Some("avtr_00000000-0000-4000-8000-000000000001".into()),
         [
-            ("LastnoteBloomMouseDown".into(), json!(false)),
-            ("LR_Desktop".into(), json!(0)),
-            ("LR_Weapon".into(), json!(2)),
+            ("Basic/Hold".into(), json!(false)),
+            ("Sample/Action".into(), json!(0)),
+            ("Sample/Tool".into(), json!(2)),
+            ("Sample/On".into(), json!(true)),
             ("VRMode".into(), json!(0)),
             ("Outfit/Jacket".into(), json!(true)),
             ("Accessories/Glasses".into(), json!(false)),

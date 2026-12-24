@@ -22,13 +22,13 @@ fn main() {
     let presets = root.join("Manifests");
     std::fs::create_dir_all(&presets).unwrap();
     std::fs::write(
-        presets.join("Bloom.vrcq.json"),
-        include_bytes!("Bloom.vrcq.json"),
+        presets.join("Basic.vrcq.json"),
+        include_bytes!("Basic.vrcq.json"),
     )
     .unwrap();
     std::fs::write(
-        presets.join("Longrun.vrcq.json"),
-        include_bytes!("Longrun.vrcq.json"),
+        presets.join("Sample.vrcq.json"),
+        include_bytes!("Sample.vrcq.json"),
     )
     .unwrap();
     if mode.as_deref() == Some("serve") {

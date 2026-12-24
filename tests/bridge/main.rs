@@ -12,14 +12,14 @@ use vrcq::{model::*, runtime::Runtime, wire::*};
 
 mod camera;
 mod controls;
+mod desktop;
 mod detection;
 mod expressions;
-mod longrun;
 mod settings;
 
 const AV: &str = "avtr_00000000-0000-4000-8000-000000000001";
 const OTHER: &str = "avtr_00000000-0000-4000-8000-000000000002";
-const BLOOM: &str = include_str!("../../examples/Bloom.vrcq.json");
+const BASIC: &str = include_str!("../../examples/Basic.vrcq.json");
 const LANTERN: &str = include_str!("../../examples/Lantern.vrcq.json");
 const EMOTES: &str = include_str!("../../examples/Unity/VRCQ Emotes.vrcq.json");
 
@@ -145,21 +145,22 @@ fn manifest_parts(doc: Value) -> std::collections::BTreeSet<std::string::String>
         .collect()
 }
 
-const DESKTOP: &str = "/avatar/parameters/LR_Desktop";
-const WEAPON: &str = "/avatar/parameters/LR_Weapon";
-const LONGRUN: &str = include_str!("../../examples/Longrun.vrcq.json");
-const LEGACY: &str = include_str!("../fixtures/Longrun.vrcq.json");
-const BINDINGS: &str = include_str!("../fixtures/Longrun.bindings.json");
+const DESKTOP: &str = "/avatar/parameters/Sample/Action";
+const WEAPON: &str = "/avatar/parameters/Sample/Tool";
+const SAMPLE: &str = include_str!("../../examples/Sample.vrcq.json");
+const LEGACY: &str = include_str!("../fixtures/Sidecar.vrcq.json");
+const BINDINGS: &str = include_str!("../fixtures/Sidecar.bindings.json");
 
 fn desktop_rig(unity: bool) -> Rig {
     let mut r = Rig::new();
-    r.path.preset("Longrun", value(LONGRUN));
+    r.path.preset("Sample", value(SAMPLE));
     if unity {
-        r.path.export(AV, &[value(LONGRUN)]);
+        r.path.export(AV, &[value(SAMPLE)]);
     }
     r.ok(json!({"op":"settings","input":true}));
     r.receive("/avatar/change", String(AV.into()));
     r.receive(DESKTOP, Int(0));
     r.receive(WEAPON, Int(0));
+    r.receive("/avatar/parameters/Sample/On", Bool(true));
     r
 }

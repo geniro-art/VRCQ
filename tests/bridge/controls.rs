@@ -76,9 +76,9 @@ fn focus_key_is_independent_configurable_and_does_not_fire_the_avatar_binding() 
 #[test]
 fn foreground_hold_is_opt_in_and_does_not_grab_on_focus() {
     let mut r = Rig::new();
-    r.ok(json!({"op":"import","value":value(BLOOM)}));
-    r.receive("/avatar/parameters/LastnoteBloomMouseDown", Bool(false));
-    let path = "/avatar/parameters/LastnoteBloomMouseDown";
+    r.ok(json!({"op":"import","value":value(BASIC)}));
+    r.receive("/avatar/parameters/Basic/Hold", Bool(false));
+    let path = "/avatar/parameters/Basic/Hold";
     r.rt.engine.sample(true, |_| panic!("no input access"));
     r.ok(json!({"op":"settings","input":true}));
     r.rt.engine.sample(false, |_| panic!("wrong foreground"));
@@ -140,12 +140,12 @@ fn each_physical_key_requires_its_own_observed_boolean() {
 #[test]
 fn a_pinned_profile_does_not_read_keys_for_another_avatar() {
     let mut r = Rig::new();
-    let mut profile = value(BLOOM);
+    let mut profile = value(BASIC);
     profile["avatar"] = json!(AV);
     r.ok(json!({"op":"settings","input":true}));
     r.ok(json!({"op":"import","value":profile}));
     r.ok(json!({"op":"mode","index":0,"value":"always"}));
-    let params = || Params::from([("LastnoteBloomMouseDown".into(), json!(false))]);
+    let params = || Params::from([("Basic/Hold".into(), json!(false))]);
     r.rt.engine.discovered(9000, Some(OTHER.into()), params());
     assert!(r.sampled_keys().is_empty());
     r.rt.engine.discovered(9000, Some(AV.into()), params());

@@ -45,7 +45,7 @@ async function send(op:string,data:object={},message=''){
 
 // Keep the last snapshot intact so a rejected change can be undone without
 // reverting other controls. Clicks always use the currently displayed value.
-type EditGroup = '' | 'config' | 'camera' | 'params' | 'eyeHeight' | 'startupModes' | 'appearance'
+type EditGroup = '' | 'config' | 'camera' | 'params' | 'eyeHeight' | 'startupModes' | 'appearance' | 'profiles'
 type EditValue = Scalar | StartupMode | LookChoice
 interface Edit {
   group: EditGroup
@@ -77,7 +77,10 @@ function displayState(readId=0){
       if(snapshot.camera?.[key])state.camera={...state.camera,[key]:{...snapshot.camera[key],value}}
     }else if(group==='eyeHeight')state.eyeHeight={...snapshot.eyeHeight,[key]:value}
     else if(group==='params')state.params={...state.params,[key]:value}
-    else if(group==='config')state.config={...state.config,[key]:value}
+    else if(group==='profiles'){
+      const others=state.disabledProfiles.filter(name=>name!==key)
+      state.disabledProfiles=value?others:[...others,key]
+    }else if(group==='config')state.config={...state.config,[key]:value}
     else Object.assign(state,{[key]:value})
   }
   render()

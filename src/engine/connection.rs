@@ -149,7 +149,8 @@ impl Engine {
                 return false;
             }
             self.params.insert(p.into(), value.clone());
-            let gate = matches!(p, "VRMode" | "LR_Battle")
+            let gate = p == "VRMode"
+                || self.gates.contains(p)
                 || self
                     .active
                     .iter()

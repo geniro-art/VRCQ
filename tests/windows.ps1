@@ -23,7 +23,7 @@ function Send-VrcqTestMessage([string]$Address, [string]$Tag, [string]$Argument)
     elseif ($Argument) { $data += ConvertTo-VrcqOscString $Argument }
     [void]$peer.Send($data, $data.Length, '127.0.0.1', 9001)
 }
-function Test-VrcqLongrunButton([string]$Name, [int[]]$Values) {
+function Test-VrcqSampleButton([string]$Name, [int[]]$Values) {
     $button = Wait-VrcqElement $Name -Button
     $pattern = $null
     if ($button.TryGetCurrentPattern([Windows.Automation.TogglePattern]::Pattern, [ref]$pattern)) {
@@ -34,11 +34,11 @@ function Test-VrcqLongrunButton([string]$Name, [int[]]$Values) {
     $from = [Net.IPEndPoint]::new([Net.IPAddress]::Loopback, 0)
     foreach ($value in $Values) {
         $packet = $peer.Receive([ref]$from)
-        [byte[]]$expected = (ConvertTo-VrcqOscString '/avatar/parameters/LR_Desktop') + (ConvertTo-VrcqOscString ',i') + [BitConverter]::GetBytes([Net.IPAddress]::HostToNetworkOrder($value))
+        [byte[]]$expected = (ConvertTo-VrcqOscString '/avatar/parameters/Sample/Action') + (ConvertTo-VrcqOscString ',i') + [BitConverter]::GetBytes([Net.IPAddress]::HostToNetworkOrder($value))
         if ($from.Port -ne 9001 -or [BitConverter]::ToString($packet) -ne [BitConverter]::ToString($expected)) {
             throw "Wrong OSC packet for $Name. Expected $value from port 9001, received $($packet[-1]) from port $($from.Port)."
         }
-        Write-Output "PASS $Name LR_Desktop=$value"
+        Write-Output "PASS $Name Sample/Action=$value"
     }
 }
 function Start-VrcqTestProcess([string]$Arguments) {
@@ -187,6 +187,10 @@ try {
     if (Test-Path -LiteralPath (Join-Path $work 'VPM')) {
         throw 'Unity integration is distributed separately'
     }
+    if (Test-Path -LiteralPath (Join-Path $work 'Manifests')) { throw 'Product manifests are distributed separately' }
+    $presets = Join-Path $work 'Manifests'
+    [void](New-Item -ItemType Directory -Path $presets)
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot '../examples/Basic.vrcq.json') -Destination $presets
     [void](New-Item -ItemType Directory -Path $folder -Force)
     $settings = Join-Path $folder 'settings.json'
     $testConfig = @{locale='en';input=$false;mdns=$true}
@@ -210,6 +214,10 @@ try {
         [void](New-Item -ItemType Directory -Path $avatars)
         $export = @{version=1;avatar=$avatarId;manifests=@($fixture)}
         $export | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $avatars "$avatarId.json") -Encoding Ascii
+        # The desktop example is not part of the release. Supply it as a Unity export.
+        $sampleId = 'avtr_00000000-0000-4000-8000-000000000004'
+        $sample = Get-Content -LiteralPath (Join-Path $PSScriptRoot '../examples/Sample.vrcq.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+        @{version=1;avatar=$sampleId;manifests=@($sample)} | ConvertTo-Json -Depth 12 | Set-Content -LiteralPath (Join-Path $avatars "$sampleId.json") -Encoding Ascii
     }
     $testConfig | ConvertTo-Json | Set-Content -LiteralPath $settings -Encoding Ascii
     $existingWindows = @(Get-VrcqSecurityWindows)
@@ -281,8 +289,8 @@ try {
         [void](Wait-VrcqElement 'Test lamp')
         Test-VrcqAvatarPage
         [void](Wait-VrcqElement 'Test lamp')
-        Send-VrcqTestMessage '/avatar/parameters/LastnoteBloomMouseDown' ',F'
-        [void](Wait-VrcqElement 'Pick up flower')
+        Send-VrcqTestMessage '/avatar/parameters/Basic/Hold' ',F'
+        [void](Wait-VrcqElement 'Pick up')
         $toggle = Wait-VrcqElement 'OFF'
         $toggle.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
         $from = [Net.IPEndPoint]::new([Net.IPAddress]::Loopback, 0)
@@ -293,23 +301,25 @@ try {
         }
         Send-VrcqTestMessage '/avatar/change' ',s' 'avtr_00000000-0000-4000-8000-000000000002'
         [void](Wait-VrcqElement 'No matching controls')
-        Write-Output 'PASS automatic Unity export import, Bloom activation, button to local OSC receiver, avatar switch'
-        Send-VrcqTestMessage '/avatar/parameters/LR_Desktop' ',i' '0'
-        Send-VrcqTestMessage '/avatar/parameters/LR_Weapon' ',i' '2'
-        [void](Wait-VrcqElement 'longrun' -Button)
+        Write-Output 'PASS automatic Unity export import, Basic activation, button to local OSC receiver, avatar switch'
+        Send-VrcqTestMessage '/avatar/change' ',s' $sampleId
+        Send-VrcqTestMessage '/avatar/parameters/Sample/On' ',T'
+        Send-VrcqTestMessage '/avatar/parameters/Sample/Action' ',i' '0'
+        Send-VrcqTestMessage '/avatar/parameters/Sample/Tool' ',i' '2'
+        [void](Wait-VrcqElement 'Sample' -Button)
         # Give the embedded document focus before using its toggle, as for a mouse click.
-        (Wait-VrcqElement 'ADS' -Button).SetFocus()
+        (Wait-VrcqElement 'Raise' -Button).SetFocus()
         Start-Sleep -Milliseconds 250
-        Test-VrcqLongrunButton 'ADS' @(2)
-        Test-VrcqLongrunButton 'Fire' @(4,2)
-        Test-VrcqLongrunButton 'Reload' @(5,2)
-        Test-VrcqLongrunButton 'longrun' @(0)
-        Test-VrcqLongrunButton 'longrun' @()
+        Test-VrcqSampleButton 'Raise' @(2)
+        Test-VrcqSampleButton 'Use' @(4,2)
+        Test-VrcqSampleButton 'Refill' @(5,2)
+        Test-VrcqSampleButton 'Sample' @(0)
+        Test-VrcqSampleButton 'Sample' @()
         Start-Sleep -Milliseconds 250
-        Test-VrcqLongrunButton 'Fire' @(3,1)
+        Test-VrcqSampleButton 'Use' @(3,1)
         Send-VrcqTestMessage '/avatar/change' ',s' 'avtr_00000000-0000-4000-8000-000000000003'
         [void](Wait-VrcqElement 'No matching controls')
-        Write-Output 'PASS longrun ADS, aimed fire, reload, release and hip fire'
+        Write-Output 'PASS sample modifier, pulses, release and profile switch'
         Test-VrcqMcp
     }
     [void](Wait-VrcqElement 'Connect to VRChat' -Toggle)
@@ -322,7 +332,7 @@ try {
     if ($config.osc -ne $Loopback.IsPresent -or $config.input) { throw 'Unexpected permissions' }
     Test-VrcqSecurityWindows
     Write-Output 'PASS no new Windows security window observed'
-    Write-Output 'PASS linked launch, manual reopen, embedded WebView2 and standalone Bloom profile'
+    Write-Output 'PASS linked launch, manual reopen, embedded WebView2 and standalone Basic profile'
     if ($Headless) {
         if (!$process.CloseMainWindow() -or !$process.WaitForExit(5000)) { throw 'Close failed' }
         $process = Start-VrcqTestProcess ''

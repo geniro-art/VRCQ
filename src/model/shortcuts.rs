@@ -60,11 +60,7 @@ impl Manifest {
                 DefaultBinding::Key(k)
                     if matches!(c.kind, Kind::Hold | Kind::Toggle)
                         && c.key.is_empty()
-                        && (key_code(k).is_some()
-                            || matches!(
-                                (name.as_str(), k.as_str()),
-                                ("LR_ZeroDown", "H") | ("LR_ZeroUp", "J")
-                            )) => {}
+                        && key_code(k).is_some() => {}
                 DefaultBinding::Integer(b) => b.validate(self, c)?,
                 _ => return Err(format!("Invalid or duplicate key for {name}")),
             }

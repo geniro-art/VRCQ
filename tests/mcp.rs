@@ -40,7 +40,7 @@ impl App {
         let dir = root.join("VRCQ");
         let presets = dir.join("Manifests");
         fs::create_dir_all(&presets).unwrap();
-        for file in ["Bloom.vrcq.json", "Lantern.vrcq.json", "Longrun.vrcq.json"] {
+        for file in ["Basic.vrcq.json", "Lantern.vrcq.json", "Sample.vrcq.json"] {
             fs::copy(format!("examples/{file}"), presets.join(file)).unwrap();
         }
         let mut rt = Runtime::new(dir.clone(), true).unwrap();
@@ -71,9 +71,10 @@ impl App {
             osc,
             Some(AV.into()),
             [
-                ("LastnoteBloomMouseDown".into(), json!(false)),
-                ("LR_Desktop".into(), json!(0)),
-                ("LR_Weapon".into(), json!(1)),
+                ("Basic/Hold".into(), json!(false)),
+                ("Sample/Action".into(), json!(0)),
+                ("Sample/Tool".into(), json!(1)),
+                ("Sample/On".into(), json!(true)),
                 ("Lantern/Light".into(), json!(false)),
                 ("VRMode".into(), json!(0)),
             ]
@@ -363,17 +364,17 @@ fn timed_view_movement_tracking_chat_and_local_takeover() {
 fn camera_releases_remote_gimmicks_and_rejects_new_presses() {
     let app = App::new();
     let tools = app.tools();
-    let bloom = tool(&tools, "pick_up_flower");
+    let basic = tool(&tools, "pick_up");
     let light = tool(&tools, "lantern_light");
-    let path = "/avatar/parameters/LastnoteBloomMouseDown";
-    app.ok(bloom, json!({"duration_ms":3000}));
+    let path = "/avatar/parameters/Basic/Hold";
+    app.ok(basic, json!({"duration_ms":3000}));
     app.expect(path, &[Bool(true)]);
     app.send("/usercamera/Mode", Int(1));
     app.expect(path, &[Bool(false)]);
     let state = app.ok("vrc_state", json!({}));
     assert_eq!(state["cameraOpen"], true);
     assert_eq!(state["mcpHeld"], json!([]));
-    for (name, args) in [(bloom, json!({})), (light, json!({"value":true}))] {
+    for (name, args) in [(basic, json!({})), (light, json!({"value":true}))] {
         let reply = app.call(name, args);
         assert_eq!(reply["result"]["isError"], true, "{reply}");
     }
@@ -381,7 +382,7 @@ fn camera_releases_remote_gimmicks_and_rejects_new_presses() {
     let state = app.ok("vrc_state", json!({}));
     assert_eq!(state["cameraOpen"], true);
     assert_eq!(state["gimmicksPausedByCamera"], false);
-    app.ok(bloom, json!({"duration_ms":3000}));
+    app.ok(basic, json!({"duration_ms":3000}));
     app.expect(path, &[Bool(true)]);
     app.ui(json!({"op":"pauseGimmicksWithCamera","value":true}));
     app.expect(path, &[Bool(false)]);
@@ -410,10 +411,10 @@ fn avatar_tools_state_stream_and_stale_calls() {
         json!([0.5, 0.5, 0.5, 0.5, 0.5, 0.5])
     );
     let tools = app.tools();
-    let bloom = tool(&tools, "pick_up_flower");
-    app.ok(bloom, json!({"duration_ms":50}));
-    app.expect("/avatar/parameters/LastnoteBloomMouseDown", &[Bool(true)]);
-    app.expect("/avatar/parameters/LastnoteBloomMouseDown", &[Bool(false)]);
+    let basic = tool(&tools, "pick_up");
+    app.ok(basic, json!({"duration_ms":50}));
+    app.expect("/avatar/parameters/Basic/Hold", &[Bool(true)]);
+    app.expect("/avatar/parameters/Basic/Hold", &[Bool(false)]);
     let set = tool(&tools, "lantern_light");
     app.ok(set, json!({"value":true}));
     let path = "/avatar/parameters/Lantern/Light";
@@ -436,14 +437,14 @@ fn avatar_tools_state_stream_and_stale_calls() {
         app.call(tool(&tools, "lantern_glow"), json!({"value":3}))["error"]["code"],
         -32602
     );
-    let aim = tool(&tools, "longrun_ads");
+    let aim = tool(&tools, "sample_raise");
     app.ok(aim, json!({"duration_ms":3000}));
-    let lr = "/avatar/parameters/LR_Desktop";
+    let lr = "/avatar/parameters/Sample/Action";
     app.expect(lr, &[Int(2)]);
-    app.ok(tool(&tools, "longrun_fire"), json!({}));
+    app.ok(tool(&tools, "sample_use"), json!({}));
     app.expect(lr, &[Int(4)]);
     app.expect(lr, &[Int(2)]);
-    app.ui(json!({"op":"longrun","value":false}));
+    app.ui(json!({"op":"profile","name":"Sample","value":false}));
     app.expect(lr, &[Int(0)]);
     assert_eq!(
         event(&mut changes)["method"],
@@ -452,21 +453,21 @@ fn avatar_tools_state_stream_and_stale_calls() {
     assert!(
         app.tools()
             .iter()
-            .all(|t| !t["name"].as_str().unwrap().contains("longrun"))
+            .all(|t| !t["name"].as_str().unwrap().contains("sample"))
     );
     assert_eq!(app.call(aim, json!({}))["error"]["code"], -32602);
-    app.ok(bloom, json!({"duration_ms":3000}));
-    app.expect("/avatar/parameters/LastnoteBloomMouseDown", &[Bool(true)]);
+    app.ok(basic, json!({"duration_ms":3000}));
+    app.expect("/avatar/parameters/Basic/Hold", &[Bool(true)]);
     app.send(
         "/avatar/change",
         String("avtr_00000000-0000-4000-8000-000000000002".into()),
     );
-    app.expect("/avatar/parameters/LastnoteBloomMouseDown", &[Bool(false)]);
+    app.expect("/avatar/parameters/Basic/Hold", &[Bool(false)]);
     assert_eq!(
         event(&mut changes)["method"],
         "notifications/tools/list_changed"
     );
-    assert_eq!(app.call(bloom, json!({}))["error"]["code"], -32602);
+    assert_eq!(app.call(basic, json!({}))["error"]["code"], -32602);
 }
 
 #[test]

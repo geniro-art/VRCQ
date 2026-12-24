@@ -19,9 +19,14 @@ function emptyDeck(){
  return emptyView(t('操作が見つかりません','No matching controls'),discover)
 }
 
-function longrunSwitch(){
- const on=state.longrunEnabled
- return btn('longrun',on?'ON':'OFF','longrun-switch',`aria-label="longrun" aria-pressed="${on}"`)
+const profileOn=(name:string)=>!state.disabledProfiles.includes(name)
+function profileSwitch(name:string){
+ const on=profileOn(name)
+ return btn('profileSwitch',on?'ON':'OFF','profile-switch',`data-profile="${esc(name)}" aria-label="${esc(name)}" aria-pressed="${on}"`)
+}
+function switchProfile(name:string){
+ const value=!profileOn(name)
+ return optimistic('profiles',name,value,'profile',{name,value})
 }
 const foldedProfiles=new Set<string>()
 function toggleProfile(b:HTMLButtonElement){
@@ -41,20 +46,17 @@ function deck(){
    if(!groups.has(source))groups.set(source,[])
    groups.get(source)!.push(i)
  })
- const longrun=active.find(a=>a.longrun&&a.bindings)??active.find(a=>a.longrun)
  const notice=`<small id="cameraPause" role="status" ${state.gimmicksPausedByCamera?'':'hidden'}>${t('VRChatのカメラ使用中は専用ギミックを一時停止します。','Gimmicks are paused while the in-game camera is open.')}</small>`
  return notice+[...groups].map(([source,indices])=>{
-   const title=source.replace(/^[^·]+ · /,'')
    const first=active[indices[0]]
+   const title=first.profile
    const single=indices.length===1&&first.control.label===title
-   const switcher=source===longrun?.source
-     ? `<div class="row">${title==='longrun'?'':'<small>longrun</small>'}${longrunSwitch()}</div>`:''
-   const showTitle=!single||first.bindings||switcher
+   const showTitle=!single||first.bindings
    const folded=showTitle&&foldedProfiles.has(source)
    const id='profile'+indices[0]
    const heading=showTitle?`<div class="profile-head">
      <h2 class="grow">${btn('profile',esc(title),'ghost',`title="${esc(source)}" data-profile="${esc(source)}" aria-controls="${id}" aria-expanded="${!folded}"`)}</h2>
-     ${switcher}</div>`:''
+     <div class="row">${profileSwitch(title)}</div></div>`:''
    const cards=indices.map(i=>{
      const a=active[i]
      const redundant=!!showTitle&&a.control.label===title&&(single||!!a.bindings)
@@ -64,7 +66,7 @@ function deck(){
  }).join('')
 }
 
-function card({source,control:c,bindings,armed,longrun}:ActiveControl,i:number,hideName:boolean){
+function card({source,control:c,bindings,armed}:ActiveControl,i:number,hideName:boolean){
  const title=esc(source+' · '+c.address)
  const disabled=state.paused||state.gimmicksPausedByCamera||!armed?'disabled':''
  const name=(label:string)=>label?`<h3 title="${title}">${esc(label)}</h3>`:''
@@ -77,9 +79,8 @@ function card({source,control:c,bindings,armed,longrun}:ActiveControl,i:number,h
      const action=btn('action:'+i,n===0?'OFF':t('押す','Press'),'',`aria-label="${esc(b.label)}" data-slot="${n}" ${disabled}`)
      return row(b.label,shortcutHint(b.key,n===0),action)
    }).join('')
-   const release=longrun?'':btn('action:'+i,t('操作を解除','Release'),'ghost',`data-slot="-1" ${disabled}`)
    return `<div class="shortcuts tree-list" id="control${i}">
-     ${label||release?`<div class="entry">${name(label)}${release}</div>`:''}${actions}</div>`
+     ${label?`<div class="entry">${name(label)}</div>`:''}${actions}</div>`
  }
  const hold=c.kind==='hold'
  const action=hold||c.kind==='toggle'
@@ -93,15 +94,15 @@ function modifierOn(bindings:NonNullable<ActiveControl['bindings']>,value:Scalar
 function paintControls(){
  const notice=$('#cameraPause')
  if(notice)notice.hidden=!state.gimmicksPausedByCamera
- const longrun=$('[data-action="longrun"]')
- if(longrun){
-   longrun.textContent=state.longrunEnabled?'ON':'OFF'
-   longrun.setAttribute('aria-pressed',String(state.longrunEnabled))
- }
- state.active.forEach(({control:c,bindings,armed,longrun},i)=>{
+ document.querySelectorAll<HTMLButtonElement>('[data-action="profileSwitch"]').forEach(b=>{
+   const on=profileOn(b.dataset.profile!)
+   b.textContent=on?'ON':'OFF'
+   b.setAttribute('aria-pressed',String(on))
+ })
+ state.active.forEach(({control:c,bindings,armed,profile},i)=>{
   const el=$('#control'+i)
   if(!el)return
-  armed=armed&&(!longrun||state.longrunEnabled)&&!state.gimmicksPausedByCamera
+  armed=armed&&profileOn(profile)&&!state.gimmicksPausedByCamera
   el.querySelectorAll<HTMLInputElement|HTMLButtonElement>('button,input').forEach(b=>b.disabled=state.paused||!armed)
   const val=state.params[c.address.slice(PREFIX.length)]
   if(bindings){

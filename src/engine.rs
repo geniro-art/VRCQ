@@ -7,7 +7,7 @@ use crate::{
 use rosc::{OscMessage, OscType as Arg};
 use serde_json::{Value, json};
 use std::{
-    collections::{BTreeMap, HashSet, VecDeque},
+    collections::{BTreeMap, BTreeSet, HashSet, VecDeque},
     net::UdpSocket,
     path::PathBuf,
     time::{Duration, Instant},
@@ -73,6 +73,7 @@ pub struct Engine {
     generation: u64,
     keys: Keys,
     lean: Step,
+    lean_offset: String,
     actions: BTreeMap<String, ActionState>,
     held: BTreeMap<String, Arg>,
     panel_presses: BTreeMap<String, PanelPress>,
@@ -96,7 +97,9 @@ pub struct Engine {
     pub unity_startup: bool,
     pub simulation: bool,
     paused: bool,
-    longrun_enabled: bool,
+    // Switched off in the panel for this session, by profile name.
+    disabled: BTreeSet<String>,
+    gates: BTreeSet<String>,
 }
 impl Engine {
     pub fn new(root: PathBuf, simulation: bool) -> Res<Self> {
@@ -136,6 +139,7 @@ impl Engine {
             generation: 0,
             keys: Keys::default(),
             lean: Step::default(),
+            lean_offset: String::new(),
             actions: BTreeMap::new(),
             held: BTreeMap::new(),
             panel_presses: BTreeMap::new(),
@@ -159,7 +163,8 @@ impl Engine {
             unity_startup: false,
             simulation,
             paused: false,
-            longrun_enabled: true,
+            disabled: BTreeSet::new(),
+            gates: BTreeSet::new(),
         };
         engine.sync();
         Ok(engine)

@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "name": "Sample",
+  "requires": ["Sample/Action", "Sample/Tool"],
+  "desktop": true,
+  "when": {"Sample/On": [1]},
+  "controls": [
+    {"label":"Sample", "kind":"int", "address":"/avatar/parameters/Sample/Action", "min":0, "max":5},
+    {"label":"First tool", "kind":"hold", "address":"/avatar/parameters/Sample/First", "optional":true},
+    {"label":"Second tool", "kind":"hold", "address":"/avatar/parameters/Sample/Second", "optional":true},
+    {"label":"Put away", "kind":"hold", "address":"/avatar/parameters/Sample/Away", "optional":true},
+    {"label":"Lean left", "kind":"hold", "address":"/avatar/parameters/Sample/Left", "optional":true},
+    {"label":"Lean right", "kind":"hold", "address":"/avatar/parameters/Sample/Right", "optional":true},
+    {"label":"Zoom", "kind":"hold", "address":"/avatar/parameters/Sample/Zoom", "optional":true},
+    {"label":"Nearer", "kind":"hold", "address":"/avatar/parameters/Sample/Near", "optional":true, "when":{"Sample/Tool":[2]}},
+    {"label":"Farther", "kind":"hold", "address":"/avatar/parameters/Sample/Far", "optional":true, "when":{"Sample/Tool":[2]}}
+  ],
+  "bindings": {
+    "Sample/Action": {
+      "when": "Sample/Tool",
+      "enabled": [1, 2],
+      "rest": 1,
+      "modifier": {"label":"Raise", "key":"MouseRight", "value":2},
+      "pulses": [
+        {"label":"Use", "key":"MouseLeft", "value":3, "modified":4},
+        {"label":"Refill", "key":"T", "value":5}
+      ]
+    },
+    "Sample/First": "Digit1",
+    "Sample/Second": "Digit2",
+    "Sample/Away": "Digit3",
+    "Sample/Left": "Q",
+    "Sample/Right": "E",
+    "Sample/Zoom": "Alt",
+    "Sample/Near": "H",
+    "Sample/Far": "J"
+  },
+  "sidestep": {
+    "left": "Sample/Left",
+    "right": "Sample/Right",
+    "offset": "Sample/Offset",
+    "range": 0.16,
+    "reach": [
+      {"upright":0.445, "metres":0.116},
+      {"upright":0.775, "metres":0.153}
+    ],
+    "when": {"Sample/Health": {"min":1}},
+    "any": [{"Sample/Tool":[1, 2], "Sample/Pose":[2]}]
+  }
+}

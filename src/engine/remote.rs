@@ -47,7 +47,7 @@ impl Engine {
             "paused":self.paused, "cameraOpen":self.camera_open, "simulation":self.simulation, "generation":self.generation,
             "gimmicksPausedByCamera":self.camera_pauses_gimmicks(),
             "rx":self.rx, "tx":self.tx, "receive":self.receive, "remote":self.port(),
-            "params":params, "telemetry":self.access.telemetry, "longrunEnabled":self.longrun_enabled,
+            "params":params, "telemetry":self.access.telemetry, "disabledProfiles":self.disabled,
             "mcpHeld":self.timed.keys().collect::<Vec<_>>(),
             "timeline":self.studio.status(), "dollyImport":self.access.dolly_import
         })

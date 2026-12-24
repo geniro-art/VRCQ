@@ -124,7 +124,7 @@ impl Engine {
                 self.release(false);
                 self.paused = flag()?;
             }
-            "longrun" => self.set_longrun_enabled(flag()?),
+            "profile" => self.switch_profile(name()?, flag()?)?,
             "streamOutput" => self.set_stream_output(flag()?)?,
             "pauseGimmicksWithCamera" => {
                 let enabled = flag()?;
@@ -169,8 +169,8 @@ impl Engine {
             {
                 return Err("Controls changed".into());
             }
-            "direct" if !self.longrun_enabled && longrun_address(name()?) => {
-                return Err("longrun is off".into());
+            "direct" if self.switched_off(name()?) => {
+                return Err("This profile is off".into());
             }
             "direct" => self.send(
                 name()?,

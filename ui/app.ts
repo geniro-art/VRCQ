@@ -142,7 +142,7 @@ async function act(b:HTMLButtonElement){
  case 'streamOutput':return setStreamOutput(!streamOutput())
  case 'pauseGimmicksWithCamera':return optimistic('config',a,!c.pauseGimmicksWithCamera,a,{value:!c.pauseGimmicksWithCamera})
  case 'profile':return toggleProfile(b)
- case 'longrun':return optimistic('','longrunEnabled',!state.longrunEnabled,a,{value:!state.longrunEnabled})
+ case 'profileSwitch':return switchProfile(b.dataset.profile!)
  case 'appearance':return chooseAppearance(i as LookKey,mode as LookChoice)
  case 'osc':case 'hotReload':case 'mcp':case 'presets':return setting(a)
  case 'linkCloud':return send(a,{remember:rememberCloud})

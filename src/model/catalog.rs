@@ -17,56 +17,6 @@ impl Catalog {
         }
         catalog
     }
-    // Updating a ZIP in place can leave the former companion files beside
-    // the combined profile. Old Unity exports can contain those controls too.
-    // Do not rewrite the user's files or suppress a different custom profile.
-    pub(crate) fn prefer_unified_longrun(&mut self, unity: &mut Vec<Manifest>) {
-        let Some(full) = unity
-            .iter()
-            .chain(&self.presets)
-            .find(|m| {
-                m.name == "longrun"
-                    && m.avatar.is_empty()
-                    && matches!(
-                        m.bindings.get("LR_Desktop"),
-                        Some(DefaultBinding::Integer(_))
-                    )
-            })
-            .cloned()
-        else {
-            return;
-        };
-        let superseded = |m: &Manifest| {
-            m.avatar.is_empty()
-                && m.bindings.is_empty()
-                && matches!(
-                    m.name.as_str(),
-                    "longrun controls" | "longrun scope" | "longrun"
-                )
-                && m.controls.iter().all(|c| {
-                    longrun_address(&c.address)
-                        && full
-                            .controls
-                            .iter()
-                            .any(|new| new.address == c.address && new.kind == c.kind)
-                        && match full.bindings.get(&c.address[PREFIX.len()..]) {
-                            Some(DefaultBinding::Key(k)) => k == &c.key,
-                            Some(DefaultBinding::Integer(_)) => m.name == "longrun",
-                            None => false,
-                        }
-                })
-        };
-        unity.retain(|m| !superseded(m));
-        let mut sidecars = std::mem::take(&mut self.bindings);
-        for (index, m) in std::mem::take(&mut self.presets).into_iter().enumerate() {
-            if !superseded(&m) {
-                if let Some(b) = sidecars.remove(&index) {
-                    self.bindings.insert(self.presets.len(), b);
-                }
-                self.presets.push(m);
-            }
-        }
-    }
 
     fn scan(&mut self, dir: &Path) -> std::io::Result<()> {
         if !dir.try_exists()? || dir.is_symlink() {

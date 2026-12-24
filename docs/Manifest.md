@@ -34,7 +34,11 @@
 | kind | hold は押下中だけ true、toggle は押すたびに bool が反転。int と float はスライダー |
 | optional | hold と toggle で `true` にすると、対応する Bool を確認した場合だけ操作を表示。旧版アバターにない機能に使用 |
 | bindings | 初期の割り当て。キーは `/avatar/parameters/` を除いたパラメーター名。hold と toggle はキー名、int は下記の整数操作を指定。controls にない名前や float は指定不可 |
-| キー名 | MouseLeft、MouseRight、MouseMiddle、Mouse4、Mouse5、Space、Alt（左右共通）、F1〜F12、Q、E、Digit1〜Digit3（数字列の 1〜3）。未指定なら画面だけで操作 |
+| キー名 | MouseLeft、MouseRight、MouseMiddle、Mouse4、Mouse5、Space、Alt（左右共通）、F1〜F12、E、H、J、Q、T、Digit1〜Digit3（数字列の 1〜3）。未指定なら画面だけで操作 |
+| desktop | 省略可。`true` にすると、VR モード中はキーとマウスを読み取らない。VRMode が未受信または 0 のときに使える |
+| when | 省略可。キーとマウスを読み取る条件。形式は「使える条件」を参照 |
+| controls[].when | 省略可。その操作を使える条件。満たさない間は画面のボタンも無効になる |
+| sidestep | 省略可。「短い横移動」を参照 |
 | min と max | 数値の下限と上限。既定は 0 と 1。int では両方を整数にする |
 
 この形式は操作の定義だけを受け付ける。送信先、外部プログラム、スクリプト、起動設定、入力の許可は指定できない。マウスとキーの利用は PC 側で一度だけ許可する。同じキーを複数の異なるパラメーターに割り当てた場合は同時に動作する。
@@ -49,15 +53,52 @@
 
 以前の hold と toggle の `controls[].key` も読める。同じ操作の `bindings` との併記は不可。従来の `*.bindings.json` は `bindings` が空で整数操作が 1 件だけの同名プロファイルで読み込む。
 
+## 使える条件
+
+`when` には、アバターから受信した値の条件をパラメーター名ごとに書く。すべて満たしたときに使える。未受信のパラメーターは条件を満たさない。
+
+```json
+"desktop": true,
+"when": {"Lantern/On": [1], "Lantern/Fuel": {"min": 1}}
+```
+
+- 配列は許可する整数の一覧（1〜32件）、`min` と `max` は範囲（両端を含む。片方だけでもよい）。
+- Bool は `false` を 0、`true` を 1 として扱う。
+- 条件は1か所に最大16件。
+
+VRCQ は特定の製品やパラメーター名を特別扱いしない。製品ごとの条件は、すべてその製品の設定ファイルに書く。
+
+「専用ギミック」の見出しの横にある ON/OFF は、そのプロファイルの操作だけを切り替える。起動時は ON。
+
+## 短い横移動
+
+`sidestep` は、傾きなどの長押し操作に合わせてプレイヤーを短く横に動かす。`desktop` が `true` で、`left` と `right` が同じファイルの hold のときに使える。
+
+```json
+"sidestep": {
+  "left": "Sample/Left",
+  "right": "Sample/Right",
+  "offset": "Sample/Offset",
+  "range": 0.16,
+  "reach": [{"upright": 0.445, "metres": 0.116}, {"upright": 0.775, "metres": 0.153}],
+  "when": {"Sample/Health": {"min": 1}},
+  "any": [{"Sample/Tool": [1, 2], "Sample/Pose": [2]}]
+}
+```
+
+- `offset` は移動量を受け取る Float。左を負、右を正とし、±1 が `range`（0.05〜0.3 m）に対応する。アバターが持たない場合は横移動しない。
+- `reach` は姿勢別の移動距離。VRChat の Upright が `upright` を超える最後の行を使う。どの行も超えない姿勢では動かない。1〜4件を小さい順に並べる。
+- `when` と `any` は移動を始める条件。`any` は条件の組の一覧で、どれか1組を満たせばよい。
+- 接地して前後に静止しているときだけ動く。WASD・矢印・スペースを押すか、フォーカスが外れると中止する。キーを離すと、受信した横速度から見積もった距離だけ戻る。
+
 ## デスクトップの整数操作
 
-[Longrun.vrcq.json](../examples/Longrun.vrcq.json) では `bindings.LR_Desktop` に ADS、発砲、リロードの初期キーと送信値をまとめ、装備・リーン・倍率・ゼロインの操作にそれぞれ初期キーを指定している。ゼロイン用の初期キーとして、`bindings.LR_ZeroDown` に H、`bindings.LR_ZeroUp` に J を指定できる。ライフル装備中（`LR_Weapon = 2`）に使用する。1 つの整数操作でキーとパルスの `value` は重複させない。
+[Sample.vrcq.json](../examples/Sample.vrcq.json) は、この節の項目をまとめた作例。配布物には含まない。1つの整数操作に、構え・使用・補充のような切り替えと単発の操作をまとめられる。キーとパルスの `value` は重複させない。
 
 - `when` は requires に含まれる別の整数パラメーター。値が `enabled` のいずれかで、操作先が整数かつ VRMode が未受信または 0 のときに操作できる。
-- longrun 専用のマウスとキーはデスクトップ用。VR モード中や、アバターから `LR_Battle` がオフと通知されたときには読み取らない。ほかの設定で必要なボタンは引き続き利用できる。
 - `modifier` のキーを押している間は value、それ以外は `rest`。パネルでは押すたびに切り替わる。
 - `pulses` は1〜8件。押したときに value を約100 ms 送る。modifier が有効なら指定がある場合に限り modified を使う。その後、現在の modifier に対応する値に戻す。全ての値と解除用の 0 は操作先の範囲に収める。
-- 整数操作のキーには上記の一覧に加えて T が使える。longrun のリロードは T に割り当てる。装備中のキーは通常の hold や toggle より優先する。装備解除、着替え、一時停止、操作元のフォーカス喪失では使用中の操作に 0 を送る。
+- 操作できる間、整数操作のキーは通常の hold や toggle より優先する。`enabled` 以外への変化、着替え、一時停止、操作元のフォーカス喪失では使用中の操作に 0 を送る。
 
 ## 選択の順序
 

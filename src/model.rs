@@ -158,7 +158,12 @@ pub struct Active {
     pub control: Control,
     pub bindings: Option<Bindings>,
     pub armed: bool,
-    pub longrun: bool,
+    pub profile: String,
+    /// The profile's own conditions for physical input are met.
+    #[serde(skip)]
+    pub open: bool,
+    #[serde(skip)]
+    pub sidestep: Option<Sidestep>,
 }
 impl Config {
     // A different release can have additional or legacy fields. Preserve them
@@ -276,6 +281,7 @@ impl Config {
         let mut conflicts = vec![];
         let mut include = |m: &Manifest, source: &str, preset_index: Option<usize>| {
             let matches_input = m.matches_input(avatar, params);
+            let open = matches_input && m.accepts_input(params);
             let sidecar = preset_index.and_then(|i| catalog.bindings.get(&i));
             for c in &m.controls {
                 if c.optional
@@ -296,15 +302,17 @@ impl Config {
                 // A profile match alone does not prove the current avatar
                 // has this particular hold/toggle parameter. Keep the panel.
                 let (mut control, bindings) = self.resolve(m, c, sidecar, |_| {});
-                let armed = bindings.as_ref().is_none_or(|b| {
-                    matches_input
-                        && b.available(params)
-                        && params
-                            .get(&c.address[PREFIX.len()..])
-                            .is_some_and(Value::is_i64)
-                });
+                let ready = met(&c.when, params);
+                let armed = ready
+                    && bindings.as_ref().is_none_or(|b| {
+                        open && b.available(params)
+                            && params
+                                .get(&c.address[PREFIX.len()..])
+                                .is_some_and(Value::is_i64)
+                    });
                 if !control.key.is_empty()
-                    && (!matches_input
+                    && (!open
+                        || !ready
                         || !params
                             .get(&c.address[PREFIX.len()..])
                             .is_some_and(Value::is_boolean))
@@ -317,7 +325,12 @@ impl Config {
                     control,
                     bindings,
                     armed,
-                    longrun: longrun_address(&c.address),
+                    profile: m.name.clone(),
+                    open,
+                    sidestep: m
+                        .sidestep
+                        .clone()
+                        .filter(|s| s.left == c.address[PREFIX.len()..]),
                 });
             }
         };

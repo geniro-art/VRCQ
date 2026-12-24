@@ -27,7 +27,7 @@ Run the installer and open VRCQ from Start. In VRChat, turn on **Options → OSC
 
 | Tab | What it does |
 | --- | --- |
-| Gimmicks | Use gimmicks on supported avatars such as Bloom and longrun |
+| Gimmicks | Use the gimmicks of any avatar that ships a VRCQ manifest |
 | Avatar | Control movement, hands, height, chat and trackers |
 | Expression Menu | Use the Expression Menu from your desktop. Requires an avatar built with [VRCQ for Unity](https://geniro-art.github.io/vrcq-for-unity/) |
 | Camera | Preview, adjust and shoot with the VRChat camera |

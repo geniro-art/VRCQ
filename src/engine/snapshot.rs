@@ -28,7 +28,7 @@ impl Engine {
         json!({
             "config":self.config,"avatar":self.avatar,"active":self.active,
             "timeline":self.studio.status(),
-            "longrunEnabled":self.longrun_enabled,
+            "disabledProfiles":self.disabled,
             "cameraOpen":self.camera_open,
             "gimmicksPausedByCamera":self.camera_pauses_gimmicks(),
             "micMuted":reported("MuteSelf"),"afk":reported("AFK"),

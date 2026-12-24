@@ -84,9 +84,8 @@ Section "VRCQ"
   File "${SOURCE}/docs/MCP.md"
   File "${SOURCE}/docs/Studio.md"
   SetOverwrite off
-  SetOutPath "$INSTDIR\Manifests"
-  File "${SOURCE}/Manifests/Bloom.vrcq.json"
-  File "${SOURCE}/Manifests/Longrun.vrcq.json"
+  ; Product manifests go here. VRCQ ships none.
+  CreateDirectory "$INSTDIR\Manifests"
   SetOutPath "$INSTDIR\examples\Studio"
   File "${SOURCE}/examples/Studio/bow.json"
   File "${SOURCE}/examples/Studio/portrait.json"
@@ -197,6 +196,7 @@ Section "Uninstall"
   Delete "$INSTDIR\docs\Studio.md"
   RMDir "$INSTDIR\docs"
   Delete "$INSTDIR\Uninstall.exe"
-  ; Keep editable profiles, examples and per-user settings.
+  ; Keep added profiles, examples and per-user settings.
+  RMDir "$INSTDIR\Manifests"
   RMDir "$INSTDIR"
 SectionEnd

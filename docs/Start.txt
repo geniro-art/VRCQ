@@ -9,9 +9,9 @@ VRCQ-Setup.exe を実行すると、現在の Windows ユーザー向けにイ�
 インストーラーの署名を検証してから開き直します。MCP は一時的に切断されます。
 「設定 → 一般」の一番下、または Windows の「インストールされているアプリ」から削除できます。個人設定と作例は残ります。
 
-VRCQ.zip には Bloom・longrun の設定が入っています。
-VRCQ-Windows.zip はデスクトップ単体版です。Manifests の手順は省略できます。
-どちらもアバター操作、カメラ、MCP を Unity なしで使えます。
+VRCQ は汎用ツールです。製品ごとの設定は入っていません。
+VRCQ.zip と VRCQ-Windows.zip の内容は同じです。
+アバター操作、カメラ、MCP を Unity なしで使えます。
 
 ポータブル版から更新する場合
 ・自動起動を使っている場合は旧版でオフにします。
@@ -24,7 +24,7 @@ VRCQ-Windows.zip はデスクトップ単体版です。Manifests の手順は�
 初回だけ
 1. インストール版はスタートメニューから、ZIP 版は展開後の VRCQ.exe から起動します。
    普段の起動に WSL や PowerShell は不要です。
-   Manifests が同梱されている場合は EXE の隣に置いたままにします。
+   製品の設定を使う場合は、EXE の隣に Manifests フォルダーを作って入れます。
    Windows の WebView2 Runtime を使用します。デスクトップ版の .NET は不要です。
    「設定 → 一般 → 表示言語」で「自動」「日本語」「English」を選べます。
    「自動」では端末の言語が日本語なら日本語、それ以外なら英語で表示します。
@@ -43,7 +43,7 @@ VRCQ-Windows.zip はデスクトップ単体版です。Manifests の手順は�
    「オプション → OSC → Enabled」をオンにすると、VRCQ が自動で接続します。
    VRCQ の OSC 通信は初期状態でオンです。以前オフにした場合は、
    「設定 → 詳細設定→ OSC 通信」でオンに戻せます。
-4. マウスで Bloom や longrun を操作する場合は「設定 → 一般」で「マウス・キー操作」をオンにします。
+4. マウスやキーで専用ギミックを操作する場合は「設定 → 一般」で「マウス・キー操作」をオンにします。
    VRChat が最前面のとき、今のアバターで操作先を確認できたキーとボタンを読みます。
    クリックやキー入力はゲームにも届きます。着替え直後は確認が済むまで割り当てが無効です。
    オフのままでも、「専用ギミック」でボタンを押せます。
@@ -75,24 +75,14 @@ VRCQ-Windows.zip はデスクトップ単体版です。Manifests の手順は�
 ・VRCQ は VRChat が現在のアバターの情報を送ったときに操作を切り替えます。
   VRCQ for Unity を使っていて既にアップロード済みなら、Unity でアバターを選択して
   Geniro → VRCQ → Sync manual controls on selected avatar で手書きの設定だけ更新できます。
-・VRCQ.zip には Bloom の設定が入っています。LastnoteBloomMouseDown が Bool の
-  アバターに着替え、「専用ギミック」に Bloom が表示されることを確認します。
-  Bloom の同梱設定は Unity 連携なしでも使えます。VRCQ-Windows.zip は本体のみの汎用版です。
-・longrun は LongrunDesktop.prefab を導入したアバターで使います。
-  同梱の Longrun.vrcq.json を使い、「設定 → 一般 → マウス・キー操作 → 割り当て」でキーを変更できます。
-  「割り当てなし」でキーを解除し、行末の矢印で初期値に戻せます。保存すると変更分だけがこの PC に残ります。
-  デスクトップモードで Expressions → longrun VR → Battle をオンにし、
-  1 でライフル、2 でリボルバーを装備し、3 で収納します。
-  右クリック長押しで ADS、左クリックで単発、T キーでリロードします。
-  対応するライフルでは Alt を押すたびに4倍と8倍を切り替えます。
-  H でゼロインを一段近く、J で一段遠くにします（50・100・200・300 m、初期値は100 m）。
-  対応版では立ち・中腰の ADS 中に静止して Q/E を長押しすると、傾いたあと立ちで約 15 cm、中腰で約 11 cm 横移動します。
-  離すと横速度から見積もった距離を戻ります。壁や段差、ワールドの移動設定でずれが残ることがあります。
-  自動移動のために WASD・矢印・スペースも押下中か確認し、手動移動またはフォーカスが外れた時点で中止します。
-  「専用ギミック」の ADS は押すたびに切り替わります。銃をしまうと左クリックは Bloom に戻ります。
-  longrun の横の ON/OFF は longrun の操作だけを切り替えます。起動時は ON です。
+・対応アバターでは、製品に付属する *.vrcq.json を EXE の隣の Manifests に置きます。
+  MSIX 版では「設定 → 詳細設定 → 手動登録」で読み込みます。
+  VRCQ for Unity でアップロードしたアバターなら、設定が組み込まれるため置く必要はありません。
+  キーは「設定 → 一般 → マウス・キー操作 → 割り当て」で変更できます。「割り当てなし」でキーを解除し、
+  行末の矢印で初期値に戻せます。保存すると変更分だけがこの PC に残ります。
+  見出しの横の ON/OFF は、その製品の操作だけを切り替えます。起動時は ON です。
 ・「専用ギミック」に現在のアバターで使える登録が表示されます。
-  見出しを押すと操作一覧を開閉できます。閉じてもキー割り当てや longrun の ON/OFF は変わりません。
+  見出しを押すと操作一覧を開閉できます。閉じてもキー割り当てや ON/OFF は変わりません。
   初期設定では VRChat 内でカメラを開くと専用ギミックを一時停止し、閉じると再開します。
   併用するには「設定 → 一般 → VRChatのカメラ使用中は専用ギミックを一時停止」をオフにします。
   停止中のままなら「カメラ」のモードを「オフ」にしてください。
@@ -185,9 +175,9 @@ Select Check for updates in Settings → General to check GitHub Releases. Updat
 the manifest and installer signatures. MCP disconnects during restart.
 Uninstall at the bottom of Settings → General, or through Installed apps in Windows. Settings and examples are kept.
 
-VRCQ.zip includes Bloom and longrun profiles.
-VRCQ-Windows.zip is the desktop edition. Skip the Manifests steps.
-Both editions support avatar controls, the camera and MCP without Unity.
+VRCQ is a general tool and ships no product profiles.
+VRCQ.zip and VRCQ-Windows.zip have the same contents.
+It supports avatar controls, the camera and MCP without Unity.
 
 Updating
 • Turn off automatic startup in the old app if enabled, close it and extract
@@ -199,7 +189,7 @@ Updating
 First use
 1. Open VRCQ from Start, or run VRCQ.exe from the extracted ZIP.
    Launching the app requires neither WSL nor PowerShell.
-   If included, keep Manifests next to the EXE. VRCQ uses Windows WebView2 Runtime.
+   For product profiles, create a Manifests folder next to the EXE. VRCQ uses Windows WebView2 Runtime.
    No separate .NET desktop installation is required.
    Under Settings → General → Display language, choose Auto, 日本語 or English.
    Auto uses Japanese on a Japanese system and English otherwise.
@@ -217,7 +207,7 @@ First use
    Go to Options → OSC and turn on Enabled. VRCQ connects automatically.
    VRCQ's OSC connection is on by default. If you previously turned it off,
    turn it back on under Settings → Advanced → OSC connection.
-4. For Bloom or longrun, enable Mouse & key bindings in Settings → General. VRCQ reads
+4. To use gimmicks with the mouse or keyboard, enable Mouse & key bindings in Settings → General. VRCQ reads
    a binding only while VRChat is in front and the current avatar exposes its target parameter.
    After changing avatars, bindings wait for confirmation. Input still reaches the game.
    You can also use Gimmicks with mouse bindings disabled.
@@ -277,25 +267,14 @@ Next time
 Profiles
 • With VRCQ for Unity and an existing avatar ID, select the avatar in Unity and choose
   Geniro → VRCQ → Sync manual controls on selected avatar to update manual profiles only.
-• VRCQ.zip includes Bloom. Equip an avatar with a Bool named
-  LastnoteBloomMouseDown and check for Bloom in Gimmicks.
-  Bloom works without the Unity package. VRCQ-Windows.zip is desktop only.
-• For weapon selection, Q/E leaning and Alt zoom with LongrunDesktop.prefab,
-  use the bundled Longrun.vrcq.json. Remap keys under Settings → General → Edit keys.
-  Choose Unassigned to clear a key or the arrow to reset it. Save stores only changes on this PC.
-  In desktop mode, enable Expressions → longrun VR → Battle. Press 1 for the
-  rifle, 2 for the revolver or 3 to holster. Hold right click for ADS, left-click to fire
-  once and press T to reload. Press Alt to switch between 4x and 8x on a
-  compatible rifle. Press H for a closer zero or J for a farther one.
-  The rifle starts at 100 m and supports 50, 100, 200 and 300 m. ADS in Gimmicks toggles
-  aim. Holster the weapon to use the left button for Bloom again.
-  With a compatible avatar, hold Q/E while aiming and stationary, standing or crouched.
-  After leaning, the player moves about 15 cm standing or 11 cm crouched. Releasing the key retraces the
-  estimated travel. Walls, ledges and world movement settings can leave a residual offset.
-  VRCQ checks WASD, arrows and Space during this step. Manual movement or focus loss cancels it.
-  The ON/OFF button next to longrun affects only longrun. It starts ON each session.
+• For supported avatars, put the *.vrcq.json that came with the product in Manifests
+  next to the EXE. In the MSIX edition, import it under Settings → Advanced → Manual registration.
+  Avatars uploaded with VRCQ for Unity already carry it.
+  Remap keys under Settings → General → Edit keys. Choose Unassigned to clear a key or
+  the arrow to reset it. Save stores only changes on this PC.
+  The ON/OFF button next to a profile affects only that profile. It starts ON each session.
 • Gimmicks shows profiles for the current avatar.
-  Select a profile heading to show or hide its controls. Hiding them leaves key bindings and the longrun switch unchanged.
+  Select a profile heading to show or hide its controls. Hiding them leaves key bindings and the ON/OFF switch unchanged.
   By default, gimmicks pause only while the in-game camera is open.
   To use both, turn off “Pause gimmicks while the in-game camera is open” in Settings → General.
   If they stay paused, select Off under Mode in Camera.

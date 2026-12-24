@@ -88,7 +88,7 @@ impl Rig {
                 ("Face/X".into(), json!(0.0)),
                 ("Face/Y".into(), json!(0.0)),
                 ("Lost".into(), json!(false)),
-                ("LR_LeanLeft".into(), json!(false)),
+                ("Sample/Left".into(), json!(false)),
             ]
             .into(),
             vrcq::query::Access {
@@ -98,7 +98,7 @@ impl Rig {
                     "FX/Sparkle",
                     "EyesMood",
                     "Face/X",
-                    "LR_LeanLeft",
+                    "Sample/Left",
                 ]
                 .map(str::to_owned)
                 .into(),
@@ -363,8 +363,8 @@ fn expressions_respect_registered_disabled_read_only_and_retyped_controls() {
     tree["menus"][2]
         .as_array_mut()
         .unwrap()
-        .push(json!({"kind":"Toggle","parameter":"LR_LeanLeft","label":"Lean","value":1}));
-    tree["types"]["LR_LeanLeft"] = json!("Bool");
+        .push(json!({"kind":"Toggle","parameter":"Sample/Left","label":"Lean","value":1}));
+    tree["types"]["Sample/Left"] = json!("Bool");
     tree["types"]["FX/Sparkle"] = json!("Int");
     r.menu_file(tree);
     r.menu_avatar(AV);
@@ -373,9 +373,16 @@ fn expressions_respect_registered_disabled_read_only_and_retyped_controls() {
     r.rejected(read_only);
     let mismatched = r.activate(&[3]);
     r.rejected(mismatched);
+    // A registered profile owns its address.
+    r.ok(
+        json!({"op":"import","value":{"version":1,"name":"Lean","avatar":AV,
+        "controls":[{"label":"Lean","kind":"hold","address":"/avatar/parameters/Sample/Left"}]}}),
+    );
     r.click(&[1]);
     let lean = r.activate(&[1, 2]);
     r.rejected(lean);
+    r.ok(json!({"op":"delete","index":0}));
+    r.click(&[1]);
     r.click(&[1, 0]);
     r.expect("/avatar/parameters/Outfit/Jacket", &[Bool(true)]);
     r.ok(json!({"op":"import","value":{"version":1,"name":"Jacket","avatar":AV,
