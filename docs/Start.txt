@@ -37,7 +37,7 @@ VRCQ-Windows.zip はデスクトップ単体版です。Manifests の手順は�
 2. Expression メニューの操作や Prefab 連携を使う場合は VRCQ for Unity を追加します。
    https://geniro-art.github.io/vrcq-for-unity/ から VCC または ALCOM に登録し、
    プロジェクトに一度追加します。旧 .unitypackage 版との重複を避けてください。
-   0.3.0 以降のビルドには NDMF 1.15.3 以上が必要です。Modular Avatar は任意です。
+   ビルドには NDMF 1.15.3 以上が必要です。Modular Avatar は任意です。
    Windows 向けの Build & Test またはアップロードで自動的に連携します。
 3. VRChat で R キーを押すか、VR ではメニューボタンを長押ししてアクションメニューを開きます。
    「オプション → OSC → Enabled」をオンにすると、VRCQ が自動で接続します。
@@ -51,7 +51,7 @@ VRCQ-Windows.zip はデスクトップ単体版です。Manifests の手順は�
 次回から
 ・VRCQ を起動し、VRChat で対応アバターに着替えると操作が表示されます。
 ・Windows 向けビルド時に VRCQ for Unity がアバターにメニューを組み込みます。
-  0.3.1 以降はメニューのアイコンも取り込みます。独自の SVG を使う場合は、
+  メニューのアイコンも取り込みます。独自の SVG を使う場合は、
   たとえば Fear.png の隣に Fear.vrcq.svg を置いて再ビルドします。
   別の PC でも、アップロード済みのアバターを着て OSC を有効にすると VRCQ が読み取ります。
   Build & Test の場合はローカルのテスト用アバターを選びます。
@@ -211,7 +211,7 @@ First use
    Always on top starts off each time you launch VRCQ.
 2. Optional. For Expressions or prefab controls, add VRCQ for Unity via VCC or ALCOM.
    Visit https://geniro-art.github.io/vrcq-for-unity/ and add the package once per project.
-   Version 0.3.0+ requires NDMF 1.15.3+ at build time. Modular Avatar is optional.
+   Builds require NDMF 1.15.3+. Modular Avatar is optional.
    Remove the old .unitypackage version before migrating. Use Build & Test or upload for Windows.
 3. In VRChat, press R on desktop or hold the menu button in VR to open the Action Menu.
    Go to Options → OSC and turn on Enabled. VRCQ connects automatically.
@@ -260,7 +260,7 @@ Next time
 • Run VRCQ and wear a compatible avatar in VRChat to load its controls.
 • VRCQ for Unity embeds the menu in the Windows avatar build. After upload,
   wear it on any Windows PC with OSC enabled and VRCQ running.
-  Version 0.3.1 and later also embed menu icons. To use a custom SVG for
+  Menu icons are embedded too. To use a custom SVG for
   Fear.png, put Fear.vrcq.svg beside it and rebuild the avatar.
   For Build & Test, select the local test avatar.
 • Open VRCQ.exe directly at any time to show the window. Close the window to exit.
