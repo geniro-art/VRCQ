@@ -1,4 +1,6 @@
 //! Optional per-user Windows startup. The watcher needs no WebView or OSC socket.
+pub mod clients;
+use crate::instance::{APP, named_event};
 use std::{
     collections::BTreeSet,
     env,
@@ -18,8 +20,8 @@ use std::{
 use windows_sys::{
     Win32::{
         Foundation::{
-            ERROR_ALREADY_EXISTS, ERROR_INSUFFICIENT_BUFFER, ERROR_NO_MORE_FILES, GetLastError,
-            INVALID_HANDLE_VALUE, WAIT_OBJECT_0,
+            ERROR_INSUFFICIENT_BUFFER, ERROR_NO_MORE_FILES, GetLastError, INVALID_HANDLE_VALUE,
+            WAIT_OBJECT_0,
         },
         NetworkManagement::IpHelper::{
             GetExtendedTcpTable, MIB_TCPROW_OWNER_PID, MIB_TCPTABLE_OWNER_PID,
@@ -33,8 +35,8 @@ use windows_sys::{
             },
             RemoteDesktop::ProcessIdToSessionId,
             Threading::{
-                CreateEventW, GetCurrentProcessId, OpenEventW, SYNCHRONIZATION_SYNCHRONIZE,
-                SetEvent, WaitForSingleObject,
+                GetCurrentProcessId, OpenEventW, SYNCHRONIZATION_SYNCHRONIZE, SetEvent,
+                WaitForSingleObject,
             },
         },
     },
@@ -47,10 +49,6 @@ use winreg::{
 
 const RUN: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 const ENTRY: &str = "VRCQ";
-#[cfg(not(test))]
-const APP: PCWSTR = w!("Local\\VRCQ.Show");
-#[cfg(test)]
-const APP: PCWSTR = w!("Local\\VRCQ.Test.Show");
 const WATCH: PCWSTR = w!("Local\\VRCQ.Watcher");
 const POLL: Duration = Duration::from_secs(2);
 static SHOW: OnceLock<OwnedHandle> = OnceLock::new();
@@ -143,20 +141,6 @@ fn configure(targets: Targets) -> io::Result<()> {
     Ok(())
 }
 
-// An auto-reset event also serves as a lifetime guard in this logon session.
-fn named_event(name: PCWSTR) -> Option<(OwnedHandle, bool)> {
-    // SAFETY: callers pass valid NUL-terminated names; successful handles are
-    // owned by this process and dropped exactly once.
-    unsafe {
-        let handle = CreateEventW(ptr::null(), 0, 0, name);
-        if handle.is_null() {
-            return None;
-        }
-        let existing = GetLastError() == ERROR_ALREADY_EXISTS;
-        Some((OwnedHandle::from_raw_handle(handle), existing))
-    }
-}
-
 pub fn update_event() -> Option<OwnedHandle> {
     let name: Vec<_> = format!(r"Local\VRCQ.Update.{}", std::process::id())
         .encode_utf16()
@@ -177,6 +161,23 @@ pub fn claim(linked: bool) -> bool {
         return false;
     }
     SHOW.set(event).is_ok()
+}
+
+// An explicit extra window owns a different settings directory and WebView.
+// Ordinary launches still reveal the main window, as do the startup watchers.
+pub fn claim_window() -> Result<u16, String> {
+    for slot in 1..=u16::MAX {
+        let name: Vec<_> = format!(r"Local\VRCQ.Window.{slot}")
+            .encode_utf16()
+            .chain([0])
+            .collect();
+        let (event, existing) = named_event(name.as_ptr()).ok_or("Window unavailable")?;
+        if !existing {
+            SHOW.set(event).map_err(|_| "Window already open")?;
+            return Ok(slot);
+        }
+    }
+    Err("No free window slot".into())
 }
 
 pub fn wait_for_show(timeout_ms: u32) -> bool {
@@ -209,7 +210,7 @@ fn exact_name(name: &[u16], exe: &[u8]) -> bool {
 
 #[derive(Default)]
 struct Processes {
-    game: Option<u32>,
+    games: BTreeSet<u32>,
     editors: BTreeSet<u32>,
 }
 impl Processes {
@@ -217,7 +218,7 @@ impl Processes {
         let current = snapshot.ok()?;
         let mode = if !current.editors.is_subset(&self.editors) {
             Some("--unity-linked")
-        } else if current.game.is_some() && current.game != self.game {
+        } else if !current.games.is_subset(&self.games) {
             Some("--linked")
         } else {
             None
@@ -246,7 +247,7 @@ fn processes(targets: Targets) -> io::Result<Processes> {
             && exact_name(&entry.szExeFile, b"VRChat.exe")
             && session(pid) == Some(ours)
         {
-            result.game = Some(pid);
+            result.games.insert(pid);
         }
         if targets.unity && exact_name(&entry.szExeFile, b"Unity.exe") && session(pid) == Some(ours)
         {
@@ -262,13 +263,8 @@ fn processes(targets: Targets) -> io::Result<Processes> {
 }
 
 // Only consider the game process in this session and a single loopback listener.
-pub fn vrchat_query_port() -> Option<u16> {
-    let pid = processes(Targets {
-        vrchat: true,
-        unity: false,
-    })
-    .ok()?
-    .game?;
+pub fn vrchat_query_port(id: u16) -> Option<u16> {
+    let pid = clients::running(id)?;
     let table = |buf, size| unsafe {
         GetExtendedTcpTable(
             buf,
@@ -317,7 +313,7 @@ pub fn game_closed(watch_unity: bool) -> bool {
         vrchat: true,
         unity: watch_unity,
     })
-    .is_ok_and(|p| p.game.is_none() && p.editors.is_empty())
+    .is_ok_and(|p| p.games.is_empty() && p.editors.is_empty())
 }
 
 pub fn watch() {
@@ -392,9 +388,9 @@ mod tests {
     #[test]
     fn launch_once_for_each_new_process_even_on_transient_errors() {
         let mut last = Processes::default();
-        let sample = |game, editors: &[u32]| {
+        let sample = |game: Option<u32>, editors: &[u32]| {
             Ok(Processes {
-                game,
+                games: game.into_iter().collect(),
                 editors: editors.iter().copied().collect(),
             })
         };

@@ -12,21 +12,9 @@ impl Engine {
     }
 
     pub(crate) fn mcp_tools(&self) -> Tools {
-        let writable = self.access.writable.iter().filter_map(|p| {
-            let path = format!("{PREFIX}{p}");
-            // A disabled control or binding must never acquire a second,
-            // unrestricted setter via OSCQuery.
-            if longrun_address(&path)
-                || self.active.iter().any(|a| a.control.address == path)
-                || self.config.library.iter().any(|entry| {
-                    entry.mode == Mode::Off
-                        && entry.manifest.controls.iter().any(|c| c.address == path)
-                })
-            {
-                return None;
-            }
-            self.observed.get(p).map(|v| (path, v))
-        });
+        let writable = self
+            .unbound_parameters()
+            .map(|(name, value)| (format!("{PREFIX}{name}"), value));
         Tools::new(&self.avatar, &self.active, writable, &self.access)
     }
 
@@ -56,7 +44,8 @@ impl Engine {
             .collect();
         json!({
             "avatar":self.avatar, "connected":self.connected(), "osc":self.wants_osc(),
-            "paused":self.paused, "simulation":self.simulation, "generation":self.generation,
+            "paused":self.paused, "cameraOpen":self.camera_open, "simulation":self.simulation, "generation":self.generation,
+            "gimmicksPausedByCamera":self.camera_pauses_gimmicks(),
             "rx":self.rx, "tx":self.tx, "receive":self.receive, "remote":self.port(),
             "params":params, "telemetry":self.access.telemetry, "longrunEnabled":self.longrun_enabled,
             "mcpHeld":self.timed.keys().collect::<Vec<_>>(),
@@ -92,7 +81,9 @@ impl Engine {
     }
 
     fn check_owner(&self, addr: &str) -> Res<()> {
-        if self.held.contains_key(addr) && !self.timed.contains_key(addr) {
+        if self.flight_axis(addr)
+            || (self.held.contains_key(addr) && !self.timed.contains_key(addr))
+        {
             return Err("Control is in use on the panel or keyboard".into());
         }
         Ok(())
@@ -114,6 +105,12 @@ impl Engine {
         }
         if self.paused || !self.wants_osc() || self.socket.is_none() || !self.connected() {
             return Err("VRChat OSC is disconnected, off or paused".into());
+        }
+        if self.camera_pauses_gimmicks()
+            && (matches!(action, Action::Control(_) | Action::Shortcut(..))
+                || matches!(action, Action::Hold(path, ..) if path.starts_with(PREFIX)))
+        {
+            return Err("Gimmicks are paused while the camera is open".into());
         }
         let ms = args["duration_ms"].as_u64().unwrap_or(200);
         let deadline = Instant::now() + Duration::from_millis(ms);

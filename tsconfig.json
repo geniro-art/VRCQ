@@ -13,5 +13,5 @@
     "rootDir": "ui",
     "outDir": "ui/dist"
   },
-  "include": ["ui/*.ts"]
+  "include": ["ui/*.ts", "ui/installer/*.ts"]
 }

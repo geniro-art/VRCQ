@@ -153,7 +153,7 @@ impl Source {
         }
     }
 
-    fn read(&self) -> Option<String> {
+    fn read(&self, edge: usize) -> Option<super::Frame> {
         // SAFETY: this single-subresource texture was created for CPU reads.
         // The slice covers only the mapped rows and is dropped before Unmap.
         unsafe {
@@ -165,7 +165,7 @@ impl Source {
             let data = if !mapped.pData.is_null() && pitch <= 65536 && pitch >= self.width * 4 {
                 let rows =
                     std::slice::from_raw_parts(mapped.pData.cast::<u8>(), pitch * self.height);
-                super::thumbnail(rows, self.width, self.height, pitch, self.rgba)
+                super::thumbnail(rows, self.width, self.height, pitch, self.rgba, edge)
             } else {
                 None
             };
@@ -175,7 +175,7 @@ impl Source {
     }
 }
 
-pub(super) fn frame(source: &mut Option<Source>) -> Option<String> {
+pub(super) fn frame(source: &mut Option<Source>, edge: usize) -> Option<super::Frame> {
     let Some(info) = sender() else {
         *source = None;
         return None;
@@ -190,7 +190,7 @@ pub(super) fn frame(source: &mut Option<Source>) -> Option<String> {
     if !current.copy() {
         return None;
     }
-    let frame = current.read();
+    let frame = current.read(edge);
     if frame.is_none() {
         *source = None
     }
@@ -255,7 +255,7 @@ mod tests {
                 .unwrap();
             let source = Source::open([shared.0 as u32, 2, 2]).unwrap();
             assert!(source.copy());
-            let image = source.read().unwrap();
+            let image = source.read(640).unwrap().image;
             let bytes = STANDARD.decode(image.split_once(',').unwrap().1).unwrap();
             assert_eq!(
                 &bytes[54..],

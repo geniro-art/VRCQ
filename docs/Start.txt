@@ -1,14 +1,16 @@
 VRCQ   •   Windows x64
 日本語 / English
 
+VRCQ は VRChat の非公式ツールです。VRChat Inc. とは無関係です。
+
 VRCQ-Setup.exe を実行すると、現在の Windows ユーザー向けにインストールされます。
 スタートメニューから VRCQ を起動します。Unity 連携は必要な場合のみ別途導入します。
-「設定 → 更新」で最新版を確認できます。「更新して再起動」を選ぶと、更新情報と
+「設定 → 一般 → 更新を確認」で最新版を確認できます。「更新して再起動」を選ぶと、更新情報と
 インストーラーの署名を検証してから開き直します。MCP は一時的に切断されます。
 Windows の「インストールされているアプリ」から削除できます。個人設定と作例は残ります。
 
-VRCQ.zip には Bloom・longrun の設定と、任意で導入できる Unity 連携が入っています。
-VRCQ-Windows.zip はデスクトップ単体版です。Manifests と VPM の手順は省略できます。
+VRCQ.zip には Bloom・longrun の設定が入っています。
+VRCQ-Windows.zip はデスクトップ単体版です。Manifests の手順は省略できます。
 どちらもアバター操作、カメラ、MCP を Unity なしで使えます。
 
 ポータブル版から更新する場合
@@ -29,13 +31,14 @@ VRCQ-Windows.zip はデスクトップ単体版です。Manifests と VPM の手
    「設定 → 外観」でシステム・ライト・ダークを選び、配色、スタイル、効果を組み合わせます。
    例えば配色に Neon、効果に Liquid Glass を選べます。次回の起動にも反映されます。
    アクセントは色見本やカラーコードで変更できます。「自動」で配色の色に戻ります。
+   虹色のボタンを押すと、色が変化し続けるゲーミングモードになります。
    最小化ボタンの左にあるピンを押すと、VRCQ を常に前面に表示できます。
    もう一度押すと固定が解除されます。起動時はオフです。
-2. アバター ID ごとに Prefab の操作を自動登録したい場合のみ、VRCQ for Unity を追加します。
-   VRChat Creator Companion の Settings → Packages → User Packages で
-   展開先の VPM → dev.vrcq.unity フォルダーをローカルパッケージとして登録します。
-   各プロジェクトの Manage Project で VRCQ for Unity を一度追加します。
-   既に .unitypackage 版を使っている場合は、重複して追加しないでください。
+2. Expression メニューの操作や Prefab 連携を使う場合は VRCQ for Unity を追加します。
+   https://geniro-art.github.io/vrcq-for-unity/ から VCC または ALCOM に登録し、
+   プロジェクトに一度追加します。旧 .unitypackage 版との重複を避けてください。
+   0.3.0 以降のビルドには NDMF 1.15.3 以上が必要です。Modular Avatar は任意です。
+   Windows 向けの Build & Test またはアップロードで自動的に連携します。
 3. VRChat で R キーを押すか、VR ではメニューボタンを長押ししてアクションメニューを開きます。
    「オプション → OSC → Enabled」をオンにすると、VRCQ が自動で接続します。
    VRCQ の OSC 通信は初期状態でオンです。以前オフにした場合は、
@@ -43,12 +46,19 @@ VRCQ-Windows.zip はデスクトップ単体版です。Manifests と VPM の手
 4. マウスで Bloom や longrun を操作する場合は「設定 → 一般」で「マウス・キー操作」をオンにします。
    VRChat が最前面のとき、今のアバターで操作先を確認できたキーとボタンを読みます。
    クリックやキー入力はゲームにも届きます。着替え直後は確認が済むまで割り当てが無効です。
-   オフのままでも、「ギミック操作」でボタンを押せます。
+   オフのままでも、「専用ギミック」でボタンを押せます。
 
 次回から
 ・VRCQ を起動し、VRChat で対応アバターに着替えると操作が表示されます。
-・VRCQ for Unity を使う場合、対応する Prefab をアバターの子に置いて Windows 向けにアップロードします。
-  成功すると同じ Windows ユーザーのローカル設定に保存されます。アップロード中は VRCQ を閉じていても構いません。
+・Windows 向けビルド時に VRCQ for Unity がアバターにメニューを組み込みます。
+  0.3.1 以降はメニューのアイコンも取り込みます。独自の SVG を使う場合は、
+  たとえば Fear.png の隣に Fear.vrcq.svg を置いて再ビルドします。
+  別の PC でも、アップロード済みのアバターを着て OSC を有効にすると VRCQ が読み取ります。
+  Build & Test の場合はローカルのテスト用アバターを選びます。
+・Ctrl + Shift + Q で VRChat から VRCQ に切り替えます。もう一度押すと VRChat に戻ります。
+  「設定 → 一般 → ウィンドウ切替」で変更するか、キーの一覧から「オフ」を選べます。
+・シェイプキーを操作する場合は、Unity の「Geniro → VRCQ → Runtime ShapeKey」で
+  Local（自分だけ）や Global（他の人にも同期）を有効にして、対象を選択し、再ビルドします。
 ・VRCQ.exe を直接開くと、いつでも画面を表示できます。終了するにはウィンドウを閉じます。
 ・「設定 → 一般 → 自動起動」で Unity と VRChat の起動方法を個別に選べます。
   初期状態は両方「オフ」です。変更は次の自動起動から有効です。
@@ -64,9 +74,9 @@ VRCQ-Windows.zip はデスクトップ単体版です。Manifests と VPM の手
 対応する操作
 ・VRCQ は VRChat が現在のアバターの情報を送ったときに操作を切り替えます。
   VRCQ for Unity を使っていて既にアップロード済みなら、Unity でアバターを選択して
-  Geniro → longrun → VRCQ → Sync selected avatar で設定だけ登録できます。
+  Geniro → VRCQ → Sync manual controls on selected avatar で手書きの設定だけ更新できます。
 ・VRCQ.zip には Bloom の設定が入っています。LastnoteBloomMouseDown が Bool の
-  アバターに着替え、「ギミック操作」に Bloom が表示されることを確認します。
+  アバターに着替え、「専用ギミック」に Bloom が表示されることを確認します。
   Bloom の同梱設定は Unity 連携なしでも使えます。VRCQ-Windows.zip は本体のみの汎用版です。
 ・longrun は LongrunDesktop.prefab を導入したアバターで使います。
   同梱の Longrun.vrcq.json を使い、「設定 → 一般 → マウス・キー操作 → 割り当て」でキーを変更できます。
@@ -75,40 +85,84 @@ VRCQ-Windows.zip はデスクトップ単体版です。Manifests と VPM の手
   1 でライフル、2 でリボルバーを装備し、3 で収納します。
   右クリック長押しで ADS、左クリックで単発、T キーでリロードします。
   対応するライフルでは Alt を押すたびに4倍と8倍を切り替えます。
+  H でゼロインを一段近く、J で一段遠くにします（50・100・200・300 m、初期値は100 m）。
   対応版では立ち・中腰の ADS 中に静止して Q/E を長押しすると、傾いたあと立ちで約 15 cm、中腰で約 11 cm 横移動します。
   離すと横速度から見積もった距離を戻ります。壁や段差、ワールドの移動設定でずれが残ることがあります。
   自動移動のために WASD・矢印・スペースも押下中か確認し、手動移動またはフォーカスが外れた時点で中止します。
-  「ギミック操作」の ADS は押すたびに切り替わります。銃をしまうと左クリックは Bloom に戻ります。
+  「専用ギミック」の ADS は押すたびに切り替わります。銃をしまうと左クリックは Bloom に戻ります。
   longrun の横の ON/OFF は longrun の操作だけを切り替えます。起動時は ON です。
-・「ギミック操作」に現在のアバターで使える登録が表示されます。
+・「専用ギミック」に現在のアバターで使える登録が表示されます。
+  見出しを押すと操作一覧を開閉できます。閉じてもキー割り当てや longrun の ON/OFF は変わりません。
+  初期設定では VRChat 内でカメラを開くと専用ギミックを一時停止し、閉じると再開します。
+  併用するには「設定 → 一般 → VRChatのカメラ使用中は専用ギミックを一時停止」をオフにします。
+  停止中のままなら「カメラ」のモードを「オフ」にしてください。
   「設定 → 詳細設定 → 手動登録」で別の .vrcq.json を追加したり、操作を作成したりできます。
   「設定 → 一般」の「対応アバターを自動検出」は初期状態でオンです。
-・操作が表示されない場合は両方の OSC を確認し、着替え直して右上の「再検出」を押します。
+・「Expression Menu」は着用中のアバターに VRCQ 用のメニューがあるときに表示されます。
+  アバターのメニューに含まれるアイコンを優先し、画像がなければ項目名や種類に合うアイコンを表示します。
+  「設定 → 詳細設定 → 送信ポート」を「自動」にし、ツリーを開いて項目を選びます。
+  フォルダー右端の矢印で「1段」「全段」「閉じる」を切り替えます。二重の下矢印は全段を開いた状態です。
+  Quick Actions の身長はワールド側の設定に従います。
+  トグルにはメニューの指定値が使われ、パペットは軸ごとのスライダーで調整できます。
+  VRChat が書き込みを許可しない項目や型が変わった項目は操作できません。
+  登録済みのギミックと同じアドレスは「専用ギミック」から操作します。
+・操作が表示されない場合は両方の OSC を確認し、着替え直して左上の鎖ボタンをオフ、オンの順に押して再検出します。
   同じ操作を送るほかの OSC アプリがあれば、割り当ての重複を確認してください。
-・「アバター操作」には移動やメニュー、AFK、セーフモード、身長、チャットが並びます。
-  身長のバーや数値欄を変えると目の高さ（m）が VRChat に反映されます。
+・「アバター」には移動やメニュー、AFK、セーフモード、身長、チャットが並びます。
+  マイクは VRChat の設定に応じてクリックまたは長押しで操作します。ミュート状態は受信時に表示します。
+  「座位・立位（VR）」は VR で遊ぶ姿勢を切り替えます。ワールドの椅子に座るには椅子を操作してください。
+  AFK は VRChat から届いた実際の状態に合わせて点灯します。
+  セーフモードは VRChat が状態を通知しないため、オンにする操作だけです。解除はクイックメニューで行います。
+  身長のバーや数値欄を変えると目の高さ（m）が VRChat に反映されます。右端のボタンで元の身長に戻ります。
   「入力中を同期」がオンの間は、文字を打つと VRChat に入力中の表示が出ます。
   本文を送るには「下書きを送る」または「今すぐ送信」を押します。
-  下には軸、目線、トラッカーの操作とパラメーター検索があります。
+  「軸・目線・トラッカー」を押すと詳しい操作が開きます。それぞれ見出しの十字矢印でコンパス操作、123 で数値入力に切り替えられます。
+  移動、視点、持ち物はコンパスを押した方向に動きます。中心から離すほど強くなり、離すと止まります。
+  目線とトラッカーは方向をクリックして少しずつ、ドラッグで連続して調整できます。
+  角度のコンパスにポインターを重ねると、X が赤、Y が緑、Z が青で表示されます。
+  コンパスの下には値がカンマ区切りで並びます。各数値にポインターを重ねると軸名を確認できます。
+  数値を左右にドラッグすると、その軸だけを調整できます。Shift を押しながら操作すると微調整できます。
+  トラッカーの回転は左右でヨー、上下でピッチを変え、3 番目の数値でロールを調整できます。
+  数値入力では「軸」は「長押し」で操作し、目線とトラッカーは値をカンマで区切って「送信」を押します。
+・「パラメータ」でアバターのパラメータを名前で検索し、「追加」から操作を登録できます。
 ・送信ポートと通信モニターは「設定 → 詳細設定」にあります。
-・「一時停止」は送信を止めます。受信も止めるには「設定 → 詳細設定 → OSC 通信」をオフにします。
+・左上の Q と VRC の間の鎖ボタンで OSC の送受信を切り替えます。「設定 → 詳細設定 → OSC 通信」と連動します。
+  オンの間は通信が途切れても自動で再接続します。オフにすると再接続も止まります。
+  未接続時は専用ギミック中央の大きな鎖でも操作できます。OSC の設定方法は詳細設定の「？」で確認できます。
+・「設定 → 詳細設定 → VRChat 起動プロフィール」で番号と任意の表示名を登録します。通常は 0 を使います。
+  デスクトップモードを選ぶと VR 機器を使わずに起動します。薄い VRC アイコンを押すとその番号で起動します。
+  複数登録した場合は Q の隣の鎖で全件を、起動中の VRC アイコンで個別の接続を切り替えます。
+  VRC アイコンは、起動中は破線の吹き出し、アバターの読み込み中は白い吹き出しになり、中の点が動きます。
+  未接続時は専用ギミック中央の枝の鎖でも個別に切り替えられます。鎖だけではゲームは起動しません。
+  選択中の全員に同じ OSC 操作を送ります。表示するアバターは接続中の 1 件です。
+  各行の「別ウィンドウで開く」で、その番号を選んだ VRCQ をもう 1 つ開けます。
+  追加ウィンドウでは設定を個別に保存します。初回はキー操作、ウィンドウ切替、MCP、ホットリロードがオフです。
 ・OSC は 127.0.0.1 のみを使います。別のアプリが UDP 9001 を使用していると
   着替えや装備の変更が届かない場合があります。そのアプリを閉じ、VRCQ の
   「設定 → 詳細設定 → OSC 通信」をオフにしてからオンに戻してください。
 ・設定は %LOCALAPPDATA%\VRCQ に保存されます。OSC の通信先はこの PC 内だけです。
   Windows の Authenticode 署名はありません。アバターやワールドによって一部の操作は制限されます。
 
-アバターのホットリロード（任意）
-・「設定 → ホットリロード」で自動再読み込みをオンにし、「VRChat と連携」を押します。
-  「VRChat で承認」を開き、表示されたコードを確認して承認します。
-・VRChat からの通知で Windows 版の更新を確認します。通知の取りこぼしに備えて定期的にも確認します。
-  検知前の更新には「再読み込み」を使います。反映されないときはゲーム内で着替え直してください。
-・VRChat の非公式 Web API を使用します。セッションは Windows 資格情報マネージャーに保存されます。
-  「連携解除」でこの PC に保存したセッションを削除できます。
+VRChat と連携（任意）
+・「設定 → 一般」下部の「VRChat と連携」で「連携する」を押します。
+  「ブラウザーで承認」を押し、vrchat.com でコードが VRCQ の表示と一致することを確認して承認します。
+・VRChat の非公式 Web API を使用します。「この PC に保存」がオンの場合（初期設定）、
+  セッションは Windows の DPAPI で暗号化され、%LOCALAPPDATA%\VRCQ\cloud.sqlite3 に保存されます。
+  今回だけ使うには連携前に保存をオフにします。「連携解除」でこの PC の保存済みセッションを削除できます。
+・連携後に「ホットリロード」をオンにすると、通知と定期確認で着用中のアバターの Windows 版の更新を検知し、
+  自動で再読み込みを要求します。オフに戻しても連携は維持されます。
+  手動の「再読み込み」は未連携でも使えます。反映されないときはゲーム内で着替え直してください。
 
-カメラ操作（任意）
-・「カメラ操作」で「ストリーム」を選び、「設定 → 一般」で「ストリーム出力」をオンにします。
-  同じ PC の VRChat が Spout で共有する映像が「カメラ操作」に表示されます。
+カメラ（任意）
+・VRChat のクイックメニューでカメラを開き、VRCQ の「カメラ」を選びます。
+  映像が出ないときは中央の「ストリームを開始」または「Spout をオンにする」を押します。
+  「カメラを閉じる」を押して VRChat からオフが返ると、ボタンが「カメラを開く」に変わります。
+  その上の Spout ボタンでモードを変えずに出力を切り替えます。「設定 → 一般 → ストリーム出力」と連動します。
+・映像をクリックし、「操作中」と表示されたら WASD で移動、マウスでカメラの向きを変更します。
+  Esc、再クリック、ウィンドウの切り替えで解除します。VRCQ がオンにした飛行モードは解除時にオフに戻ります。
+・「映り込みと音声」の右にある「解像度」でプレビューのサイズと更新頻度を選びます。変更はすぐ反映されます。
+  見出しには「Spout の受信サイズ → プレビューサイズ」が表示されます。
+  Spout の出力サイズはゲーム内カメラの「ストリームの解像度」で切り替えます。
 ・右側でタイマーを 0〜10 秒に設定し、「撮影」を押します。0 秒ならすぐに写真を撮ります。
   ズームと露出も右側で調整できます。動画録画には VRChat 側で Camera Dolly の設定が必要です。
 ・下段の「撮影計画」で録画方法と開始日時を選べます。
@@ -120,17 +174,19 @@ MCP（任意）
 ・stdio の実行ファイルに VRCQ.exe の絶対パス、引数に --mcp-stdio を指定します。
   vrc_state で状態を確認し、vrc_stop で移動などを解除できます。mcp.token は共有しないでください。
 ・ドリー、演技、録画の一括予約は docs/Studio.md を参照してください。
-  録画対象の映像・音声を事前に確認してください。「カメラ操作」の停止ボタンで撮影を中止できます。
+  録画対象の映像・音声を事前に確認してください。「カメラ」の停止ボタンで撮影を中止できます。
 
 English
 
+VRCQ is an unofficial tool and is not affiliated with VRChat Inc.
+
 Run VRCQ-Setup.exe to install for the current user. Open VRCQ from Start.
-Settings → Updates checks GitHub Releases. Update and restart verifies both
+Select Check for updates in Settings → General to check GitHub Releases. Update and restart verifies both
 the manifest and installer signatures. MCP disconnects during restart.
 Uninstall through Installed apps in Windows. Settings and examples are kept.
 
-VRCQ.zip includes Bloom and longrun profiles and the optional Unity integration.
-VRCQ-Windows.zip is the desktop edition. Skip the Manifests and VPM steps.
+VRCQ.zip includes Bloom and longrun profiles.
+VRCQ-Windows.zip is the desktop edition. Skip the Manifests steps.
 Both editions support avatar controls, the camera and MCP without Unity.
 
 Updating
@@ -147,16 +203,16 @@ First use
    No separate .NET desktop installation is required.
    Under Settings → General → Display language, choose Auto, 日本語 or English.
    Auto uses Japanese on a Japanese system and English otherwise.
-   In Settings → Appearance, select System, Light or Dark, then choose colors, a style and an effect.
+   In Settings → Appearance, select System, Light or Dark, then choose a palette, a style and an effect.
    Try Neon with Liquid Glass. VRCQ remembers your choices.
    Pick an accent or enter a hex color. Select Auto to use the palette's accent again.
+   The rainbow button turns on Gaming mode, which cycles through the colors.
    Click the pin to the left of Minimize to keep VRCQ on top. Click again to unpin.
    Always on top starts off each time you launch VRCQ.
-2. Optional. To register prefab controls by avatar ID, add VRCQ for Unity.
-   In VRChat Creator Companion, open Settings → Packages → User Packages.
-   Register the extracted VPM/dev.vrcq.unity folder as a local package.
-   Add VRCQ for Unity once per project under Manage Project. Skip this step
-   if the project already uses the .unitypackage version.
+2. Optional. For Expressions or prefab controls, add VRCQ for Unity via VCC or ALCOM.
+   Visit https://geniro-art.github.io/vrcq-for-unity/ and add the package once per project.
+   Version 0.3.0+ requires NDMF 1.15.3+ at build time. Modular Avatar is optional.
+   Remove the old .unitypackage version before migrating. Use Build & Test or upload for Windows.
 3. In VRChat, press R on desktop or hold the menu button in VR to open the Action Menu.
    Go to Options → OSC and turn on Enabled. VRCQ connects automatically.
    VRCQ's OSC connection is on by default. If you previously turned it off,
@@ -166,17 +222,27 @@ First use
    After changing avatars, bindings wait for confirmation. Input still reaches the game.
    You can also use Gimmicks with mouse bindings disabled.
 
-Avatar hot reload (optional)
-• Under Settings → Hot reload, enable Reload on cloud updates, then select Link VRChat.
-  Choose Approve in VRChat and verify the code on the VRChat site before approving.
-• VRCQ checks for new Windows builds on VRChat notifications and periodically
-  catches missed updates. Use Reload for prior updates. If needed, re-equip in game.
-• This uses the unofficial VRChat Web API. Unlink removes the linked session
-  from Windows Credential Manager on this PC.
+Link to VRChat (optional)
+• Find Link to VRChat near the bottom of Settings → General and select Link.
+  Choose Approve in browser. Check that the code on vrchat.com matches VRCQ before approving.
+• This uses the unofficial VRChat Web API. With Remember on this PC enabled (the default),
+  VRCQ encrypts the session with Windows DPAPI and saves it in %LOCALAPPDATA%\VRCQ\cloud.sqlite3.
+  Turn off that option before linking to use the session just once. Unlink deletes the saved session on this PC.
+• After linking, turn on Hot reload to check for new Windows builds of your current avatar on VRChat
+  notifications and at regular intervals. Turning it off stops monitoring and keeps your account linked.
+  You can use Reload even without linking. If needed, re-equip the avatar in game.
 
 Camera (optional)
-• In Camera, select Stream. In Settings → General, turn on Stream output.
-  Camera shows the VRChat Spout feed from this PC.
+• Open the camera from VRChat's Quick Menu, then select Camera in VRCQ.
+  If no video appears, choose Start stream or Turn on Spout in the center of the preview.
+  Once VRChat confirms the camera is closed, use Open camera in the same spot to request the previous mode.
+  The Spout button above it switches output without changing camera mode.
+  It shares the Stream output setting in Settings → General.
+• Click the preview, then use WASD to move and the mouse to look around.
+  Press Esc, click again or switch windows to stop. VRCQ turns Flying off if it enabled it.
+• Under Resolution beside Visibility and audio, change the preview size or frame rate immediately.
+  The heading shows the incoming Spout size followed by the actual preview size.
+  To change the Spout feed, choose Stream Resolution in the VRChat camera.
 • Set the timer to 0–10 seconds and choose Take photo. Zero takes a photo immediately.
   Adjust zoom and exposure on the right. Video requires Camera Dolly setup in VRChat.
 • Scroll to Shot plan to load a plan, choose a recording mode and set a start time.
@@ -192,8 +258,11 @@ MCP (optional)
 
 Next time
 • Run VRCQ and wear a compatible avatar in VRChat to load its controls.
-• With VRCQ for Unity, place a supported prefab under your avatar and upload for Windows.
-  The package saves the controls locally on success, even with VRCQ closed.
+• VRCQ for Unity embeds the menu in the Windows avatar build. After upload,
+  wear it on any Windows PC with OSC enabled and VRCQ running.
+  Version 0.3.1 and later also embed menu icons. To use a custom SVG for
+  Fear.png, put Fear.vrcq.svg beside it and rebuild the avatar.
+  For Build & Test, select the local test avatar.
 • Open VRCQ.exe directly at any time to show the window. Close the window to exit.
 • In Settings → General → Automatic startup, choose a mode for Unity and VRChat separately.
   Both default to Off. Changes take effect on the next automatic launch.
@@ -207,7 +276,7 @@ Next time
 
 Profiles
 • With VRCQ for Unity and an existing avatar ID, select the avatar in Unity and choose
-  Geniro → longrun → VRCQ → Sync selected avatar to sync without uploading.
+  Geniro → VRCQ → Sync manual controls on selected avatar to update manual profiles only.
 • VRCQ.zip includes Bloom. Equip an avatar with a Bool named
   LastnoteBloomMouseDown and check for Bloom in Gimmicks.
   Bloom works without the Unity package. VRCQ-Windows.zip is desktop only.
@@ -217,7 +286,8 @@ Profiles
   In desktop mode, enable Expressions → longrun VR → Battle. Press 1 for the
   rifle, 2 for the revolver or 3 to holster. Hold right click for ADS, left-click to fire
   once and press T to reload. Press Alt to switch between 4x and 8x on a
-  compatible rifle. ADS in Gimmicks toggles
+  compatible rifle. Press H for a closer zero or J for a farther one.
+  The rifle starts at 100 m and supports 50, 100, 200 and 300 m. ADS in Gimmicks toggles
   aim. Holster the weapon to use the left button for Bloom again.
   With a compatible avatar, hold Q/E while aiming and stationary, standing or crouched.
   After leaning, the player moves about 15 cm standing or 11 cm crouched. Releasing the key retraces the
@@ -225,19 +295,52 @@ Profiles
   VRCQ checks WASD, arrows and Space during this step. Manual movement or focus loss cancels it.
   The ON/OFF button next to longrun affects only longrun. It starts ON each session.
 • Gimmicks shows profiles for the current avatar.
+  Select a profile heading to show or hide its controls. Hiding them leaves key bindings and the longrun switch unchanged.
+  By default, gimmicks pause only while the in-game camera is open.
+  To use both, turn off “Pause gimmicks while the in-game camera is open” in Settings → General.
+  If they stay paused, select Off under Mode in Camera.
   Use Settings → Advanced → Manual registration to import .vrcq.json files or add controls.
   Settings → General → Detect compatible avatars is on by default.
-• If controls are missing, check both OSC switches, re-equip the avatar and
-  choose Scan again at the top right. Avoid duplicate bindings in other OSC programs.
+• Expression Menu appears when the current avatar has a menu exported by VRCQ for Unity.
+  Items use the avatar's icons when available. Otherwise, the icon reflects the item's name or type.
+  Set Settings → Advanced → Send port to Auto. Open a folder to select an item.
+  Use the arrow beside each folder to open one level, expand all or collapse it.
+  A double down arrow means all nested levels are open. Height controls in Quick Actions respect world settings.
+  Toggles use the values defined in Unity. Adjust puppet axes with the sliders.
+  Read-only items and type mismatches are disabled. Use Gimmicks for registered controls.
+• If controls are missing, check both OSC switches and re-equip the avatar.
+  Turn the chain button off and back on to scan again. Avoid duplicate bindings in other OSC programs.
 • Open Avatar for movement, menus, AFK, Safe mode, height and chat.
-  Moving the height slider or editing its value updates eye height in metres.
+  Click or hold the mic button according to your VRChat settings. It shows mute status when available.
+  Sit / stand (VR) switches your VR play posture. To sit in a chair, interact with it in the world.
+  AFK lights up to match the state VRChat reports.
+  Safe mode can only be turned on here because VRChat does not report its state. Turn it off in the Quick Menu.
+  Moving the height slider or editing its value updates eye height in metres. The button on the right resets it.
   Sync typing shows when you type. Use Send draft or Send now to send the text.
-  Scroll down for axes, eyes, trackers and parameter search.
+  Select Axes, eyes & trackers to open the detailed controls. Use the arrows or 123 in each heading to switch between compass controls and numeric input.
+  Hold a direction to move, look or control a held object. Move farther from the centre for more speed. Release to stop.
+  For eyes and trackers, click a direction to step or drag to adjust continuously.
+  Hover over an angle compass to see X in red, Y in green and Z in blue.
+  Values appear below each compass, separated by commas. Hover over a value to see its axis.
+  Drag a value horizontally to change a single axis. Hold Shift for finer adjustments.
+  Drag a tracker rotation compass horizontally for yaw or vertically for pitch. Drag the third value for roll.
+  In numeric mode, use Hold for axes. For eyes and trackers, enter comma-separated values and click Send.
+• In Parameters, search by name and select Add to register a control.
 • Open Settings → Advanced for the send port and Monitor.
 • OSC uses 127.0.0.1 only. If another app owns UDP port 9001, changes to
   your avatar or weapon may not reach VRCQ. Close the other app and turn
   OSC connection off and back on under Settings → Advanced.
-• Pause stops output. Turn off OSC connection in Settings → Advanced to stop both
-  sending and receiving. VRCQ stores settings in %LOCALAPPDATA%\VRCQ.
+• The chain between Q and VRC controls OSC connection in Settings → Advanced.
+  VRCQ reconnects automatically while it is on. Turning it off stops sending, receiving and reconnecting.
+  Use the larger chain in Gimmicks when disconnected. Select ? in Advanced for the OSC setup guide.
+• Register a number and optional name under Settings → Advanced → VRChat launch profiles.
+  Profile 0 is the default. Select desktop mode to launch without a headset.
+  Click a dimmed VRC icon to launch its profile. The chain by Q toggles all connections without starting games.
+  Click the VRC icon of a running client to toggle that connection. When disconnected, the branch chains
+  in Gimmicks do the same. Moving dots replace the letters in a dashed bubble while VRChat starts,
+  and in a white bubble while the avatar loads. Selected clients share OSC actions. One client's avatar supplies the display.
+  Choose Open in new window to control a profile separately. Each window saves its settings independently.
+  Extra windows initially disable key bindings, window switching, MCP and hot reload.
+  VRCQ stores settings in %LOCALAPPDATA%\VRCQ.
   OSC traffic stays on this PC. There is no Windows Authenticode signature. In-game
   support varies by avatar, platform and world.

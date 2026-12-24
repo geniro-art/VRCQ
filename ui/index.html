@@ -11,11 +11,35 @@
   </filter></defs>
 </svg>
 <div id="titlebar" hidden>
-  <div id="caption" title="VRCQ /*VERSION*/">
-    <svg aria-hidden="true" width="17" height="17" viewBox="0 0 64 64" fill="white" stroke="black" stroke-linejoin="round">
-      <path d="M9 5 55 10Q62 11 62 18V42Q62 47 55 48V60L44 49 10 51Q2 51 2 43V13Q2 4 9 5Z" stroke-width="4"/>
-      <path d="M41 25a9 9 0 0 0-18 0v3a9 9 0 0 0 18 0ZM35 32l7 7" stroke-width="5.5" stroke-linecap="round"/>
-    </svg>VRCQ
+  <div id="connection" class="links" data-status="off">
+    <div id="caption" title="VRCQ /*VERSION*/">
+      <svg role="img" aria-label="VRCQ" viewBox="-1 -1 66 66" stroke-linejoin="round">
+        <path d="M9 5 55 10Q62 11 62 18V42Q62 47 55 48V60L44 49 10 51Q2 51 2 43V13Q2 4 9 5Z" fill="var(--tint)" stroke="var(--accent-ink)" stroke-width="5"/>
+        <path d="M41 25a9 9 0 0 0-18 0v3a9 9 0 0 0 18 0ZM35 32l7 7" fill="none" stroke="currentColor" stroke-width="5.5" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <button type="button" id="link" class="chain" data-action="connection" role="switch" aria-checked="false" aria-describedby="connectionStatus">
+      <span class="wire"></span>
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.35">
+        <g class="rings">
+          <path pathLength="100" d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
+          <path pathLength="100" d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+        </g>
+        <path class="break" d="M3.5 3.5 6 6m12 12 2.5 2.5" stroke-width="2"/>
+        <circle class="signal" cx="12" cy="12" r="1.75" fill="currentColor" stroke="none"/>
+      </svg>
+      <span class="wire"></span>
+    </button>
+    <!-- 48px favicon from https://feedback.vrchat.com/ (VRChat)
+         https://canny-assets.io/icons/b3614e857736c662f3c14bc675472af7.png -->
+    <template id="vrcImage"><i><img alt="VRChat" draggable="false" src="data:image/png;base64,/*VRCHAT_ICON*/"></i></template>
+    <!-- The same speech bubble, with typing dots in place of the letters. -->
+    <template id="vrcLoading"><svg aria-hidden="true" viewBox="0 0 48 48" stroke-linejoin="round">
+      <path d="M5 5 42 10Q46 10.5 46 14L45 30Q44.5 33 41.5 33L41 43 33 34H6Q2 34 2 31V8Q2 5 5 5Z"/>
+      <circle cx="13.5" cy="20" r="3.6"/><circle cx="24" cy="21" r="3.6"/><circle cx="34.5" cy="22" r="3.6"/>
+    </svg></template>
+    <div class="destinations"></div>
+    <span id="connectionStatus" role="status"></span>
   </div>
   <button type="button" data-action="window:pin" aria-pressed="false">
     <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
@@ -36,7 +60,6 @@
 </div>
 <header>
   <nav></nav>
-  <div id="connection"></div>
 </header>
 <main>
   <div id="alert" role="alert" hidden></div>

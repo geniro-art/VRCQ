@@ -52,6 +52,7 @@ fn ui(url: &str) -> io::Result<Reply> {
 fn demo_avatar(app: &mut Runtime, port: u16) {
     let mut access = Access {
         dolly_import: true,
+        eye_height_writable: true,
         ..Default::default()
     };
     for (key, value) in json!({
@@ -85,11 +86,36 @@ fn demo_avatar(app: &mut Runtime, port: u16) {
             access.telemetry.insert(path, json!([value]));
         }
     }
+    access
+        .telemetry
+        .insert("/avatar/eyeheight".into(), json!([1.6]));
     access.extra.insert("/dolly/Play".into(), Kind::Toggle);
     access.extra.insert("/dolly/PlayDelayed".into(), Kind::Int);
     access
         .telemetry
         .insert("/dolly/Play".into(), json!([false]));
+    // Simulate OSCQuery permissions, including both registered and unbound controls.
+    access.writable = [
+        "LastnoteBloomMouseDown",
+        "LR_Desktop",
+        "Outfit/Jacket",
+        "Accessories/Glasses",
+        "Expression",
+        "EyesMood",
+        "VRCQ_SK_L_0123456789abcdef",
+        "VRCQ_SK_G_fedcba9876543210",
+        "FX/Sparkle",
+        "FX/Intensity",
+        "Face/X",
+        "Face/Y",
+        "Fx/Up",
+        "Fx/Right",
+        "Fx/Down",
+        "Fx/Left",
+    ]
+    .map(String::from)
+    .into();
+    access.unknown = ["FX/Sparkle".into(), "FX/Intensity".into()].into();
     app.engine.discovered_tree(
         port,
         Some("avtr_00000000-0000-4000-8000-000000000001".into()),
@@ -98,21 +124,67 @@ fn demo_avatar(app: &mut Runtime, port: u16) {
             ("LR_Desktop".into(), json!(0)),
             ("LR_Weapon".into(), json!(2)),
             ("VRMode".into(), json!(0)),
+            ("Outfit/Jacket".into(), json!(true)),
+            ("Accessories/Glasses".into(), json!(false)),
+            ("Expression".into(), json!(0)),
+            ("EyesMood".into(), json!(0.25)),
+            ("VRCQ_SK_L_0123456789abcdef".into(), json!(0.25)),
+            ("VRCQ_SK_G_fedcba9876543210".into(), json!(0.0)),
+            ("FX/Sparkle".into(), json!(false)),
+            ("FX/Intensity".into(), json!(0.0)),
+            ("Face/X".into(), json!(0.0)),
+            ("Face/Y".into(), json!(0.0)),
+            ("Fx/Up".into(), json!(0.0)),
+            ("Fx/Right".into(), json!(0.0)),
+            ("Fx/Down".into(), json!(0.0)),
+            ("Fx/Left".into(), json!(0.0)),
         ]
         .into(),
         access,
     );
 }
 
-fn ipc(app: &mut Runtime, port: u16, message: Value) -> Value {
+fn ipc(app: &mut Runtime, port: u16, running: &mut Vec<u16>, message: Value) -> Value {
     match message["op"].as_str() {
         Some("settings") if !message["port"].is_null() => {
             json!({"error": "Preview uses a private OSC receiver."})
         }
         _ => {
-            let was_on = app.engine.wants_osc();
-            let reply = app.request(&message);
-            if !was_on && app.engine.wants_osc() {
+            // The browser simulates profile launches. Never start a process
+            // from the development server or send anything to a game port.
+            let mut reply = if message["op"] == "launchVrchat" {
+                let Some(p) = app
+                    .engine
+                    .launch_profiles()
+                    .iter()
+                    .find(|p| message["profile"] == p.id)
+                else {
+                    return json!({"error":"Unknown profile"});
+                };
+                if !running.contains(&p.id) {
+                    running.push(p.id);
+                }
+                json!({"data":null})
+            } else {
+                app.request(&message)
+            };
+            let connected: Vec<_> = app
+                .engine
+                .destinations()
+                .iter()
+                .copied()
+                .filter(|id| running.contains(id))
+                .collect();
+            if message["op"] == "state" {
+                reply["data"]["runningProfiles"] = json!(running);
+                reply["data"]["connectedProfiles"] = json!(connected);
+                if let Some(id) = connected.first() {
+                    reply["data"]["sourceProfile"] = json!(id);
+                }
+            } else if matches!(message["op"].as_str(), Some("settings" | "launchVrchat"))
+                && !connected.is_empty()
+                && app.request(&json!({"op":"state"}))["data"]["connected"] != true
+            {
                 demo_avatar(app, port);
             }
             reply
@@ -136,6 +208,7 @@ pub fn serve(app: &mut Runtime, port: u16) {
     let target = sink.local_addr().unwrap().port();
     app.request(&json!({"op":"settings","locale":"ja"}));
     demo_avatar(app, target);
+    let mut running = vec![0];
     println!("VRCQ preview  {origin}/  (Ctrl+C to stop)");
     loop {
         app.tick();
@@ -159,7 +232,9 @@ pub fn serve(app: &mut Runtime, port: u16) {
                         && req.body_length().is_some_and(|n| n <= 1024 * 1024) =>
                 {
                     match serde_json::from_reader(req.as_reader()) {
-                        Ok(msg) => Response::from_string(ipc(app, target, msg).to_string()),
+                        Ok(msg) => {
+                            Response::from_string(ipc(app, target, &mut running, msg).to_string())
+                        }
                         Err(_) => Response::from_string("Invalid request").with_status_code(400),
                     }
                 }

@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VRCQ · キーの線画</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.5 'Segoe UI Variable Text','Segoe UI','Yu Gothic UI',Meiryo,sans-serif;background:var(--page);color:var(--text);
+  --page:#f3f5f7;--surface:#fff;--text:#20252b;--muted:#5b6774;--border:#dae0e6;--bar:#eceff3;--accent:#c24800;--shadow:#121d291a}
+body.dark{color-scheme:dark;--page:#16191d;--surface:#20242a;--text:#f5f6f7;--muted:#b2bbc5;--border:#393f47;--bar:#101418;--accent:#ff9155;--shadow:#0003}
+button,a{font:inherit;color:inherit;cursor:pointer}
+button{border:none;background:none;padding:0}
+button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+h1,h2{font-weight:400;margin:0}
+svg{vertical-align:middle;display:block}
+[hidden]{display:none!important}
+.top{position:sticky;top:0;background:var(--surface);z-index:1;border-bottom:1px solid var(--border)}
+.bar,main{max-width:1232px;margin:0 auto;padding:0 24px}
+.bar,.tools,.brand,.options,.icon,.title,.foot,.compare,.tools button,.mode{display:flex;align-items:center}
+.bar{min-height:64px;gap:10px;justify-content:space-between}
+.brand{gap:10px;white-space:nowrap}
+.brand>span{font:14px 'Segoe UI',sans-serif;letter-spacing:.04em}
+.brand>svg{color:var(--accent)}
+.brand i{background:var(--border);width:1px;height:18px;margin:0 6px;transform:rotate(16deg)}
+h1{font-size:18px}
+.brand small{font-variant-numeric:tabular-nums;font-size:13px;color:var(--muted);padding-top:3px}
+.tools{gap:12px}
+.options{padding:3px;gap:2px;border-radius:6px;background:var(--bar)}
+.options button{height:28px;min-width:50px;padding:0 10px;font-size:13px;border-radius:4px;color:var(--muted);justify-content:center}
+.options button:hover{color:var(--text)}
+.options [aria-pressed=true]{background:var(--surface);box-shadow:0 1px 3px var(--shadow);color:var(--text)}
+.icon{width:32px;height:32px;justify-content:center;border-radius:5px}
+.icon:hover{background:var(--bar)}
+.icon svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+body:not(.dark) .sun,.dark .moon{display:none}
+main{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding-block:20px}
+.card{display:flex;flex-direction:column;align-items:stretch;min-width:0;text-align:left;background:var(--surface);border-radius:7px;border:1px solid var(--border);padding:13px 16px 16px}
+.card:hover,.card.chosen{border-color:var(--accent)}
+.caption{display:flex;align-items:center;gap:10px;line-height:20px}
+.num{color:var(--accent);font:14px/20px Consolas,'Cascadia Mono',monospace;letter-spacing:.03em}
+.caption::after{content:'';width:6px;height:6px;transform:rotate(45deg);border:solid var(--border);border-width:1.5px 1.5px 0 0;margin:0 2px 0 auto}
+.card:hover .caption::after,.card.chosen .caption::after{border-color:var(--accent)}
+.caps{display:grid;width:min(100%,216px);margin:auto;align-items:center;grid-template-columns:26fr 26fr 38fr;column-gap:8.3333%;height:72px;padding-top:5px}
+.caps svg,.large svg{width:100%;height:auto}
+[data-mode=actual] .caps{width:min(100%,108px)}
+[data-mode=list] .card{padding:10px 12px 8px}
+[data-mode=list] .caption{padding:0 2px 8px;border-bottom:1px solid var(--border)}
+@media(min-width:1490px){.bar,main{max-width:1820px}main{grid-template-columns:repeat(6,minmax(0,1fr))}}
+@media(max-width:1010px){main{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){main{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.bar,main{padding-inline:12px}.card{padding:10px 12px}.caps{height:66px}main{padding-block:12px}}
+@media(max-width:540px){.brand>span,.brand i,.brand small{display:none}.brand{gap:5px}h1{font-size:15px}.bar{min-height:50px}.options button{min-width:36px;padding:0 6px;font-size:12px}.tools{gap:5px}.caption{gap:7px;font-size:13px}.card{padding:8px 10px}.caps{height:56px}main[data-mode=list]{grid-template-columns:1fr}}
+@media(max-width:366px){.bar,.tools{gap:3px}.bar,main{padding-inline:7px}.brand svg{display:none}.card{padding:8px}.caption{gap:5px}.caption::after{display:none}}
+@media(max-width:300px){.brand{display:none}.bar{justify-content:center}main{grid-template-columns:1fr}}
+.tree{display:block;--slot:52px;--action:84px;font-size:13px;text-align:left;color:var(--muted)}
+.branch{display:grid;grid-template-columns:minmax(0,1fr) var(--slot) var(--action);align-items:center;gap:8px;min-height:32px}
+.tree.compare-on .branch{grid-template-columns:minmax(0,1fr) var(--slot) var(--slot) var(--action)}
+.tree:not(.compare-on) .current{display:none}
+.branch>span:not(:first-child){justify-self:center}
+.branch>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.action{background:var(--surface);border:1px solid var(--border);border-radius:5px;min-height:28px;width:100%;display:grid;place-items:center;color:var(--text)}
+.key-row{position:relative;padding-left:17px}
+.key-row::before{content:'';position:absolute;top:-16px;bottom:15px;left:1px;width:10px;border:solid var(--border);border-width:0 0 2px 2px}
+.head+.key-row::before{top:-5px}
+.tree .head{font-size:12px;color:var(--muted)}
+.head>span:first-child{color:var(--text);font-size:14px}
+.head .choice{color:var(--accent)}
+[data-mode=list] .tree{padding-top:7px;--action:54px}
+[data-mode=list] .branch{gap:4px}
+[data-mode=list] .branch:first-child::before{top:1px}
+[data-mode=list] .card{background:var(--page)}
+[data-mode=list] .card:hover{background:var(--surface)}
+@media(min-width:541px) and (max-width:610px){[data-mode=list] .tree{--action:44px}}
+dialog{background:var(--surface);color:var(--text);border-radius:10px;border:1px solid var(--border);width:min(514px,calc(100% - 16px));max-width:none;max-height:calc(100dvh - 24px);padding:0;box-shadow:0 18px 65px #0a101d2b}
+dialog::backdrop{background:#11182466}
+.title,.foot{gap:4px;padding:10px 14px}
+.title h2{font-size:16px;margin-right:auto}
+.title .num{font-size:16px;margin-left:4px;margin-right:6px}
+.large{background:var(--page);padding:24px 18px;border-block:1px solid var(--border)}
+.bigkeys{width:min(100%,438px);margin:auto;display:grid;align-items:center;grid-template-columns:26fr 26fr 38fr 52fr;column-gap:4%}
+.large a{display:block;text-decoration:none;border-radius:3px}
+.large a:focus-visible,.large a:hover{outline:1px dashed var(--accent);outline-offset:4px}
+.large .hint{text-align:center;font-size:12px;color:var(--muted);margin:15px auto -9px}
+.compare{padding:15px 20px 10px;justify-content:space-between}
+.compare label{font-size:13px;display:flex;align-items:center;gap:5px;cursor:pointer}
+input{margin:0;accent-color:var(--accent)}
+#detail{background:var(--page);border:1px solid var(--border);border-radius:6px;padding:4px 12px 9px;margin:0 18px}
+.foot{padding:10px 18px 14px;color:var(--muted);font-size:12px}
+.foot .icon{margin-left:auto}
+@media(max-width:415px){
+ .title{padding:7px 9px}.large{padding:18px 12px}.compare{padding:13px 12px 8px}
+ .title h2{font-size:14px}.large .hint{margin-top:12px}
+ #detail{margin:0 8px;padding-inline:7px}
+ .tree{--action:54px}.branch{gap:4px}.key-row{padding-left:14px}
+ .foot{padding:8px 12px}.foot span{font-size:11px}
+}
+@media(max-width:314px){.tree{--action:0px}.action{display:none}.title .icon{width:24px}.foot span{display:none}}
+</style>
+</head>
+<body>
+<div class="top">
+ <div class="bar">
+  <div class="brand">
+   <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round">
+    <path d="M4 4h16l2 12v4H2v-4ZM2 16h20M8 8h8M12 8v5"/>
+   </svg>
+   <span>VRCQ</span><i></i><h1>キーの線画</h1><small></small>
+  </div>
+  <div class="tools">
+   <div class="options" role="group" aria-label="表示">
+    <button data-view="large" aria-pressed="true">拡大</button>
+    <button data-view="actual" aria-pressed="false">等倍</button>
+    <button data-view="list" aria-pressed="false">リスト</button>
+   </div>
+   <button class="icon mode" aria-label="ダークモード" title="ダークモード" aria-pressed="false">
+    <svg class="moon" width="19" height="19" viewBox="0 0 24 24"><path d="M21 14a9.5 9.5 0 0 1-11-11 9.5 9.5 0 1 0 11 11Z"/></svg>
+    <svg class="sun" width="19" height="19" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+   </button>
+  </div>
+ </div>
+</div>
+<main data-mode="large"></main>
+<dialog aria-labelledby="name">
+ <div class="title">
+  <span class="num"></span><h2 id="name" aria-live="polite"></h2>
+  <button class="icon" id="prev" aria-label="前の案" title="前の案 (←)"><svg width="18" height="18" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+  <button class="icon" id="next" aria-label="次の案" title="次の案 (→)"><svg width="18" height="18" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+  <button class="icon" id="close" title="閉じる (Esc)" aria-label="閉じる" autofocus><svg width="18" height="18" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
+ </div>
+ <div class="large">
+  <div class="bigkeys"></div>
+  <div class="hint">キーをクリックして SVG を保存</div>
+ </div>
+ <div class="compare">
+  <span>専用ギミック · 等倍</span><label><input type="checkbox" checked>現行と比較</label>
+ </div>
+ <div id="detail" class="tree compare-on"></div>
+ <div class="foot">
+  <span>キーの高さ 24px　行の高さ 32px</span>
+ </div>
+</dialog>
+<script>
+// Each model uses the same stroke and type. Only the outline and legend position vary.
+const models = [
+  {name:'現行', baseline:16.5},
+  {name:'薄型', path:w=>`M2 1.5H${w-2}L${w-1} 19.5V22.5H1V19.5ZM1 19.5H${w-1}`, baseline:15},
+  {name:'直方体', path:w=>`M1 1H${w-1}V23H1ZM1 18H${w-1}`},
+  {name:'面取り', path:w=>`M4 1H${w-4}L${w-1} 4V20L${w-4} 23H4L1 20V4ZM1 15L4 18H${w-4}L${w-1} 15M4 18V23M${w-4} 18V23`},
+  {name:'斜め投影', path:w=>`M1 1H${w-5}L${w-1} 6V23H5L1 18ZM1 18H${w-5}V1M${w-5} 18L${w-1} 23`, dx:-2},
+  {name:'スロープ', path:w=>`M5 1H${w-5}L${w-1} 23H1ZM5 1V17H${w-5}V1M5 17L1 23M${w-5} 17L${w-1} 23`, baseline:13},
+  {name:'二段', path:w=>`M2 1H${w-2}V16H2ZM5 16V19M${w-5} 16V19M1 19H${w-1}V23H1Z`, baseline:13},
+  {name:'凹面', path:w=>`M3 1L${w/2} 3L${w-3} 1L${w-1} 17V21L${w/2} 23L1 21V17ZM1 17L${w/2} 19L${w-1} 17`, baseline:15},
+  {name:'短い前縁', path:w=>`M1 1H${w-1}V20L${w-4} 23H4L1 20ZM5 19H${w-5}`, baseline:14.5},
+  {name:'奥の面', path:w=>`M5 1H${w-5}L${w-1} 6V23H1V6ZM1 6H${w-1}`, baseline:19},
+  {name:'傾斜キー', path:w=>`M4 1H${w-4}L${w-1} 6L${w-4} 23H4L1 18ZM1 18H${w-7}L${w-4} 1M${w-7} 18L${w-4} 23`, dx:-1.5},
+  {name:'ピクセル', path:w=>`M4 1H${w-4}V4H${w-1}V20H${w-4}V23H4V20H1V4H4ZM1 15H4V18H${w-4}V15H${w-1}`},
+  {name:'対角カット', path:w=>`M5 1H${w-1}V19L${w-5} 23H1V5ZM1 18H${w-5}L${w-1} 14M${w-5} 18V23`},
+  {name:'左側面', path:w=>`M1 5L6 1H${w-1}V19L${w-6} 23H1ZM6 1V19H${w-1}M6 19L1 23`, dx:2, baseline:14.5},
+  {name:'片側面取り', path:w=>`M1 1H${w-5}L${w-1} 5V23H1ZM1 18H${w-5}L${w-1} 23M${w-5} 1V18`, dx:-2},
+  {name:'六角形', path:w=>`M6 1H${w-6}L${w-1} 9V15L${w-6} 23H6L1 15V9ZM1 9L6 17H${w-6}L${w-1} 9M6 17V23M${w-6} 17V23`, baseline:13.5},
+  {name:'多面体', path:w=>`M7 1H${w-7}L${w-2} 6V18L${w-7} 23H7L2 18V6ZM2 14L7 19H${w-7}L${w-2} 14`, baseline:14.5},
+  {name:'額縁', path:w=>`M1 1H${w-1}V23H1ZM4 4H${w-4}V19H4ZM1 1L4 4M1 23L4 19M${w-1} 1L${w-4} 4M${w-1} 23L${w-4} 19`, baseline:16},
+  {name:'軸付き', path:w=>`M3 1H${w-3}L${w-1} 16H1ZM1 16V19H${w-1}V16M${w/2-4} 19V23H${w/2+4}V19`, baseline:13},
+  {name:'台座付き', path:w=>`M4 1H${w-4}V17H4ZM4 14L1 20V23H${w-1}V20L${w-4} 14M1 20H${w-1}`, baseline:13.5},
+  {name:'折り返し', path:w=>`M1 1H${w-1}V18L${w-5} 23H5L1 18ZM1 18H${w-1}M5 23V18M${w-5} 23V18`},
+  {name:'四隅', path:w=>`M8 1H1V7M${w-8} 1H${w-1}V7M1 13V23H${w-1}V13M1 18H${w-1}`},
+  {name:'コの字', path:w=>`M3 2L1 18V23H${w-1}V18L${w-3} 2M1 18H${w-1}`},
+  {name:'浮き線', path:w=>`M2 1H${w-2}V18H2ZM1 20V23H${w-1}V20`},
+  {name:'下辺のみ', path:w=>`M1 14V23H${w-1}V14M1 18H${w-1}`, baseline:14}
+]
+const number = id => String(id).padStart(2,'0')
+function keycap(id, label) {
+  const space = label === 'Space'
+  const width = space ? 52 : label.length > 1 ? 38 : id===0 ? 24 : 26
+  const {path, dx = 0, baseline = 14} = models[id]
+  const dark = document.body.classList.contains('dark')
+  const line = dark ? '#b4bac0' : '#5a636c'
+  const ink = dark ? '#f5f6f7' : '#1a1e23'
+  const face = dark ? '#1b1f24' : '#fff'
+  const outline = id===0 ? `
+    <g stroke="${ink}" stroke-width=".9" stroke-opacity=".62">
+      <rect x="1" y="1" width="${width-2}" height="22" rx="4" fill="color-mix(in srgb,${ink} 30%,${face})" stroke-width="1.35" stroke-opacity=".78"/>
+      <path fill="none" d="M2 2l4 4M2 22l4-4M${width-2} 2l-4 4M${width-2} 22l-4-4"/>
+      <rect x="4.5" y="4.5" width="${width-9}" height="15" rx="3" fill="${face}"/>
+    </g>` : `<path d="${path(width)}" stroke="${line}" stroke-width="1.4" fill="none"/>`
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="24" viewBox="0 0 ${width} 24" role="img" aria-label="${label}">
+    ${outline}
+    <text x="${width/2 + dx}" y="${space ? baseline-.5 : baseline}" font-family="Segoe UI Variable Text,Segoe UI,Yu Gothic UI,Meiryo,sans-serif" text-anchor="middle" font-size="${space ? 12 : 13}" font-weight="400" fill="${ink}">${label}</text>
+  </svg>`
+}
+const $ = selector => document.querySelector(selector)
+const main = $('main')
+const dialog = $('dialog')
+const count = models.length - 1
+const rows = [['Reload','T'],['Rifle','1'],['Revolver','2'],['Lean left','Q'],['Lean right','E'],['Rifle 4x / 8x','Alt']]
+let selected
+const params = new URLSearchParams(location.search)
+const themes = [$('.mode'), $('.mode').cloneNode(true)]
+$('.foot').append(themes[1])
+$('.brand small').textContent = count + '案'
+
+function branches(id, compare) {
+  const entries = compare ? rows : rows.filter((_,i)=>i===0 || i===3 || i===5)
+  return entries.map(([label,key]) => `
+    <span class="branch key-row">
+      <span>${label}</span>
+      ${compare ? '<span class="current">'+keycap(0,key)+'</span>' : ''}
+      <span>${keycap(id,key)}</span>
+      <span class="action">${key==='T'?'押す':'長押し'}</span>
+    </span>`).join('')
+}
+
+function thumbnail(id) {
+  return main.dataset.mode === 'list'
+    ? '<span class="tree">'+branches(id,false)+'</span>'
+    : '<span class="caps">'+['T','Q','Alt'].map(key=>keycap(id,key)).join('')+'</span>'
+}
+
+function drawBoard() {
+  main.innerHTML = models.map(({name},id)=>id ? `
+    <button type="button" data-key="${id}" class="card" aria-haspopup="dialog" aria-label="${number(id)} ${name}">
+      <span class="caption"><span class="num">${number(id)}</span>${name}</span>
+      ${thumbnail(id)}
+    </button>` : '').join('')
+  if (selected) $('.card[data-key="'+selected+'"]').classList.add('chosen')
+}
+
+function drawDetails() {
+  const id = selected
+  $('.title .num').textContent = number(id)
+  $('#name').textContent = models[id].name
+  $('.bigkeys').innerHTML = ['T','Q','Alt','Space'].map(label => {
+    const svg = keycap(id,label)
+    return `<a download="VRCQ-${number(id)}-${label}.svg" title="${label} の SVG を保存"
+        href="data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}">${svg}</a>`
+  }).join('')
+  $('#detail').innerHTML = `<div class="branch head">
+     <span>longrun</span><span class="current">現行</span><span class="choice">${number(id)}</span>
+    </div>${branches(id,true)}`
+}
+
+function show(id) {
+  selected = id
+  $('.chosen')?.classList.remove('chosen')
+  $('.card[data-key="'+id+'"]').classList.add('chosen')
+  drawDetails()
+  if(!dialog.open) dialog.showModal()
+  history.replaceState(null,'','#'+number(id))
+}
+
+function changeView(mode) {
+  main.dataset.mode = mode
+  for (const b of document.querySelectorAll('[data-view]')) {
+    b.setAttribute('aria-pressed', b.dataset.view === mode)
+  }
+  drawBoard()
+}
+
+function setDark(dark) {
+  document.body.classList.toggle('dark', dark)
+  for (const b of themes) {
+    b.setAttribute('aria-pressed', dark)
+    b.title = dark ? 'ライトモード' : 'ダークモード'
+  }
+  if (dialog.open) drawDetails()
+}
+
+main.onclick = e => {
+  const card = e.target.closest('button')
+  if (card) show(+card.dataset.key)
+}
+$('.options').onclick = e => {
+  if (e.target.dataset.view) changeView(e.target.dataset.view)
+}
+for (const b of themes) b.onclick = () => {
+  setDark(!document.body.classList.contains('dark'))
+  drawBoard()
+}
+$('.compare input').onchange = e => $('#detail').classList.toggle('compare-on',e.target.checked)
+$('#next').onclick = () => show(selected===count?1:selected+1)
+$('#prev').onclick = () => show(selected===1?count:selected-1)
+$('#close').onclick = () => dialog.close()
+document.onkeydown = e => {
+  if(dialog.open && (e.key==='ArrowLeft' || e.key==='ArrowRight')) {
+    e.preventDefault()
+    $(e.key==='ArrowLeft' ? '#prev' : '#next').click()
+  }
+}
+dialog.onclick = e => {
+  if(e.target!==dialog) return
+  const bounds=dialog.getBoundingClientRect()
+  if(e.clientX<bounds.left || e.clientX>bounds.right || e.clientY<bounds.top || e.clientY>bounds.bottom) dialog.close()
+}
+dialog.onclose = () => {
+  history.replaceState(null,'',location.href.split('#')[0])
+  $('.card[data-key="'+selected+'"]').focus()
+}
+function fromHash() {
+  const id = Number(location.hash.slice(1))
+  if(Number.isInteger(id) && id>=1 && id<=count) show(id)
+  else if(dialog.open) dialog.close()
+}
+setDark(params.get('theme')==='dark')
+changeView(['actual','list'].includes(params.get('view')) ? params.get('view') : 'large')
+window.addEventListener('hashchange',fromHash)
+fromHash()
+</script>
+</body>
+</html>

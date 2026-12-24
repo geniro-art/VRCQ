@@ -1,6 +1,41 @@
 //! Keep distributed controls immutable. Only the local settings store user edits.
 use super::*;
 
+// The window shortcut is independent of avatar-specific OSC bindings.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FocusKey {
+    pub ctrl: bool,
+    pub shift: bool,
+    pub alt: bool,
+    pub code: u16,
+}
+
+impl FocusKey {
+    pub fn parse(input: &str) -> Res<Option<Self>> {
+        if input.is_empty() {
+            return Ok(None);
+        }
+        let ctrl = input.starts_with("Ctrl+");
+        let rest = input.strip_prefix("Ctrl+").unwrap_or(input);
+        let shift = rest.starts_with("Shift+");
+        let rest = rest.strip_prefix("Shift+").unwrap_or(rest);
+        let alt = rest.starts_with("Alt+");
+        let key = rest.strip_prefix("Alt+").unwrap_or(rest);
+        // Reserve ordinary typing for the game and chat. F12 is reserved by Windows.
+        let code = shortcut_code(key)
+            .filter(|key| matches!(key, 32 | 48..=57 | 65..=90 | 112..=122))
+            .filter(|&key| ctrl || alt || key >= 112)
+            .filter(|&key| !(alt && key == 115))
+            .ok_or("Invalid window shortcut")?;
+        Ok(Some(Self {
+            ctrl,
+            shift,
+            alt,
+            code,
+        }))
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(untagged)]
 pub enum DefaultBinding {
@@ -25,7 +60,11 @@ impl Manifest {
                 DefaultBinding::Key(k)
                     if matches!(c.kind, Kind::Hold | Kind::Toggle)
                         && c.key.is_empty()
-                        && key_code(k).is_some() => {}
+                        && (key_code(k).is_some()
+                            || matches!(
+                                (name.as_str(), k.as_str()),
+                                ("LR_ZeroDown", "H") | ("LR_ZeroUp", "J")
+                            )) => {}
                 DefaultBinding::Integer(b) => b.validate(self, c)?,
                 _ => return Err(format!("Invalid or duplicate key for {name}")),
             }

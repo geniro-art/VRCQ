@@ -1,5 +1,5 @@
 //! Read VRChat's OSCQuery tree on loopback. This client never advertises a service.
-use crate::model::{Kind, PREFIX, Params, avatar_id, param};
+use crate::model::{Kind, MANIFEST_PREFIX, MAX_MANIFEST_PARTS, PREFIX, Params, avatar_id, param};
 use serde_json::{Value, json};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -13,17 +13,21 @@ use std::{
 };
 
 const SEARCH: Duration = Duration::from_secs(5);
+const LOADING: Duration = Duration::from_secs(2);
 const IDLE_CHECK: Duration = Duration::from_secs(15);
 const RESYNC: Duration = Duration::from_secs(60);
 const MAX_TREE: u64 = 2 * 1024 * 1024;
 
 #[derive(Debug, Default, PartialEq)]
 pub struct Access {
+    /// Metadata belongs to one complete OSCQuery snapshot. Never treat these as controls.
+    pub manifest: BTreeSet<String>,
     pub dolly_import: bool,
     pub writable: BTreeSet<String>,
     pub unknown: BTreeSet<String>,
     pub extra: BTreeMap<String, Kind>,
     pub change_avatar: bool,
+    pub eye_height_writable: bool,
     pub telemetry: Params,
 }
 
@@ -53,8 +57,26 @@ pub enum Update {
         params: Params,
         access: Access,
     },
+    /// The game answers, but its avatar has not finished loading.
+    Loading,
     Disconnected,
     Warning(String),
+}
+
+#[derive(Debug)]
+enum Failure {
+    Loading,
+    Other(String),
+}
+impl From<String> for Failure {
+    fn from(message: String) -> Self {
+        Self::Other(message)
+    }
+}
+impl From<&str> for Failure {
+    fn from(message: &str) -> Self {
+        Self::Other(message.into())
+    }
 }
 
 #[derive(Default)]
@@ -142,6 +164,7 @@ fn discover(
     let mut revision = 0;
     let mut next = Instant::now();
     let mut connected = false;
+    let mut loading = false;
     let mut full_at = next;
     let mut previous = None;
     let mut failures = 0usize;
@@ -167,9 +190,10 @@ fn discover(
         }
         // The local port can change owners when the game restarts.
         let Some(port) = locate() else {
-            if connected {
+            if connected || loading {
                 let _ = updates.try_send((revision, Update::Disconnected));
                 connected = false;
+                loading = false;
             }
             failures = 0;
             next = Instant::now() + SEARCH;
@@ -185,20 +209,32 @@ fn discover(
                 full_at = Instant::now() + RESYNC;
                 next = Instant::now() + IDLE_CHECK;
                 connected = true;
+                loading = false;
                 failures = 0;
                 let _ = updates.try_send((revision, update));
             }
             Ok(None) => next = (Instant::now() + IDLE_CHECK).min(full_at),
-            Err(message) => {
+            Err(Failure::Loading) => {
+                if connected && failures > 0 {
+                    let _ = updates.try_send((revision, Update::Disconnected));
+                    connected = false;
+                }
+                failures = failures.saturating_add(1);
+                loading = true;
+                next = Instant::now() + LOADING;
+                let _ = updates.try_send((revision, Update::Loading));
+            }
+            Err(Failure::Other(message)) => {
                 failures = failures.saturating_add(1);
                 if failures == 1 {
                     next = Instant::now() + Duration::from_millis(600);
                     let _ = updates.try_send((revision, Update::Warning(message)));
                 } else {
                     next = Instant::now() + SEARCH;
-                    if connected {
+                    if connected || loading {
                         let _ = updates.try_send((revision, Update::Disconnected));
                         connected = false;
+                        loading = false;
                     }
                 }
             }
@@ -238,7 +274,7 @@ fn snapshot(
     local_osc: u16,
     known: Option<(u16, u16)>,
     control: &Control,
-) -> Result<Option<Update>, String> {
+) -> Result<Option<Update>, Failure> {
     control.requests.fetch_add(1, Relaxed);
     let host = get(client, port, "/?HOST_INFO", 64 * 1024)?;
     if !host["NAME"]
@@ -256,7 +292,7 @@ fn snapshot(
     let root = get(client, port, "/", MAX_TREE)?;
     let avatar_node = &root["CONTENTS"]["avatar"]["CONTENTS"];
     if !avatar_node.is_object() {
-        return Err("VRChat has no avatar tree yet".into());
+        return Err(Failure::Loading);
     }
     let avatar = avatar_node["change"]["VALUE"][0]
         .as_str()
@@ -279,6 +315,10 @@ fn snapshot(
 fn read_extras(root: &Value, access: &mut Access) {
     let tree = &root["CONTENTS"];
     let change = &tree["avatar"]["CONTENTS"]["change"];
+    let height = &tree["avatar"]["CONTENTS"]["eyeheight"];
+    access.eye_height_writable = height["FULL_PATH"] == "/avatar/eyeheight"
+        && height["TYPE"] == "f"
+        && matches!(height["ACCESS"].as_u64(), Some(2 | 3));
     let import = &tree["dolly"]["CONTENTS"]["Import"];
     access.dolly_import = import["FULL_PATH"] == "/dolly/Import"
         && import["TYPE"] == "s"
@@ -368,16 +408,26 @@ fn read_params(node: &Value, params: &mut Params, access: &mut Access) {
             read_params(child, params, access);
         }
     }
-    if params.len() >= 2048 {
-        return;
-    }
     let Some(name) = node["FULL_PATH"]
         .as_str()
         .and_then(|s| s.strip_prefix(PREFIX))
-        .filter(|s| param(s))
     else {
         return;
     };
+    if name.starts_with(MANIFEST_PREFIX) {
+        // Retain one excess fragment to distinguish overflow from a complete set.
+        if access.manifest.len() <= MAX_MANIFEST_PARTS {
+            access.manifest.insert(if name.len() <= 240 {
+                name.into()
+            } else {
+                String::new()
+            });
+        }
+        return;
+    }
+    if params.len() >= 2048 || !param(name) {
+        return;
+    }
     // VRChat can encode a false bool with TYPE "T". VALUE is authoritative.
     // For a write-only parameter, preserve its declared type for the control picker.
     let raw = &node["VALUE"][0];
@@ -403,11 +453,28 @@ mod tests {
     use tiny_http::{Response, Server};
 
     #[test]
+    fn avatar_manifest_is_metadata_even_when_the_parameter_list_is_full() {
+        let mut access = Access::default();
+        let mut params: Params = (0..2048).map(|i| (i.to_string(), json!(false))).collect();
+        let part = "VRCQ_M1_0000_0001_H4sI";
+        read_params(
+            &json!({"FULL_PATH":format!("{PREFIX}{part}"),"ACCESS":3,"TYPE":"F","VALUE":[false]}),
+            &mut params,
+            &mut access,
+        );
+        assert_eq!(access.manifest, [part.to_owned()].into());
+        assert!(access.writable.is_empty());
+        assert!(!param(part));
+        assert!(!params.contains_key(part));
+    }
+
+    #[test]
     fn only_discover_game_controls_and_numeric_telemetry() {
         let mut access = Access::default();
         read_extras(
             &json!({"CONTENTS":{
-                "avatar":{"CONTENTS":{"change":{"TYPE":"s","ACCESS":3}}},
+                "avatar":{"CONTENTS":{"change":{"TYPE":"s","ACCESS":3},
+                    "eyeheight":{"FULL_PATH":"/avatar/eyeheight","TYPE":"f","ACCESS":3,"VALUE":[1.6]}}},
                 "usercamera":{"CONTENTS":{
                     "Pose":{"FULL_PATH":"/usercamera/Pose","ACCESS":1,"TYPE":"ffffff","VALUE":[0,1,2,3,4,5]},
                     "Zoom":{"FULL_PATH":"/usercamera/Zoom","ACCESS":3,"TYPE":"f","VALUE":[55.0]},
@@ -422,11 +489,12 @@ mod tests {
             &mut access,
         );
         assert!(access.change_avatar);
+        assert!(access.eye_height_writable);
         assert!(access.dolly_import);
         assert_eq!(access.extra.len(), 3);
         assert_eq!(access.extra["/usercamera/Zoom"], Kind::Float);
         assert_eq!(access.extra["/usercamera/Capture"], Kind::Hold);
-        assert_eq!(access.telemetry.len(), 2);
+        assert_eq!(access.telemetry.len(), 3);
         assert_eq!(access.telemetry["/usercamera/Pose"][3], 3);
     }
 
@@ -528,10 +596,11 @@ mod tests {
         let update = || query.updates.recv_timeout(wait).unwrap().1;
         reply("/?HOST_INFO", json!({"NAME":"Other","OSC_PORT":19000}));
         assert!(matches!(update(), Update::Warning(_)));
-        reply(
-            "/?HOST_INFO",
-            json!({"NAME":"VRChat-Client-123","OSC_PORT":19000}),
-        );
+        let host = json!({"NAME":"VRChat-Client-123","OSC_PORT":19000});
+        reply("/?HOST_INFO", host.clone());
+        reply("/", json!({"CONTENTS":{"input":{"CONTENTS":{}}}}));
+        assert!(matches!(update(), Update::Loading));
+        reply("/?HOST_INFO", host);
         reply(
             "/",
             json!({"CONTENTS":{"avatar":{"CONTENTS":{"parameters":{"CONTENTS":{

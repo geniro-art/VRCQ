@@ -1,4 +1,4 @@
-"""Create independent desktop, Unity, VPM and example archives from explicit release inputs."""
+"""Build the local desktop, unsigned archives or a signed release independently."""
 
 from __future__ import annotations
 from pathlib import Path
@@ -7,6 +7,7 @@ from tempfile import TemporaryDirectory
 import gzip
 import hashlib
 import json
+import os
 import re
 import shutil
 import tarfile
@@ -16,17 +17,18 @@ import subprocess
 import sys
 
 import installer
+import notices
 
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / "build"
-OUT = BUILD / "vrcq"
+CARGO = BUILD / "work/cargo"
+DESKTOP = BUILD / "vrcq"
 VERSION = tomllib.loads((ROOT / "Cargo.toml").read_text(encoding="utf-8"))["package"][
     "version"
 ]
 RELEASE = BUILD / "release" / f"v{VERSION}"
-BRIDGE = ROOT / "unity"
-VPM = json.loads((BRIDGE / "package.json").read_bytes())
-EXE = BUILD / "vrcq-target/x86_64-pc-windows-msvc/release/vrcq.exe"
+ARCHIVES = BUILD / "archives" / f"v{VERSION}"
+EXE = CARGO / notices.TARGET / "release/vrcq.exe"
 STAMP = (2026, 12, 20, 0, 0, 0)
 PROFILES = ("Bloom.vrcq.json", "Longrun.vrcq.json")
 DESKTOP_FILES = (
@@ -35,36 +37,12 @@ DESKTOP_FILES = (
     "examples/Studio/bow.json",
     "examples/Studio/portrait.json",
 )
-# Both Unity formats use this exact set, even when a local project adds files.
-UNITY_ASSETS = (
-    "Editor/",
-    "Editor/VRCQ.Editor.asmdef",
-    "Editor/VRCQAnimation.cs",
-    "Editor/VRCQBundle.cs",
-    "Editor/VRCQManifestInspector.cs",
-    "Editor/VRCQUpload.cs",
-    "README.md",
-    "VRCQ.asmdef",
-    "VRCQManifest.cs",
-)
 EMOTES = ("VRCQ Emotes.prefab", "VRCQ Emotes.vrcq.json")
 
 
 def validate_build():
     if not __debug__:
         raise SystemExit("Run packaging with Python assertions enabled")
-    assert VPM["name"] == "dev.vrcq.unity" and VPM["version"] == VERSION, (
-        "VPM version mismatch"
-    )
-    dependencies = json.loads((ROOT / "unity-dependencies.json").read_bytes())
-    pins = dependencies["dependencies"]
-    assert all(pins.get(k) == v for k, v in VPM["dependencies"].items()), (
-        "Unity dependency mismatch"
-    )
-    assert (
-        VPM["vpmDependencies"]["com.vrchat.avatars"]
-        == ">=" + pins["com.vrchat.avatars"]
-    )
     if not EXE.is_file():
         raise SystemExit("Build vrcq.exe first")
     data = EXE.read_bytes()
@@ -89,13 +67,16 @@ def validate_build():
         )
 
 
-def unity_files(source, assets):
+def unity_files(source, assets, *, license_meta=None):
     files = {}
     for name in assets:
         if not name.endswith("/"):
             files[name] = source / name
         meta = name.rstrip("/") + ".meta"
         files[meta] = source / meta
+    if license_meta:
+        files["LICENSE.txt"] = ROOT / "LICENSE"
+        files["LICENSE.txt.meta"] = ROOT / "tools" / license_meta
     for path in files.values():
         assert path.is_file() and path.resolve() == path, (
             f"Missing or linked Unity file: {path}"
@@ -115,7 +96,7 @@ DefaultImporter:
 """.encode()
 
 
-def unitypackage(filename, files, prefix, guid):
+def unitypackage(archive, files, prefix, guid):
     entries = {}
 
     def add(path, meta, data=None):
@@ -135,7 +116,7 @@ def unitypackage(filename, files, prefix, guid):
             data = files[name].read_bytes() if name in files else None
             add(f"{prefix}/{name}", meta.read_bytes(), data)
     with (
-        (OUT / filename).open("wb") as out,
+        archive.open("wb") as out,
         gzip.GzipFile(filename="", fileobj=out, mode="wb", mtime=0) as gz,
         tarfile.open(fileobj=gz, mode="w") as tar,
     ):
@@ -148,18 +129,21 @@ def unitypackage(filename, files, prefix, guid):
             info = tarfile.TarInfo(key)
             info.size = len(data)
             tar.addfile(info, BytesIO(data))
-    with tarfile.open(OUT / filename) as tar:
+    with tarfile.open(archive) as tar:
         assert {entry.name for entry in tar if entry.isdir()} == directories
         assert {
             entry.name: tar.extractfile(entry).read() for entry in tar if entry.isfile()
         } == entries
     print(
-        "PASS", filename, sum(k.endswith("/pathname") for k in entries), "Unity assets"
+        "PASS",
+        archive.name,
+        sum(k.endswith("/pathname") for k in entries),
+        "Unity assets",
     )
 
 
-def zipped(name, files):
-    with zipfile.ZipFile(OUT / name, "w") as out:
+def zipped(archive, files):
+    with zipfile.ZipFile(archive, "w") as out:
         for filename, original in sorted(files.items()):
             assert not filename.startswith("/") and ".." not in filename
             out.writestr(
@@ -168,11 +152,11 @@ def zipped(name, files):
                 compress_type=zipfile.ZIP_DEFLATED,
                 compresslevel=9,
             )
-    with zipfile.ZipFile(OUT / name) as z:
+    with zipfile.ZipFile(archive) as z:
         assert z.testzip() is None and set(z.namelist()) == set(files)
         for key, path in files.items():
             assert z.read(key) == path.read_bytes()
-    print("PASS", name, len(files), "files")
+    print("PASS", archive.name, len(files), "files")
 
 
 def checksums(directory, names):
@@ -185,44 +169,49 @@ def checksums(directory, names):
     )
 
 
-def release_files(names):
-    # Only deliver the verified archives. Never copy the shared developer directory.
-    RELEASE.mkdir(parents=True, exist_ok=True)
-    extra = {p.name for p in RELEASE.iterdir()} - set(names) - {"SHA256SUMS"}
+def publish(stage, destination, names):
+    # Only promote the verified files. Staging inputs disappear with the temporary directory.
+    destination.mkdir(parents=True, exist_ok=True)
+    extra = {p.name for p in destination.iterdir()} - set(names) - {"SHA256SUMS"}
     if extra:
-        raise SystemExit(f"Unexpected files in {RELEASE}: {sorted(extra)}")
-    with TemporaryDirectory(dir=RELEASE.parent) as temp:
-        stage = Path(temp)
-        for name in names:
-            shutil.copyfile(OUT / name, stage / name)
-            assert (stage / name).read_bytes() == (OUT / name).read_bytes()
-        checksums(stage, names)
-        for name in [*names, "SHA256SUMS"]:
-            (stage / name).replace(RELEASE / name)
-    print(f"Ready: {RELEASE.relative_to(ROOT)}")
+        raise SystemExit(f"Unexpected files in {destination}: {sorted(extra)}")
+    checksums(stage, names)
+    for name in [*names, "SHA256SUMS"]:
+        (stage / name).replace(destination / name)
+    print(f"Ready: {destination.relative_to(ROOT)}")
 
 
-def desktop_files():
+def desktop_files(out):
     # Preserve running Windows instances mapped from an earlier WSL build.
-    staged = OUT / "VRCQ.exe.new"
+    staged = out / "VRCQ.exe.new"
     shutil.copyfile(EXE, staged)
-    staged.replace(OUT / "VRCQ.exe")
+    staged.replace(out / "VRCQ.exe")
+    shutil.copyfile(ROOT / "LICENSE", out / "LICENSE.txt")
+    (out / "ThirdPartyNotices.txt").write_text(
+        notices.render(), encoding="utf-8", newline="\n"
+    )
     guide = (ROOT / "docs/Start.txt").read_text(encoding="utf-8")
     assert guide.startswith("VRCQ ")
-    (OUT / "Start.txt").write_text(
+    (out / "Start.txt").write_text(
         guide.replace("VRCQ", f"VRCQ {VERSION}", 1), encoding="utf-8", newline="\n"
     )
     for relative in DESKTOP_FILES:
-        (OUT / relative).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(ROOT / relative, OUT / relative)
+        (out / relative).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / relative, out / relative)
     return {
-        x: OUT / x
-        for x in ("VRCQ.exe", "ThirdPartyNotices.txt", "Start.txt", *DESKTOP_FILES)
+        x: out / x
+        for x in (
+            "VRCQ.exe",
+            "LICENSE.txt",
+            "ThirdPartyNotices.txt",
+            "Start.txt",
+            *DESKTOP_FILES,
+        )
     }
 
 
-def desktop_profiles():
-    (OUT / "Manifests").mkdir(exist_ok=True)
+def desktop_profiles(out):
+    (out / "Manifests").mkdir(exist_ok=True)
     profiles = {}
     for name in PROFILES:
         source = ROOT / "examples" / name
@@ -232,58 +221,66 @@ def desktop_profiles():
         if name == "Longrun.vrcq.json":
             assert manifest["bindings"]["LR_Desktop"]["pulses"]
         relative = "Manifests/" + name
-        shutil.copyfile(source, OUT / relative)
-        shutil.copyfile(source, OUT / name)
-        profiles[relative] = OUT / relative
+        shutil.copyfile(source, out / relative)
+        profiles[relative] = out / relative
     return profiles
 
 
-def main():
-    if sys.argv[1:] not in ([], ["--installer"]):
-        raise SystemExit("usage: package.py [--installer]")
-    validate_build()
-    OUT.mkdir(parents=True, exist_ok=True)
-    subprocess.run([sys.executable, ROOT / "tools/notices.py"], check=True)
-    base = desktop_files()
-    profiles = desktop_profiles()
-    unity = unity_files(BRIDGE, UNITY_ASSETS)
+def package_archives(stage, signed):
+    base = desktop_files(stage)
+    profiles = desktop_profiles(stage)
     unitypackage(
-        "VRCQ-Unity.unitypackage",
-        unity,
-        "Assets/VRCQ",
-        "53744a5b5aaf4731b95854c5589fd42e",
-    )
-    unitypackage(
-        "VRCQ-Emotes.unitypackage",
-        unity_files(ROOT / "examples/Unity", EMOTES),
+        stage / "VRCQ-Emotes.unitypackage",
+        unity_files(
+            ROOT / "examples/Unity", EMOTES, license_meta="emotes-license.meta"
+        ),
         "Assets/VRCQ-Emotes",
         "fac21b2d4c2b4fad8bfc8aa973034849",
     )
-    vpm_name = f"{VPM['name']}-{VERSION}.zip"
-    vpm = {**unity, **unity_files(BRIDGE, ("package.json",))}
-    zipped(vpm_name, vpm)
-    zipped("VRCQ-Windows.zip", base)
-    local_package = {f"VPM/{VPM['name']}/{path}": p for path, p in vpm.items()}
-    zipped("VRCQ.zip", {**base, **profiles, **local_package})
+    zipped(stage / "VRCQ-Windows.zip", base)
+    zipped(stage / "VRCQ.zip", {**base, **profiles})
     archives = [
         "VRCQ.zip",
         "VRCQ-Windows.zip",
-        "VRCQ-Unity.unitypackage",
         "VRCQ-Emotes.unitypackage",
-        vpm_name,
     ]
-    signed = "--installer" in sys.argv
     if signed:
         # Select the icon used by this executable even with multiple Cargo profiles.
         binary = EXE.read_bytes()
         icons = (EXE.parent / "build").glob("vrcq-*/out/app.ico")
         icon = next(p for p in icons if p.read_bytes()[22:] in binary)
-        archives.extend(installer.build(OUT, VERSION, icon))
-    checksums(OUT, [*archives, *base, *profiles, *PROFILES])
-    if not signed and (RELEASE / installer.SETUP).exists():
-        print(f"Local ZIPs: {OUT}. Kept existing signed release.")
-    else:
-        release_files(archives)
+        archives.extend(installer.build(stage, VERSION, icon))
+        subprocess.run(
+            [
+                "cargo",
+                "test",
+                "--locked",
+                "--offline",
+                "--bin",
+                "vrcq",
+                "update::tests::signed_distribution",
+            ],
+            cwd=ROOT,
+            env={**os.environ, "VRCQ_TEST_RELEASE": str(stage)},
+            check=True,
+        )
+    publish(stage, RELEASE if signed else ARCHIVES, archives)
+
+
+def main():
+    args = sys.argv[1:]
+    if args not in ([], ["--archives"], ["--installer"]):
+        raise SystemExit("usage: package.py [--archives|--installer]")
+    validate_build()
+    if not args:
+        DESKTOP.mkdir(parents=True, exist_ok=True)
+        base = desktop_files(DESKTOP)
+        profiles = desktop_profiles(DESKTOP)
+        checksums(DESKTOP, [*base, *profiles])
+        print(f"Ready: {DESKTOP.relative_to(ROOT)}")
+        return
+    with TemporaryDirectory(dir=BUILD / "work") as temp:
+        package_archives(Path(temp), signed=args == ["--installer"])
 
 
 if __name__ == "__main__":

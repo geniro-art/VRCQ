@@ -360,6 +360,43 @@ fn timed_view_movement_tracking_chat_and_local_takeover() {
 }
 
 #[test]
+fn camera_releases_remote_gimmicks_and_rejects_new_presses() {
+    let app = App::new();
+    let tools = app.tools();
+    let bloom = tool(&tools, "pick_up_flower");
+    let light = tool(&tools, "lantern_light");
+    let path = "/avatar/parameters/LastnoteBloomMouseDown";
+    app.ok(bloom, json!({"duration_ms":3000}));
+    app.expect(path, &[Bool(true)]);
+    app.send("/usercamera/Mode", Int(1));
+    app.expect(path, &[Bool(false)]);
+    let state = app.ok("vrc_state", json!({}));
+    assert_eq!(state["cameraOpen"], true);
+    assert_eq!(state["mcpHeld"], json!([]));
+    for (name, args) in [(bloom, json!({})), (light, json!({"value":true}))] {
+        let reply = app.call(name, args);
+        assert_eq!(reply["result"]["isError"], true, "{reply}");
+    }
+    app.ui(json!({"op":"pauseGimmicksWithCamera","value":false}));
+    let state = app.ok("vrc_state", json!({}));
+    assert_eq!(state["cameraOpen"], true);
+    assert_eq!(state["gimmicksPausedByCamera"], false);
+    app.ok(bloom, json!({"duration_ms":3000}));
+    app.expect(path, &[Bool(true)]);
+    app.ui(json!({"op":"pauseGimmicksWithCamera","value":true}));
+    app.expect(path, &[Bool(false)]);
+    assert_eq!(
+        app.ok("vrc_state", json!({}))["gimmicksPausedByCamera"],
+        true
+    );
+    app.send("/usercamera/Mode", Int(0));
+    app.rt.lock().unwrap().tick();
+    assert_eq!(app.ok("vrc_state", json!({}))["cameraOpen"], false);
+    app.ok(light, json!({"value":true}));
+    app.expect("/avatar/parameters/Lantern/Light", &[Bool(true)]);
+}
+
+#[test]
 fn avatar_tools_state_stream_and_stale_calls() {
     let app = App::new();
     let mut changes = app.stream("/mcp");

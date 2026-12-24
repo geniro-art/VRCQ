@@ -3,8 +3,8 @@ type Scalar = boolean | number
 type StartupMode = 'off' | 'ui' | 'background'
 interface Appearance {
   theme:'system'|'light'|'dark'
-  colors:'vrcq'|'neon'|'classic'|'catppuccin'|'everforest'|'gruvbox'|'kanagawa'|'rose-pine'|'solarized'|'tokyo-night'|'mono'|'high-contrast'
-  accent:'' | `#${string}`
+  palette:'vrcq'|'neon'|'classic'|'catppuccin'|'everforest'|'gruvbox'|'kanagawa'|'rose-pine'|'solarized'|'tokyo-night'|'mono'|'high-contrast'
+  accent:'' | 'gaming' | `#${string}`
   style:'default'|'sharp'|'round'
   effects:'none'|'liquid-glass'|'glass'|'mica'|'transparent'|'wave'|'crt'
 }
@@ -42,10 +42,21 @@ interface ActiveControl {
   armed: boolean
   longrun: boolean
 }
+interface LaunchProfile {
+  id: number
+  name: string
+  desktop: boolean
+}
 interface Preferences {
   locale: Locale | ''
+  focusKey: string
   input: boolean
   osc: boolean
+  oscTargets: number[]
+  launchProfiles: LaunchProfile[]
+  streamOutput: boolean
+  pauseGimmicksWithCamera: boolean
+  cameraPreview: {edge:number;fps:number}
   mcp: boolean
   hotReload: boolean
   appearance: Appearance
@@ -76,26 +87,59 @@ interface Timeline {
 }
 interface PreviewReply {
   image?: string
+  width?: number
+  height?: number
+  previewWidth?: number
+  previewHeight?: number
+}
+interface ExpressionItem {
+  label:string
+  kind:'QuickActions'|'SubMenu'|'Toggle'|'Button'|'RadialPuppet'|'TwoAxisPuppet'|'FourAxisPuppet'|'ShapeKey'
+  enabled:boolean
+  on:boolean
+  open:boolean
+  branch:boolean
+  children:number|null
+  icon:number|null
+  labels:string[]
+  axes:{axis:number;min:number;integer:boolean;enabled:boolean;value:number|null}[]
+}
+interface ExpressionMenu {
+  revision:number
+  levels:ExpressionItem[][]
+  icons?:Record<number,string>
 }
 interface UiState {
   config: Preferences
   generation: number
   active: ActiveControl[]
   connected: boolean
+  sourceProfile: number
+  connectedProfiles: number[]
+  runningProfiles?: number[]
+  startingProfiles?: number[]
+  loadingProfiles?: number[]
+  windowSlot?: number
   paused: boolean
   avatar: string
   params: Record<string, Scalar>
   held: string[]
   floats: string[]
+  hasExpressions: boolean
+  expressionMenu?: ExpressionMenu
   axes: string[]
   buttons: string[]
   trackers: string[]
   eyes: [string,string[]][]
-  eyeHeight: {metres:number|null; min:number|null; max:number|null}
+  eyeHeight: {metres:number|null; min:number|null; max:number|null; adjustable:boolean; defaultMetres:number|null}
   longrunEnabled: boolean
+  cameraOpen: boolean
+  gimmicksPausedByCamera: boolean
+  micMuted: boolean|null
+  afk: boolean|null
   camera?: Record<string, CameraControl>
   timeline: Timeline
-  window?: {pinned: boolean; maximized: boolean; backdrop?: boolean}
+  window?: {pinned: boolean; maximized: boolean; backdrop?: boolean; focusBlocked?: boolean}
   hotReload: {status: string; code?: string; version?: number; linked?: boolean; transient?: boolean}
   simulation: boolean
   startupModes: Record<'unity'|'vrchat', StartupMode>

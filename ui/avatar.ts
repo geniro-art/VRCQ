@@ -3,6 +3,11 @@
 let filter=''
 const textBox = () => $<HTMLTextAreaElement>('#text')
 
+function addParameter(name:string){
+ const label=t('追加','Add')
+ return btn('param',icon('add',15)+label,'',`data-name="${esc(name)}" aria-label="${label} · ${esc(name)}"`)
+}
+
 function showParams(){
  const query=filter.toLowerCase()
  const list=Object.entries(state.params).filter(([name])=>name.toLowerCase().includes(query))
@@ -13,8 +18,7 @@ function showParams(){
  el.dataset.version=key
  const rows=visible.map(([name,value])=>{
    const type=typeof value==='boolean'?'Bool':state.floats.includes(name)?'Float':'Int'
-   const add=btn('param',icon('add',15)+t('追加','Add'),'',`data-name="${esc(name)}"`)
-   return `<div class="entry"><b class="grow mono">${esc(name)}</b>${pill(type)}<code>${esc(shortVal(value))}</code>${add}</div>`
+   return `<div class="entry"><b class="grow mono">${esc(name)}</b>${pill(type)}<code>${esc(shortVal(value))}</code>${addParameter(name)}</div>`
  })
  if(!rows.length)rows.push(`<p class="padded">${t('該当するパラメーターがありません','No matching parameters')}</p>`)
  if(list.length>visible.length)rows.push(`<p class="padded">${visible.length} / ${list.length}</p>`)
@@ -49,20 +53,16 @@ function chat(){
    </div>
  </div>`
 }
-const vectors=new Map<string,string>()
-function vectorRow(path:string,label:string,count:number,example=Array(count).fill('0').join(', ')){
- const send=t('送信','Send')
- return `<div class="entry vector">
-   <label title="${path}"><span>${label}</span><input data-path="${path}" data-count="${count}" placeholder="${example}" value="${esc(vectors.get(path))}"></label>
-   ${btn('vector',send,'',`aria-label="${label} ${send}"`)}</div>`
-}
 function inputButtons(){
  const remaining=new Set(state.buttons)
  const hold=(name:string,label:string,symbol:SymbolName|''='',cls='',side='')=>{
    if(!remaining.delete(name))return ''
-   const text=(symbol?icon(symbol,16):'')+esc(label)
+   const text=(symbol?icon(symbol,16):'')+(name==='Voice'?`<span id="voiceLabel">${esc(label)}</span>`:esc(label))
    const accessible=side?`aria-label="${esc(side+' · '+label)}"`:''
-   return btn('',text,cls,`data-hold="button:${esc(name)}" title="/input/${esc(name)}" ${accessible}`)
+   const hint=name==='Voice'?t('VRChatの設定に応じて、クリックで切り替え、または押している間だけ通話します。','Click to toggle or hold to talk, depending on your VRChat settings.'):
+     name==='ToggleSitStand'?t('VRの座位・立位を切り替えます。ワールドの椅子に座る操作には使えません。','Switch seated and standing play in VR. This does not enter a chair in a world.'):
+     name==='PanicButton'?t('セーフモードをオンにします。VRChatは状態を通知しないため、確認と解除はクイックメニューで行ってください。','Turns Safe Mode on. VRChat does not report its state, so check it or turn it off in the Quick Menu.'):''
+   return btn('',text,cls,`data-hold="button:${esc(name)}" title="${esc(hint?hint+'\n':'')}/input/${esc(name)}" ${accessible}`)
  }
  const side=(key:'Left'|'Right')=>{
    const ja=key==='Left'?'左':'右',en=key.toLowerCase()
@@ -78,13 +78,13 @@ function inputButtons(){
      ${hand('QuickMenuToggle',t('メニュー','Quick menu'))}
    </section>`
  }
- const utility=hold('AFKToggle','AFK','moon')+hold('PanicButton',t('セーフモード','Safe mode'),'shield')
+ const utility=hold('AFKToggle','AFK','moon')+hold('PanicButton',t('セーフモードをオン','Enable Safe Mode'),'shield')
  const pad=`<div class="panel input-pad">
    ${side('Left')}
    <section class="input-motion">
      <h3>${t('全身・移動','Motion')}</h3>
      ${hold('Voice',t('マイク','Voice'),'mic')}
-     ${hold('ToggleSitStand',t('座る・立つ','Sit / stand'))}
+     ${hold('ToggleSitStand',t('座位・立位（VR）','Sit / stand (VR)'))}
      <div class="input-body">
        ${hold('Run',t('走る','Run'))}
        ${hold('Jump',t('ジャンプ','Jump'))}
@@ -102,7 +102,23 @@ function inputButtons(){
  const extra=[...remaining].map(name=>hold(name,name.replace(/([a-z])([A-Z])/g,'$1 $2'))).join('')
  return {pad:pad+(extra?`<div class="pads">${extra}</div>`:''),utility}
 }
-const closedInputGroups=new Set<string>()
+function paintMicrophone(){
+ const label=$('#voiceLabel')
+ if(!label)return
+ const muted=state.micMuted
+ const text=muted===true?t('マイク ミュート','Mic muted'):muted===false?t('マイク ON','Mic on'):t('マイク','Voice')
+ if(label.textContent!==text)label.textContent=text
+ const button=label.parentElement!
+ if(typeof muted==='boolean')button.setAttribute('aria-pressed',String(!muted))
+ else button.removeAttribute('aria-pressed')
+}
+// VRChat owns this state. A click only asks it to toggle, and the button
+// changes once the avatar reports the result.
+function paintAfk(){
+ const button=$('[data-hold="button:AFKToggle"]')
+ if(typeof state.afk==='boolean')button?.setAttribute('aria-pressed',String(state.afk))
+ else button?.removeAttribute('aria-pressed')
+}
 let heightTimer:number|undefined
 function heightControl(){
  const label=t('アバターの身長','Avatar height')
@@ -113,6 +129,15 @@ function heightControl(){
     <input id="heightValue" type="number" min="0.1" max="100" step="any" required aria-label="${title}">
     <span>m</span>
  </div>`
+}
+
+function heightResetButton(){
+ const label=t('身長をリセット','Reset Height')
+ return btn('heightReset',icon('reset',16),'ghost height-reset',`disabled title="${label}" aria-label="${label}"`)
+}
+function paintHeightReset(){
+ const {adjustable,defaultMetres}=state.eyeHeight
+ $<HTMLButtonElement>('[data-action=heightReset]').disabled=state.paused||!state.config.osc||!adjustable||defaultMetres==null
 }
 
 function paintHeight(){
@@ -139,48 +164,20 @@ function syncHeight(field:HTMLInputElement,generation:number){
  optimistic('eyeHeight','metres',metres,'direct',{name:'/avatar/eyeheight',value:[metres],generation}).catch(fail)
 }
 
-function inputs(){
+function avatarView(){
  const {pad,utility}=inputButtons()
- const trackers=state.trackers.map(n=>{
-   const label=n==='head'?t('頭','Head'):t('トラッカー ','Tracker ')+n
-   const base='/tracking/trackers/'+n
-   return vectorRow(base+'/position',label+t(' 位置 (m)',' position (m)'),3)+
-     vectorRow(base+'/rotation',label+t(' 回転 (°)',' rotation (°)'),3)
- }).join('')
- const groups=[
-   ['axes',t('軸','Axes'),state.axes.map(n=>`<label class="entry axis-row" title="/input/${n}"><span>${n}</span>−1<input type="range" min="-1" max="1" value="0" step="0.01" data-axis="${n}">1</label>`).join('')],
-   ['eyes',t('目線','Eyes'),state.eyes.map(([name,fields])=>vectorRow('/tracking/eye/'+name,name,fields.length)).join('')],
-   ['trackers',t('トラッカー','Trackers'),trackers]
- ]
  return `${pad}
- <div class="panel input-utility">${utility}${heightControl()}</div>
+ <div class="panel input-utility">${utility}${heightControl()}${heightResetButton()}</div>
  ${chat()}
- <div class="input-options">
-   ${groups.map(([id,label,body])=>{
-     const open=!closedInputGroups.has(id)
-     return `<section class="panel input-column">
-       ${btn('inputGroup:'+id,label+icon('down',14),'ghost',`aria-expanded="${open}" aria-controls="input-${id}"`)}
-       <div class="input-fields" id="input-${id}" ${open?'':'hidden'}>${body}</div>
-     </section>`
-   }).join('')}
- </div>`
+ ${trackingControls()}`
 }
 
-function avatarView(){
- const title=t('パラメーター','Parameters')
- return `${inputs()}
-   <section class="avatar-params stack">
+function parametersView(){
+ const title=t('パラメータ','Parameters')
+ return `<section class="avatar-params stack">
      ${section(title,`<input id="filter" type="search" aria-label="${title}" value="${esc(filter)}" placeholder="${t('名前で検索','Search by name')}">`)}
      <div class="panel" id="params"></div>
    </section>`
-}
-
-function toggleInputGroup(id:string,button:HTMLButtonElement){
- const fields=$('#input-'+id)
- fields.hidden=!fields.hidden
- if(fields.hidden)closedInputGroups.add(id)
- else closedInputGroups.delete(id)
- button.setAttribute('aria-expanded',String(!fields.hidden))
 }
 
 async function sendChat(immediate:boolean){
@@ -188,14 +185,6 @@ async function sendChat(immediate:boolean){
  const value=textBox().value
  await send('chat',{value,immediate,sound:input('sound').checked},t('送信しました','Sent'))
  if(textBox()?.value===value)textBox().value=''
-}
-
-function sendVector(b:HTMLButtonElement){
- const field=b.closest('.vector')!.querySelector('input')!
- const {path,count}=field.dataset
- const v=field.value.trim().split(/[\s,]+/)
- if(v.length!==Number(count)||v.some(x=>!x||!Number.isFinite(+x)))throw new Error(t('数値を '+count+' 個入力してください','Expected '+count+' numeric value(s)'))
- return send('direct',{name:path,value:v.map(Number)},t('送信しました','Sent'))
 }
 
 function avatarChange(b:HTMLInputElement|HTMLSelectElement){
@@ -227,5 +216,5 @@ function avatarInput(b:HTMLInputElement){
    heightTimer=setTimeout(()=>syncHeight(b,generation),300)
    paintHeight()
  }
- if(b.dataset.path)vectors.set(b.dataset.path,b.value)
+ if(b.dataset.path)trackingInput(b)
 }

@@ -1,22 +1,20 @@
 //! One owner for UI, keyboard and MCP inputs. The OSC worker drains MCP requests.
 use crate::{
-    engine::Engine,
+    engine::{
+        Engine,
+        links::{Links, Locator},
+    },
     hot_reload::HotReload,
     mcp::Server,
     model::Res,
-    query::{Query, Update},
 };
 use serde_json::{Value, json};
-use std::{
-    path::PathBuf,
-    time::{Duration, Instant},
-};
+use std::path::PathBuf;
 pub struct Runtime {
     pub engine: Engine,
     hot_reload: HotReload,
-    pub locate_vrchat: Option<fn() -> Option<u16>>,
-    query: Option<Query>,
-    retry: Option<Instant>,
+    pub locate_vrchat: Option<Locator>,
+    links: Links,
     mcp: Option<Server>,
     mcp_error: String,
 }
@@ -26,14 +24,13 @@ impl Runtime {
             engine: Engine::new(root, simulation)?,
             hot_reload: HotReload::default(),
             locate_vrchat: None,
-            query: None,
-            retry: None,
+            links: Links::default(),
             mcp: None,
             mcp_error: String::new(),
         })
     }
     pub fn tick(&mut self) {
-        self.tick_osc();
+        self.links.tick(&mut self.engine, self.locate_vrchat);
         self.hot_reload.tick(&mut self.engine);
         self.engine.tick_studio();
         let port = self.engine.mcp_config().map(|(port, _)| port);
@@ -51,71 +48,15 @@ impl Runtime {
             server.tick(&mut self.engine);
         }
     }
-    fn tick_osc(&mut self) {
-        let e = &mut self.engine;
-        if e.receive_port() == 0 {
-            self.query = None;
-        }
-        if !e.wants_osc() {
-            if e.receive_port() != 0 {
-                e.stop();
-                self.query = None;
-            }
-            self.retry = None;
-            return;
-        }
-        if e.receive_port() == 0
-            && self
-                .retry
-                .is_none_or(|t| t.elapsed() > Duration::from_secs(5))
-        {
-            if let Err(err) = e.connect() {
-                e.discovery_error = err;
-                self.retry = Some(Instant::now());
-                return;
-            }
-            if !e.simulation
-                && e.automatic_port()
-                && let Some(locator) = self.locate_vrchat
-            {
-                match Query::start(e.receive_port(), locator) {
-                    Ok(q) => self.query = Some(q),
-                    Err(err) => e.discovery_error = err,
-                }
-            }
-        }
-        let rx = e.received_count();
-        e.tick();
-        if let Some(q) = &self.query {
-            if e.received_count() != rx {
-                q.received_osc();
-            }
-            if std::mem::take(&mut e.refresh) {
-                q.refresh()
-            }
-            while let Some(u) = q.poll() {
-                match u {
-                    Update::Connected {
-                        port,
-                        avatar,
-                        params,
-                        access,
-                    } => e.discovered_tree(port, avatar, params, access),
-                    Update::Disconnected => e.disconnected(),
-                    Update::Warning(w) => e.discovery_error = w,
-                }
-            }
-        }
-    }
     pub fn tick_shutdown(&mut self) {
         self.mcp = None;
         self.engine.stop();
-        self.query = None;
+        self.links = Links::default();
     }
     pub fn request(&mut self, cmd: &Value) -> Value {
         let result = match cmd["op"].as_str() {
-            Some(op @ ("linkCloud" | "openCloud" | "unlinkCloud")) => {
-                self.hot_reload.account(op, &self.engine)
+            Some("linkCloud" | "openCloud" | "unlinkCloud") => {
+                self.hot_reload.account(cmd, &self.engine)
             }
             Some("reloadAvatar") => self
                 .engine
@@ -130,13 +71,14 @@ impl Runtime {
         match result {
             Ok(mut data) => {
                 if cmd["op"] == "state" {
+                    data["connectedProfiles"] = json!(self.links.connected(&self.engine));
+                    data["loadingProfiles"] = json!(self.links.loading());
                     data["hotReload"] = self.hot_reload.state(&self.engine);
                     data["mcpRunning"] = json!(self.mcp.is_some());
                     data["mcpToolCount"] = json!(self.mcp.as_ref().map_or(0, Server::tool_count));
                     data["mcpError"] = json!(self.mcp_error);
                     if cmd["monitor"] == true {
-                        let (requests, trees) =
-                            self.query.as_ref().map(Query::counts).unwrap_or_default();
+                        let (requests, trees) = self.links.counts();
                         data["queryRequests"] = json!(requests);
                         data["queryTrees"] = json!(trees);
                     }

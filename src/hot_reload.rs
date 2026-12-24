@@ -3,6 +3,8 @@
 mod api;
 #[cfg(any(windows, test))]
 mod pipeline;
+#[cfg(any(windows, test))]
+mod session;
 #[cfg(windows)]
 mod windows;
 
@@ -62,11 +64,11 @@ impl HotReload {
         Ok(())
     }
 
-    pub fn account(&mut self, op: &str, engine: &Engine) -> Res<Value> {
-        if engine.simulation || !cfg!(windows) || !engine.hot_reload_enabled() {
+    pub fn account(&mut self, cmd: &Value, engine: &Engine) -> Res<Value> {
+        if engine.simulation || !cfg!(windows) {
             return Err("VRChat linking unavailable".into());
         }
-        match op {
+        match cmd["op"].as_str().unwrap_or_default() {
             "linkCloud"
                 if self.session.is_none() && self.device.is_none() && self.job.is_none() =>
             {
@@ -75,6 +77,7 @@ impl HotReload {
                 }
                 self.error = None;
                 self.start(Request::Link)?;
+                self.transient = cmd["remember"] == false;
             }
             "openCloud" => {
                 let device = self
@@ -91,7 +94,10 @@ impl HotReload {
             }
             "unlinkCloud" => {
                 #[cfg(windows)]
-                if self.session.is_some() && !windows::forget() {
+                if self.session.is_some()
+                    && !self.transient
+                    && !windows::forget(engine.profile_dir())
+                {
                     return Err("Could not clear VRCQ session".into());
                 }
                 self.session = None;
@@ -121,21 +127,13 @@ impl HotReload {
     }
 
     pub fn tick(&mut self, e: &mut Engine) {
-        if !e.hot_reload_enabled() {
-            if self.initialized {
-                self.reset();
-                self.initialized = false;
-                self.session = None;
-            }
-            return;
-        }
         if e.simulation || !cfg!(windows) {
             return;
         }
         if !self.initialized {
             #[cfg(windows)]
             {
-                self.session = windows::load();
+                self.session = windows::load(e.profile_dir());
             }
             self.initialized = true;
         }
@@ -216,7 +214,8 @@ impl HotReload {
     }
 
     fn track(&mut self, e: &Engine) {
-        let target = e.reload_target();
+        // The account and browser approval outlive the optional avatar watch.
+        let target = e.reload_target().filter(|_| e.hot_reload_enabled());
         if self.watch.as_ref().map(|w| (w.id.as_str(), w.epoch)) == target {
             return;
         }
@@ -251,10 +250,11 @@ impl HotReload {
                 match error {
                     Error::Session => {
                         #[cfg(windows)]
-                        if self.session.is_some() {
-                            windows::forget();
+                        if self.session.is_some() && !self.transient && !e.simulation {
+                            windows::forget(e.profile_dir());
                         }
                         self.session = None;
+                        self.transient = false;
                         self.reset();
                     }
                     Error::Network | Error::Limited(_) => {
@@ -285,8 +285,8 @@ impl HotReload {
             Reply::Linked(auth) => {
                 self.reset();
                 #[cfg(windows)]
-                {
-                    self.transient = !windows::save(&auth);
+                if !self.transient && !e.simulation {
+                    self.transient = !windows::save(e.profile_dir(), &auth);
                 }
                 self.session = Some(auth);
                 self.track(e);
@@ -346,9 +346,7 @@ impl HotReload {
 
     pub fn state(&self, e: &Engine) -> Value {
         let w = self.watch.as_ref();
-        let status = if !e.hot_reload_enabled() {
-            "off"
-        } else if e.simulation || !cfg!(windows) {
+        let status = if e.simulation || !cfg!(windows) {
             "preview"
         } else if let Some(err) = &self.error {
             match err {
@@ -367,6 +365,8 @@ impl HotReload {
             "checking"
         } else if self.session.is_none() {
             "unlinked"
+        } else if !e.hot_reload_enabled() {
+            "linked"
         } else if let Some(w) = w {
             if w.sent {
                 "sent"
@@ -381,7 +381,7 @@ impl HotReload {
             "idle"
         };
         json!({
-            "status":status,"linked":self.session.is_some(),"transient":self.transient,
+            "status":status,"linked":self.session.is_some(),"transient":self.session.is_some() && self.transient,
             "code":self.device.as_ref().map(|d| &d.user_code),
             "version":w.and_then(|w| w.build.as_ref()).map(|b| b.version),
         })

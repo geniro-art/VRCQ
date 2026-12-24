@@ -26,16 +26,15 @@ function updatePanel(){
     target?t('利用可能なバージョン','Available version')+' '+target:
     updateInfo?t('最新版です','Up to date'):''
   const apply=updateInfo?.portable?t('インストールして再起動','Install and restart'):t('更新して再起動','Update and restart')
-  return `<div class="panel">
-    <div class="setting">
-      <h3 class="grow">${esc($('#caption').title)}</h3>
-      ${btn('update:check',icon('sync')+t('更新を確認','Check for updates'),'',updateProgress?'disabled':'')}
-    </div>
-    <div class="setting" role="status">
-      <span class="grow">${esc(message)}</span>
-      ${target?btn('update:apply',apply,'primary',updateProgress||shotBusy()?'disabled':''):''}
-    </div>
-  </div>${target?`<p class="muted">${updateInfo?.portable?t('スタートメニューに新版を追加します。現在のフォルダーは残ります。','Installs to the Start menu and keeps the current folder.'):t('VRCQ を開き直します。MCP は一時的に切断されます。','VRCQ will reopen. MCP will briefly disconnect.')}</p>`:''}`
+  return `<div class="setting" id="updates">
+    ${icon('sync',24)}
+    <h3>${esc($('#caption').title)}</h3>
+    <span class="grow" role="status">${esc(message)}</span>
+    ${btn('update:check',t('更新を確認','Check for updates'),'',updateProgress?'disabled':'')}
+  </div>${target?`<div class="setting">
+    <p class="grow">${updateInfo?.portable?t('スタートメニューに新版を追加します。現在のフォルダーは残ります。','Installs to the Start menu and keeps the current folder.'):t('VRCQ を開き直します。MCP は一時的に切断されます。','VRCQ will reopen. MCP will briefly disconnect.')}</p>
+    ${btn('update:apply',apply,'primary',updateProgress||shotBusy()?'disabled':'')}
+  </div>`:''}`
 }
 async function checkUpdate(apply=false){
   if(updateProgress)return
@@ -52,6 +51,6 @@ async function checkUpdate(apply=false){
     updateInfo=undefined
   }finally{
     updateProgress=''
-    if(tab==='updates')render(true)
+    if(tab==='general')render(true)
   }
 }

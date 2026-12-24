@@ -15,13 +15,14 @@
           tab = restore.tab
           filter = restore.filter
           sessionStorage.removeItem('preview')
-        } else if (['deck','avatar','parameters','input','chat','reload','camera','capture','lens','timeline','general','appearance','advanced','updates'].includes(initial)) {
+        } else if (['deck','expressions','avatar','parameters','input','chat','updates','reload','camera','capture','lens','timeline','general','appearance','advanced'].includes(initial)) {
           tab = ['capture','lens','timeline'].includes(initial) ? 'camera' : initial
         }
-        if (['parameters','input','chat'].includes(tab)) tab = 'avatar'
+        if (['input','chat'].includes(tab)) tab = 'avatar'
+        if (['updates','reload'].includes(tab)) tab = 'general'
         // The initial poll was constructed before the URL or saved page was applied.
         if (request.op === 'state') {
-          body = JSON.stringify({...request, camera:needsCameraState(tab), monitor:tab==='advanced'})
+          body = JSON.stringify({...request, camera:needsCameraState(tab), monitor:tab==='advanced', expressions:tab==='expressions'})
         }
       }
       // Keep presses and releases ordered like the WebView IPC queue.
@@ -29,8 +30,8 @@
         const response = await fetch('/ipc', {method:'POST', body})
         if (!response.ok) throw new Error('Preview IPC ' + response.status)
         window.receive(request.id, await response.json())
-        if (request.id === 1 && !restore && (initial === 'parameters' || initial === 'chat')) {
-          requestAnimationFrame(() => document.querySelector(initial === 'chat' ? '.avatar-chat' : '.avatar-params')?.scrollIntoView())
+        if (request.id === 1 && !restore && initial === 'chat') {
+          requestAnimationFrame(() => document.querySelector('.avatar-chat')?.scrollIntoView())
         }
         if (request.id === 1 && restore) requestAnimationFrame(() => {
           document.querySelector('main')!.scrollTop = restore.top

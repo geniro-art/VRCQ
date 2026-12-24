@@ -12,7 +12,10 @@ fn build_ui(dir: &std::path::Path) {
         "pnpm-lock.yaml",
         "tsconfig.json",
         "ui/index.html",
+        "ui/installer/index.ts",
+        "ui/installer/types.d.ts",
         "ui/osc-guide.svg",
+        "ui/vrchat.png",
         "ui/style.css",
         "ui/types.d.ts",
         "ui/preview.ts",
@@ -50,6 +53,23 @@ fn main() {
     if env::var("TARGET").as_deref() != Ok("x86_64-pc-windows-msvc") {
         return;
     }
+    println!("cargo:rerun-if-changed=ui/installer/index.html");
+    println!("cargo:rerun-if-env-changed=VRCQ_INSTALLER_LICENSES");
+    let licenses = env::var("VRCQ_INSTALLER_LICENSES")
+        .map(|path| {
+            println!("cargo:rerun-if-changed={path}");
+            fs::read_to_string(path).unwrap()
+        })
+        .unwrap_or_default();
+    let installer = fs::read_to_string("ui/installer/index.html")
+        .unwrap()
+        .replace("/*LICENSES*/", &licenses)
+        .replace(
+            "/*CODE*/",
+            &fs::read_to_string("ui/dist/installer/index.js").unwrap(),
+        );
+    fs::write(dir.join("installer.html"), installer).unwrap();
+
     let mut ico = vec![0, 0, 1, 0, 1, 0, 64, 64, 0, 0, 1, 0, 32, 0];
     for n in [
         40u32 + 64 * 64 * 4 + 512,
@@ -77,8 +97,12 @@ fn main() {
     fs::write(dir.join("app.ico"), ico).unwrap();
     let version = env!("CARGO_PKG_VERSION");
     let quad = version.replace('.', ",") + ",0";
-    let rc = format!(
-        r#"1 ICON "app.ico"
+    for (bin, description, filename) in [
+        ("vrcq", "VRCQ", "VRCQ.exe"),
+        ("vrcq-installer", "VRCQ Installer", "VRCQ-Installer.exe"),
+    ] {
+        let rc = format!(
+            r#"1 ICON "app.ico"
 1 VERSIONINFO
 FILEVERSION {quad}
 PRODUCTVERSION {quad}
@@ -88,9 +112,9 @@ BEGIN
  BEGIN
   BLOCK "040904B0"
   BEGIN
-   VALUE "FileDescription", "VRCQ"
+   VALUE "FileDescription", "{description}"
    VALUE "FileVersion", "{version}"
-   VALUE "OriginalFilename", "VRCQ.exe"
+   VALUE "OriginalFilename", "{filename}"
    VALUE "ProductName", "VRCQ"
    VALUE "ProductVersion", "{version}"
   END
@@ -100,17 +124,20 @@ BEGIN
   VALUE "Translation", 0x0409, 1200
  END
 END"#
-    );
-    fs::write(dir.join("app.rc"), rc).unwrap();
-    let compiler = if cfg!(windows) { "rc.exe" } else { "llvm-rc" };
-    let status = Command::new(compiler)
-        .current_dir(&dir)
-        .args(["/fo", "app.res", "app.rc"])
-        .status()
-        .expect("Install Windows SDK rc or llvm-rc");
-    assert!(status.success());
-    println!(
-        "cargo:rustc-link-arg-bin=vrcq={}",
-        dir.join("app.res").display()
-    );
+        );
+        let input = format!("{bin}.rc");
+        let output = format!("{bin}.res");
+        fs::write(dir.join(&input), rc).unwrap();
+        let compiler = if cfg!(windows) { "rc.exe" } else { "llvm-rc" };
+        let status = Command::new(compiler)
+            .current_dir(&dir)
+            .args(["/fo", &output, &input])
+            .status()
+            .expect("Install Windows SDK rc or llvm-rc");
+        assert!(status.success());
+        println!(
+            "cargo:rustc-link-arg-bin={bin}={}",
+            dir.join(output).display()
+        );
+    }
 }

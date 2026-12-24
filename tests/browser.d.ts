@@ -5,7 +5,13 @@ declare const bridge: Bridge
 declare const busy: boolean
 declare const edits: Map<string, unknown>
 declare const preview: unknown
+declare function rpc(op:'state',data?:object):Promise<UiState>
+declare function rpc(op:'pause',data:{value:boolean}):Promise<unknown>
 declare function poll(): Promise<void>
+declare function paintQuickActions(): void
+declare function paintHeightReset(): void
+declare function paintPreview(): void
+declare function closePreview(): void
 declare function $(selector: string): HTMLElement
 interface Window {
   exchange(message: unknown): Promise<Reply>

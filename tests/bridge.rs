@@ -54,6 +54,25 @@ impl Drop for Dir {
 fn value(s: &str) -> Value {
     serde_json::from_str(s).unwrap()
 }
+
+#[test]
+fn installer_changes_only_the_language() {
+    let root = Dir::new();
+    let path = root.0.join("settings.json");
+    Config::set_language(&root.0, "ja").unwrap();
+    let config = Config::load(&root.0).unwrap();
+    assert_eq!(config.locale, "ja");
+    assert!(config.osc);
+    let mut settings = json!({"locale":"ja","hotReload":true,"otherVersion":{"keys":[1,2]}});
+    fs::write(&path, settings.to_string()).unwrap();
+    Config::set_language(&root.0, "en").unwrap();
+    settings["locale"] = json!("en");
+    assert_eq!(value(&fs::read_to_string(&path).unwrap()), settings);
+    assert!(Config::set_language(&root.0, "xx").is_err());
+    fs::write(&path, "{broken").unwrap();
+    assert!(Config::set_language(&root.0, "ja").is_err());
+    assert_eq!(fs::read_to_string(&path).unwrap(), "{broken");
+}
 struct Rig {
     rt: Runtime,
     peer: UdpSocket,
@@ -108,6 +127,919 @@ impl Rig {
         self.ok(json!({"op":"touch","generation":g,"index":i,"value":v}));
     }
 }
+
+fn menu_fixture() -> Value {
+    value(include_str!("../examples/preview/expressions.json"))
+}
+
+fn manifest_parts(doc: Value) -> std::collections::BTreeSet<std::string::String> {
+    use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
+    use flate2::{Compression, write::GzEncoder};
+    let mut zip = GzEncoder::new(Vec::new(), Compression::default());
+    serde_json::to_writer(&mut zip, &doc).unwrap();
+    let data = URL_SAFE_NO_PAD.encode(zip.finish().unwrap());
+    let count = data.len().div_ceil(208);
+    data.as_bytes()
+        .chunks(208)
+        .enumerate()
+        .map(|(i, chunk)| {
+            format!(
+                "VRCQ_M1_{i:04}_{count:04}_{}",
+                std::str::from_utf8(chunk).unwrap()
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn embedded_menu_and_presets_follow_the_live_avatar_without_local_exports() {
+    let mut r = Rig::new();
+    let port = r.peer.local_addr().unwrap().port();
+    let doc =
+        json!({"version":1,"avatar":AV,"manifests":[value(LANTERN)],"expressions":menu_fixture()});
+    let parts = manifest_parts(doc.clone());
+    assert!(parts.len() > 1);
+    let discover = |r: &mut Rig, id: &str, manifest| {
+        r.rt.engine.discovered_tree(
+            port,
+            Some(id.into()),
+            [("Expression".into(), json!(0))].into(),
+            vrcq::query::Access {
+                manifest,
+                writable: ["Expression".into()].into(),
+                ..Default::default()
+            },
+        );
+    };
+    discover(&mut r, AV, parts.clone());
+    assert_eq!(r.state()["unity"], json!(["Lantern"]));
+    assert_eq!(r.menu()["levels"][0][0]["label"], "表情");
+    assert_eq!(r.menu()["icons"]["0"], doc["expressions"]["icons"][0]);
+    r.click(&[0]);
+    assert_eq!(r.menu()["icons"]["1"], doc["expressions"]["icons"][1]);
+    discover(&mut r, AV, parts.clone());
+    assert_eq!(r.menu()["levels"][0][0]["open"], true);
+    assert!(!r.path.0.join("Expressions").exists());
+    assert!(!r.path.0.join("Avatars").exists());
+    r.path.export(AV, &[value(EMOTES)]);
+    r.menu_file(menu_fixture());
+    r.ok(json!({"op":"refresh"}));
+    assert_eq!(r.state()["unity"], json!(["Lantern"]));
+    let mut updated = doc.clone();
+    updated["expressions"]["menus"][0][0]["label"] = json!("変更");
+    updated["manifests"] = json!([]);
+    discover(&mut r, AV, manifest_parts(updated));
+    assert_eq!(r.menu()["levels"][0][0]["label"], "変更");
+    assert_eq!(r.state()["unity"], json!([]));
+    let mut missing = parts.clone();
+    missing.pop_first();
+    let mut damaged = parts.clone();
+    let last = damaged.pop_last().unwrap();
+    damaged.insert(format!("{}AAAA", &last[..last.len() - 4]));
+    let mut bad = doc.clone();
+    bad["manifests"][0]["controls"][0]["address"] = json!("/input/Jump");
+    for broken in [missing, damaged, manifest_parts(bad)] {
+        discover(&mut r, AV, broken);
+        assert!(r.menu().is_null());
+        assert_eq!(r.state()["unity"], json!([]));
+        assert_ne!(r.state()["errors"][1], "");
+    }
+    discover(&mut r, OTHER, parts);
+    assert!(r.menu().is_null());
+    let mut first = doc;
+    first["avatar"] = json!("");
+    first["expressions"]["avatar"] = json!("");
+    discover(&mut r, OTHER, manifest_parts(first));
+    assert_eq!(r.menu()["levels"][0][0]["label"], "表情");
+    discover(&mut r, AV, Default::default());
+    assert_eq!(r.state()["unity"], json!(["Emotes"]));
+    assert_eq!(r.menu()["levels"][0][0]["label"], "表情");
+}
+
+impl Rig {
+    fn menu_file(&self, menu: Value) {
+        write_json(
+            &self.path.0.join("Expressions"),
+            &format!("{AV}.json"),
+            &menu,
+            MAX_FILE,
+        )
+        .unwrap();
+    }
+    fn menu_avatar(&mut self, avatar: &str) {
+        self.rt.engine.discovered_tree(
+            self.peer.local_addr().unwrap().port(),
+            Some(avatar.into()),
+            [
+                ("Expression".into(), json!(0)),
+                ("Outfit/Jacket".into(), json!(false)),
+                ("FX/Sparkle".into(), json!(false)),
+                ("EyesMood".into(), json!(0.5)),
+                ("Face/X".into(), json!(0.0)),
+                ("Face/Y".into(), json!(0.0)),
+                ("Lost".into(), json!(false)),
+                ("LR_LeanLeft".into(), json!(false)),
+            ]
+            .into(),
+            vrcq::query::Access {
+                writable: [
+                    "Expression",
+                    "Outfit/Jacket",
+                    "FX/Sparkle",
+                    "EyesMood",
+                    "Face/X",
+                    "LR_LeanLeft",
+                ]
+                .map(str::to_owned)
+                .into(),
+                ..Default::default()
+            },
+        );
+    }
+    fn menu(&mut self) -> Value {
+        self.ok(json!({"op":"state","expressions":true}))["expressionMenu"].clone()
+    }
+    fn activate(&mut self, path: &[usize]) -> Value {
+        json!({"op":"expression","generation":self.state()["generation"],"path":path,"action":"activate"})
+    }
+    fn click(&mut self, path: &[usize]) {
+        let request = self.activate(path);
+        self.ok(request);
+    }
+    fn rejected(&mut self, request: Value) {
+        let count = self.state()["tx"].clone();
+        assert!(self.rt.request(&request)["error"].is_string(), "{request}");
+        assert_eq!(self.state()["tx"], count);
+    }
+}
+
+// Captured by tests/Editor/ExpressionProbe.cs in geniro-art/vrcq-for-unity
+// using a synthetic avatar, Modular Avatar 1.18.7 and VRCFury 1.1536.0.
+#[test]
+fn expressions_read_the_processed_unity_export_and_send_generated_addresses() {
+    let mut r = Rig::new();
+    let menu = value(include_str!("fixtures/processed-expressions.json"));
+    let fury = menu["menus"][1][0]["parameter"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    r.menu_file(menu);
+    r.rt.engine.discovered_tree(
+        r.peer.local_addr().unwrap().port(),
+        Some(AV.into()),
+        [("FinalMode".into(), json!(0)), (fury.clone(), json!(false))].into(),
+        vrcq::query::Access {
+            writable: ["FinalMode".into(), fury.clone()].into(),
+            ..Default::default()
+        },
+    );
+    assert_eq!(r.menu()["levels"][0][0]["label"], "MA test");
+    r.click(&[0]);
+    r.expect("/avatar/parameters/FinalMode", &[Int(7)]);
+    r.click(&[1]);
+    assert_eq!(r.menu()["levels"][1][0]["label"], "Fury test");
+    r.click(&[1, 0]);
+    r.expect(&format!("/avatar/parameters/{fury}"), &[Bool(true)]);
+}
+
+#[test]
+fn expressions_drive_only_visible_writable_shapes_and_restore_the_exported_default() {
+    let mut r = Rig::new();
+    r.menu_file(menu_fixture());
+    let local = "VRCQ_SK_L_0123456789abcdef";
+    let global = "VRCQ_SK_G_fedcba9876543210";
+    r.rt.engine.discovered_tree(
+        r.peer.local_addr().unwrap().port(),
+        Some(AV.into()),
+        [(local.into(), json!(0.25)), (global.into(), json!(0.0))].into(),
+        vrcq::query::Access {
+            writable: [local.into()].into(),
+            ..Default::default()
+        },
+    );
+    let generation = r.state()["generation"].clone();
+    let axis = |group: usize, value: f64| {
+        json!({"op":"expression","generation":generation,
+        "action":"axis","axis":0,"path":[group,0,0],"value":value})
+    };
+    let reset = json!({"op":"expression","generation":generation,"action":"reset","path":[4,0,0],"value":0.7});
+    r.rejected(axis(4, 0.7));
+    r.rejected(reset.clone());
+    r.ok(json!({"op":"expression","generation":generation,"action":"all","path":[]}));
+    assert_eq!(r.state()["tx"], 0);
+    r.rejected(axis(4, 1.01));
+    r.rejected(axis(4, -0.01));
+    r.rejected(axis(5, 0.2));
+    let click = r.activate(&[4, 0, 0]);
+    r.rejected(click);
+    r.ok(axis(4, 0.75));
+    r.expect(&format!("/avatar/parameters/{local}"), &[Float(0.75)]);
+    r.ok(reset.clone());
+    r.expect(&format!("/avatar/parameters/{local}"), &[Float(0.25)]);
+    r.click(&[4]);
+    r.rejected(reset);
+    for broken in [
+        json!({"axes":["EyesMood"]}),
+        json!({"value":2}),
+        json!({"parameter":"Expression"}),
+        json!({"axes":[]}),
+    ] {
+        let mut tree = menu_fixture();
+        let row = tree["menus"][7][0].as_object_mut().unwrap();
+        row.extend(broken.as_object().unwrap().clone());
+        r.menu_file(tree);
+        r.ok(json!({"op":"refresh"}));
+        assert_eq!(r.state()["hasExpressions"], false);
+    }
+}
+
+#[test]
+fn expressions_require_a_valid_link_and_visible_path_and_send_only_menu_values() {
+    let mut r = Rig::new();
+    r.menu_avatar(AV);
+    assert_eq!(r.state()["hasExpressions"], false);
+    assert!(r.menu().is_null());
+    let before = r.activate(&[0]);
+    r.rejected(before.clone());
+    r.menu_file(menu_fixture());
+    r.ok(json!({"op":"refresh"}));
+    r.rejected(before);
+    assert_eq!(r.state()["hasExpressions"], true);
+    assert_eq!(r.menu()["levels"][0][0]["label"], "表情");
+    for path in [&[0, 1][..], &[9], &[]] {
+        let request = r.activate(path);
+        r.rejected(request);
+    }
+    let generation = r.state()["generation"].clone();
+    r.rejected(json!({"op":"expression","name":"Expression","value":99,"generation":generation}));
+    r.click(&[0]);
+    let mut forged = r.activate(&[0, 1]);
+    forged["value"] = json!(99);
+    r.ok(forged);
+    r.expect("/avatar/parameters/Expression", &[Int(3)]);
+    assert_eq!(r.menu()["levels"][1][1]["on"], true);
+    r.click(&[0, 2]);
+    r.expect("/avatar/parameters/Expression", &[Int(7)]);
+    r.click(&[0, 2]);
+    r.expect("/avatar/parameters/Expression", &[Int(0)]);
+    r.receive("/avatar/parameters/Expression", Int(1));
+    assert_eq!(r.menu()["levels"][1][0]["on"], true);
+    let stale = r.activate(&[0, 0]);
+    r.menu_avatar(OTHER);
+    assert!(r.menu().is_null());
+    r.rejected(stale);
+}
+
+#[test]
+fn expressions_check_axes_and_release_gates_and_buttons() {
+    let mut r = Rig::new();
+    let mut tree = menu_fixture();
+    tree["menus"][0][0]["parameter"] = json!("Expression");
+    tree["menus"][0][0]["value"] = json!(5);
+    r.menu_file(tree);
+    r.menu_avatar(AV);
+    r.click(&[0]);
+    r.expect("/avatar/parameters/Expression", &[Int(5)]);
+    let generation = r.state()["generation"].clone();
+    let axis = |item: usize, i: usize, value: Value| {
+        json!({"op":"expression","action":"axis",
+        "generation":generation,"path":[0,item],"axis":i,"value":value})
+    };
+    r.rejected(axis(3, 0, json!(0.5)));
+    r.click(&[0, 3]);
+    for value in [json!(-0.1), json!(1.1), json!(true), json!(null)] {
+        r.rejected(axis(3, 0, value));
+    }
+    r.ok(axis(3, 0, json!(1)));
+    r.expect("/avatar/parameters/EyesMood", &[Float(1.)]);
+    r.click(&[0, 3]);
+    r.click(&[0, 4]);
+    r.rejected(axis(3, 0, json!(0.5)));
+    r.rejected(axis(4, 1, json!(0.5))); // read-only
+    r.rejected(axis(4, 2, json!(0.5))); // no such axis
+    r.ok(axis(4, 0, json!(-0.75)));
+    r.expect("/avatar/parameters/Face/X", &[Float(-0.75)]);
+    r.ok(json!({"op":"closeExpressions"}));
+    r.expect("/avatar/parameters/Expression", &[Int(0)]);
+    r.click(&[0]);
+    r.expect("/avatar/parameters/Expression", &[Int(5)]);
+    r.receive("/avatar/parameters/Expression", Int(7));
+    assert_eq!(r.menu()["levels"][0][0]["open"], false);
+    r.click(&[3]);
+    r.expect("/avatar/parameters/FX/Sparkle", &[Bool(true)]);
+    r.ok(json!({"op":"pause","value":true}));
+    r.expect("/avatar/parameters/FX/Sparkle", &[Bool(false)]);
+    let start = r.activate(&[3]);
+    r.rejected(start);
+}
+
+#[test]
+fn expressions_expand_siblings_without_sending_and_activate_only_the_used_branch() {
+    let mut r = Rig::new();
+    let mut tree = menu_fixture();
+    tree["menus"][0][0]["parameter"] = json!("Expression");
+    tree["menus"][0][0]["value"] = json!(5);
+    r.menu_file(tree);
+    r.menu_avatar(AV);
+    let generation = r.state()["generation"].clone();
+    let expand = |action: &str, path: &[usize]| json!({"op":"expression","action":action,"generation":generation,"path":path});
+    let axis = json!({"op":"expression","action":"axis","generation":generation,
+                     "path":[0,3],"axis":0,"value":0.25});
+    let tx = r.state()["tx"].clone();
+    for path in [&[0, 3][..], &[1, 1], &[3]] {
+        r.rejected(expand("all", path));
+    }
+    r.ok(expand("level", &[0]));
+    let menu = r.menu();
+    assert_eq!(menu["levels"].as_array().unwrap().len(), 2);
+    assert_eq!(menu["levels"][0][1]["open"], false);
+    assert_eq!(menu["levels"][1][3]["open"], false);
+    r.rejected(axis.clone());
+    r.ok(expand("all", &[1]));
+    let menu = r.menu();
+    assert_eq!(menu["levels"].as_array().unwrap().len(), 4);
+    assert_eq!(menu["levels"][0][1]["children"], 2);
+    assert_eq!(menu["levels"][1][3]["open"], false);
+    assert_eq!(menu["levels"][2][1]["open"], true);
+    assert_eq!(menu["levels"][3][1]["branch"], false); // back link
+    r.rejected(expand("all", &[1, 1, 1]));
+    r.ok(expand("level", &[0]));
+    assert_eq!(r.menu()["levels"][1][3]["open"], true);
+    assert_eq!(r.state()["tx"], tx);
+    r.ok(axis.clone());
+    r.expect("/avatar/parameters/Expression", &[Int(5)]);
+    r.expect("/avatar/parameters/EyesMood", &[Float(0.25)]);
+    r.ok(json!({"op":"blur"}));
+    r.expect("/avatar/parameters/Expression", &[Int(0)]);
+    assert_eq!(r.menu()["levels"][1][3]["open"], true);
+    r.ok(expand("collapse", &[1, 1]));
+    assert_eq!(r.menu()["levels"][0][0]["open"], true);
+    r.ok(expand("collapse", &[0]));
+    assert_eq!(r.menu()["levels"][0][1]["open"], true);
+    assert_eq!(r.menu()["levels"][0][0]["open"], false);
+    r.rejected(axis);
+    r.ok(json!({"op":"pause","value":true}));
+    r.rejected(expand("all", &[1]));
+}
+
+#[test]
+fn expressions_root_starts_open_and_quick_actions_follow_the_tree() {
+    let mut r = Rig::new();
+    r.menu_file(menu_fixture());
+    r.menu_avatar(AV);
+    let g = r.state()["generation"].clone();
+    let expand = |action: &str| json!({"op":"expression","path":[],"action":action,"generation":g});
+    assert_eq!(r.menu()["levels"].as_array().unwrap().len(), 1);
+    assert_eq!(r.menu()["levels"][0][6]["kind"], "QuickActions");
+    r.ok(expand("collapse"));
+    assert_eq!(r.menu()["levels"], json!([]));
+    let hidden = r.activate(&[3]);
+    r.rejected(hidden);
+    r.ok(expand("level"));
+    assert_eq!(r.menu()["levels"][0][0]["open"], false);
+    r.ok(expand("all"));
+    assert_eq!(r.menu()["levels"][0][6]["open"], true);
+    assert_eq!(r.menu()["levels"][1][3]["open"], true);
+    assert_eq!(r.state()["tx"], 0);
+    r.ok(expand("collapse"));
+    r.ok(json!({"op":"closeExpressions"}));
+    assert_eq!(r.menu()["levels"].as_array().unwrap().len(), 1);
+    r.receive("/avatar/parameters/ScaleFactor", Float(1.5));
+    r.receive("/avatar/parameters/EyeHeightAsMeters", Float(2.25));
+    assert_eq!(r.state()["eyeHeight"]["defaultMetres"], 1.5);
+    r.receive("/avatar/parameters/ScaleFactor", Float(0.0));
+    assert_eq!(r.state()["eyeHeight"]["defaultMetres"], Value::Null);
+}
+
+#[test]
+fn expressions_respect_registered_disabled_read_only_and_retyped_controls() {
+    let mut r = Rig::new();
+    let mut tree = menu_fixture();
+    tree["menus"][2]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"kind":"Toggle","parameter":"LR_LeanLeft","label":"Lean","value":1}));
+    tree["types"]["LR_LeanLeft"] = json!("Bool");
+    tree["types"]["FX/Sparkle"] = json!("Int");
+    r.menu_file(tree);
+    r.menu_avatar(AV);
+    r.click(&[2]);
+    let read_only = r.activate(&[2, 2]);
+    r.rejected(read_only);
+    let mismatched = r.activate(&[3]);
+    r.rejected(mismatched);
+    r.click(&[1]);
+    let lean = r.activate(&[1, 2]);
+    r.rejected(lean);
+    r.click(&[1, 0]);
+    r.expect("/avatar/parameters/Outfit/Jacket", &[Bool(true)]);
+    r.ok(json!({"op":"import","value":{"version":1,"name":"Jacket","avatar":AV,
+        "controls":[{"label":"Jacket","kind":"toggle","address":"/avatar/parameters/Outfit/Jacket"}]}}));
+    for mode in ["active", "off"] {
+        if mode == "off" {
+            r.ok(json!({"op":"mode","index":0,"value":"off"}));
+        }
+        if r.menu()["levels"][0][1]["open"] != true {
+            r.click(&[1]);
+        }
+        assert_eq!(r.menu()["levels"][1][0]["enabled"], false);
+        let jacket = r.activate(&[1, 0]);
+        r.rejected(jacket);
+    }
+    r.click(&[0]);
+    r.receive("/avatar/parameters/Expression", Bool(true));
+    let retyped = r.activate(&[0, 2]);
+    r.rejected(retyped);
+}
+
+#[test]
+fn expressions_only_send_visible_icons_when_the_branch_changes() {
+    // An empty 64x64 RGBA PNG with several references.
+    let png = "iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAAJ0lEQVR4nO3BAQ0AAADCoPdPbQ43oAAAAAAAAAAAAAAAAAAAAIB3A0BAAAGP8slRAAAAAElFTkSuQmCC";
+    let mut tree = menu_fixture();
+    tree["icons"] = json!([png, png]);
+    tree["menus"][0][0]["icon"] = json!(0);
+    tree["menus"][0][1]["icon"] = json!(0);
+    tree["menus"][1][0]["icon"] = json!(1);
+    let mut r = Rig::new();
+    r.menu_file(tree);
+    r.menu_avatar(AV);
+    let first = r.menu();
+    assert_eq!(first["icons"], json!({"0":png}));
+    assert_eq!(first["levels"][0][1]["icon"], 0);
+    let cached = json!({"op":"state","expressions":true,"knownExpressionIcons":[r.state()["generation"],first["revision"]]});
+    assert!(
+        r.ok(cached.clone())["expressionMenu"]
+            .get("icons")
+            .is_none()
+    );
+    r.click(&[0]);
+    assert_eq!(
+        r.ok(cached)["expressionMenu"]["icons"],
+        json!({"0":png,"1":png})
+    );
+}
+
+#[test]
+fn expressions_accept_only_static_svg_artwork() {
+    use base64::{Engine as _, engine::general_purpose::STANDARD};
+    let mut r = Rig::new();
+    let mut menu = menu_fixture();
+    r.menu_avatar(AV);
+    for content in [
+        "<script/>",
+        "<image href='https://example.invalid/icon.png'/>",
+        "<path onload='alert(1)'/>",
+        "<path fill='url(https://example.invalid/pattern)'/>",
+        "<foreignObject/>",
+        "<animate/>",
+        "<path>",
+    ] {
+        menu["icons"][0] = json!(STANDARD.encode(format!(
+            "<svg xmlns='http://www.w3.org/2000/svg'>{content}</svg>"
+        )));
+        r.menu_file(menu.clone());
+        r.ok(json!({"op":"refresh"}));
+        assert!(r.menu().is_null(), "{content}");
+        assert!(
+            r.state()["errors"][1]
+                .as_str()
+                .unwrap()
+                .contains("Invalid expression icon")
+        );
+    }
+}
+
+#[test]
+fn expressions_reject_corrupt_and_mismatched_files_and_expire_stale_actions() {
+    let mut r = Rig::new();
+    r.menu_file(menu_fixture());
+    r.menu_avatar(AV);
+    let old = r.activate(&[0]);
+    for field in ["avatar", "version", "menu", "icon"] {
+        let mut tree = menu_fixture();
+        match field {
+            "avatar" => tree["avatar"] = json!(OTHER),
+            "version" => tree["version"] = json!(99),
+            "menu" => tree["menus"][0][0]["menu"] = json!(500),
+            _ => tree["menus"][0][0]["icon"] = json!(100),
+        }
+        r.menu_file(tree);
+        r.ok(json!({"op":"refresh"}));
+        assert_eq!(r.state()["hasExpressions"], false);
+        assert!(
+            r.state()["errors"][1]
+                .as_str()
+                .unwrap()
+                .contains("Expressions")
+        );
+    }
+    r.menu_file(menu_fixture());
+    r.ok(json!({"op":"refresh"}));
+    r.rejected(old);
+    r.click(&[1]);
+    r.click(&[1, 1]);
+    r.click(&[1, 1, 1]);
+    assert_eq!(r.menu()["levels"].as_array().unwrap().len(), 2);
+    assert_eq!(r.menu()["levels"][1][1]["open"], false);
+}
+
+#[test]
+fn camera_pauses_gimmicks_without_releasing_other_inputs() {
+    let mut r = desktop_rig(true);
+    r.receive(WEAPON, Int(2));
+    r.rt.engine.sample(true, |_| false);
+    r.rt.engine.sample(true, |key| key == 2);
+    r.expect(DESKTOP, &[Int(2)]);
+    r.rt.engine.sample(true, |key| matches!(key, 1 | 2));
+    r.expect(DESKTOP, &[Int(4)]);
+    r.ok(json!({"op":"button","name":"Jump","value":true}));
+    r.expect("/input/Jump", &[Int(1)]);
+    r.receive("/usercamera/Mode", Int(1));
+    r.expect(DESKTOP, &[Int(0)]);
+    assert_eq!(r.state()["cameraOpen"], true);
+    assert!(!r.rt.engine.needs_keys());
+    let generation = r.state()["generation"].clone();
+    for mode in [2, 6, 1] {
+        r.receive("/usercamera/Mode", Int(mode));
+        r.rt.engine.sample(true, |_| panic!("Camera owns the keys"));
+        assert!(
+            r.rt.engine
+                .dispatch(&json!({"op":"touch","index":0,
+            "generation":generation,"value":1}))
+                .is_err()
+        );
+    }
+    r.receive("/usercamera/Mode", Bool(false));
+    assert_eq!(r.state()["cameraOpen"], true);
+    r.ok(json!({"op":"button","name":"Jump","value":false}));
+    r.expect("/input/Jump", &[Int(0)]);
+    r.receive("/usercamera/Mode", Int(0));
+    assert!(r.rt.engine.needs_keys());
+    r.rt.engine.sample(true, |key| key == 1);
+    r.rt.engine.sample(true, |_| false);
+    assert_eq!(
+        r.state()["tx"],
+        5,
+        "Don't fire a key held across camera close"
+    );
+    r.rt.engine.sample(true, |key| key == 1);
+    r.expect(DESKTOP, &[Int(3)]);
+}
+
+#[test]
+fn camera_pause_preference_can_change_during_a_hold() {
+    let mut r = desktop_rig(true);
+    assert_eq!(r.state()["config"]["pauseGimmicksWithCamera"], true);
+    r.ok(json!({"op":"pauseGimmicksWithCamera","value":false}));
+    assert!(!Config::load(&r.path.0).unwrap().pause_gimmicks_with_camera);
+    r.receive(WEAPON, Int(2));
+    r.rt.engine.sample(true, |_| false);
+    r.rt.engine.sample(true, |key| key == 2);
+    r.expect(DESKTOP, &[Int(2)]);
+    r.receive("/usercamera/Mode", Int(2));
+    assert_eq!(r.state()["cameraOpen"], true);
+    assert_eq!(r.state()["gimmicksPausedByCamera"], false);
+    assert!(r.rt.engine.needs_keys());
+    r.ok(json!({"op":"button","name":"Jump","value":true}));
+    r.expect("/input/Jump", &[Int(1)]);
+    r.ok(json!({"op":"pauseGimmicksWithCamera","value":true}));
+    r.expect(DESKTOP, &[Int(0)]);
+    assert_eq!(r.state()["gimmicksPausedByCamera"], true);
+    assert!(!r.rt.engine.needs_keys());
+    r.ok(json!({"op":"pauseGimmicksWithCamera","value":false}));
+    assert!(r.rt.engine.needs_keys());
+    assert_eq!(r.state()["cameraOpen"], true);
+    r.ok(json!({"op":"button","name":"Jump","value":false}));
+    r.expect("/input/Jump", &[Int(0)]);
+    r.receive("/usercamera/Mode", Int(0));
+    r.ok(json!({"op":"pauseGimmicksWithCamera","value":true}));
+    assert!(r.rt.engine.needs_keys());
+    assert!(Config::load(&r.path.0).unwrap().pause_gimmicks_with_camera);
+}
+
+#[test]
+fn camera_mode_echo_from_vrcq_alone_does_not_pause_gimmicks() {
+    let mut r = Rig::new();
+    let port = r.peer.local_addr().unwrap().port();
+    let path = "/usercamera/Mode";
+    let access = |mode: i32| {
+        let mut access = vrcq::query::Access::default();
+        access.extra.insert(path.into(), Kind::Int);
+        access.telemetry.insert(path.into(), json!([mode]));
+        access
+    };
+    r.rt.engine
+        .discovered_tree(port, Some(AV.into()), Params::new(), access(0));
+    r.rt.engine.simulation = false;
+    r.ok(json!({"op":"camera","name":"vrc_camera_mode","args":{"value":2}}));
+    r.expect(path, &[Int(2)]);
+    r.receive(path, Int(2));
+    assert_eq!(r.state()["cameraOpen"], true);
+    assert_eq!(r.state()["gimmicksPausedByCamera"], false);
+    r.rt.engine
+        .discovered_tree(port, Some(AV.into()), Params::new(), access(2));
+    assert_eq!(r.state()["gimmicksPausedByCamera"], false);
+    r.receive(path, Int(0));
+    r.receive(path, Int(2));
+    assert_eq!(r.state()["gimmicksPausedByCamera"], true);
+    r.receive(path, Int(0));
+    assert_eq!(r.state()["gimmicksPausedByCamera"], false);
+}
+
+#[test]
+fn camera_snapshot_releases_panel_hold_and_ignores_spout_preference() {
+    let mut r = Rig::new();
+    let path = "/avatar/parameters/LastnoteBloomMouseDown";
+    let port = r.peer.local_addr().unwrap().port();
+    r.ok(json!({"op":"import","value":value(BLOOM)}));
+    let discover = |r: &mut Rig, mode: i32| {
+        let mut access = vrcq::query::Access::default();
+        access
+            .telemetry
+            .insert("/usercamera/Mode".into(), json!([mode]));
+        access
+            .telemetry
+            .insert("/usercamera/Streaming".into(), json!([true]));
+        r.rt.engine.discovered_tree(
+            port,
+            Some(AV.into()),
+            [("LastnoteBloomMouseDown".into(), json!(false))].into(),
+            access,
+        );
+    };
+    discover(&mut r, 0);
+    r.touch(0, json!(true));
+    r.expect(path, &[Bool(true)]);
+    discover(&mut r, 2);
+    r.expect(path, &[Bool(false)]);
+    assert_eq!(r.state()["cameraOpen"], true);
+    r.touch(0, json!(false));
+    discover(&mut r, 0);
+    assert_eq!(r.state()["cameraOpen"], false);
+    r.receive("/usercamera/Mode", Int(1));
+    r.rt.engine.disconnected();
+    assert_eq!(r.state()["cameraOpen"], false);
+}
+
+#[test]
+fn short_voice_and_posture_taps_are_visible_across_frames() {
+    let mut r = Rig::new();
+    assert_eq!(r.state()["micMuted"], Value::Null);
+    assert_eq!(r.state()["afk"], Value::Null);
+    r.receive("/avatar/parameters/MuteSelf", Bool(true));
+    r.receive("/avatar/parameters/AFK", Bool(false));
+    for name in ["Voice", "ToggleSitStand", "AFKToggle", "PanicButton"] {
+        let path = format!("/input/{name}");
+        let press = |down: bool| json!({"op":"button","name":name,"value":down});
+        r.ok(press(true));
+        r.expect(&path, &[Int(1)]);
+        r.ok(press(false));
+        r.rt.tick();
+        assert_eq!(r.state()["held"], json!([path]));
+        std::thread::sleep(Duration::from_millis(120));
+        r.rt.tick();
+        r.expect(&path, &[Int(0)]);
+        r.ok(press(true));
+        r.expect(&path, &[Int(1)]);
+        r.ok(json!({"op":"blur"}));
+        r.expect(&path, &[Int(0)]);
+        assert_eq!(r.state()["held"], json!([]));
+    }
+    assert_eq!(
+        r.state()["micMuted"],
+        true,
+        "Pressing is not a mute acknowledgement"
+    );
+    assert_eq!(r.state()["afk"], false);
+    r.receive("/avatar/parameters/MuteSelf", Bool(false));
+    assert_eq!(r.state()["micMuted"], false);
+    r.receive("/avatar/parameters/AFK", Bool(true));
+    assert_eq!(r.state()["afk"], true);
+}
+
+#[test]
+fn preview_preferences_persist_without_sending_osc() {
+    let mut r = Rig::new();
+    assert_eq!(
+        r.state()["config"]["cameraPreview"],
+        json!({"edge":640,"fps":10})
+    );
+    let set = |edge, fps| json!({"op":"cameraPreview","value":{"edge":edge,"fps":fps}});
+    let initial = r.state()["tx"].clone();
+    r.ok(set(1280, 15));
+    for invalid in [set(0, 15), set(3840, 30), set(1920, 0), set(640, 120)] {
+        assert!(r.rt.engine.dispatch(&invalid).is_err());
+    }
+    let config = Config::load(&r.path.0).unwrap();
+    assert_eq!(
+        (config.camera_preview.edge, config.camera_preview.fps),
+        (1280, 15)
+    );
+    assert_eq!(
+        r.state()["config"]["cameraPreview"],
+        json!({"edge":1280,"fps":15})
+    );
+    assert_eq!(r.state()["tx"], initial);
+}
+
+fn flight_rig(already_flying: bool) -> (Rig, Value) {
+    let mut r = Rig::new();
+    let port = r.peer.local_addr().unwrap().port();
+    let mut access = vrcq::query::Access::default();
+    for (name, value) in [("Flying", already_flying), ("Streaming", true)] {
+        let path = format!("/usercamera/{name}");
+        access.extra.insert(path.clone(), Kind::Toggle);
+        access.telemetry.insert(path, json!([value]));
+    }
+    access
+        .telemetry
+        .insert("/usercamera/Mode".into(), json!([2]));
+    r.rt.engine
+        .discovered_tree(port, Some(AV.into()), Params::new(), access);
+    // Use the loopback receiver as the sole source of camera acknowledgements.
+    r.rt.engine.simulation = false;
+    let generation = r.state()["generation"].clone();
+    (r, generation)
+}
+
+#[test]
+fn camera_flight_waits_for_confirmation_and_releases_axes_before_returning_control() {
+    let (mut r, generation) = flight_rig(false);
+    let start = json!({"op":"cameraFlight","generation":generation,"action":"start"});
+    let movement = json!({"op":"cameraFlight","generation":generation,"action":"move","axes":[1,-1,0.25,-0.5]});
+    assert_eq!(r.ok(start), false);
+    r.expect("/usercamera/Flying", &[Bool(true)]);
+    assert_eq!(r.ok(movement.clone()), false);
+    assert_eq!(r.state()["tx"], 1);
+    r.receive("/usercamera/Flying", Bool(true));
+    assert_eq!(r.ok(movement.clone()), true);
+    let paths = ["Vertical", "Horizontal", "LookHorizontal", "LookVertical"];
+    for (axis, expected) in paths.into_iter().zip([1., -1., 0.25, -0.5]) {
+        r.expect(&format!("/input/{axis}"), &[Float(expected)]);
+    }
+    r.ok(movement.clone());
+    assert_eq!(r.state()["tx"], 5);
+    r.rejected(json!({"op":"axis","name":"Vertical","value":0.7}));
+    r.ok(json!({"op":"blur"}));
+    for axis in paths {
+        r.expect(&format!("/input/{axis}"), &[Float(0.)]);
+    }
+    r.expect("/usercamera/Flying", &[Bool(false)]);
+    assert_eq!(r.state()["held"], json!([]));
+    r.rejected(movement);
+}
+
+#[test]
+fn camera_flight_stops_on_loss_of_control_and_preserves_existing_flying() {
+    for reason in ["flight", "stream", "closed", "pause", "timeout", "stop"] {
+        let (mut r, generation) = flight_rig(true);
+        let start = json!({"op":"cameraFlight","generation":generation,"action":"start"});
+        let movement =
+            json!({"op":"cameraFlight","generation":generation,"action":"move","axes":[1,0,0,0]});
+        assert_eq!(r.ok(start), true);
+        r.rejected(
+            json!({"op":"cameraFlight","generation":generation,"action":"move","axes":[1,2,3,4]}),
+        );
+        r.ok(movement.clone());
+        r.expect("/input/Vertical", &[Float(1.)]);
+        match reason {
+            "flight" => r.receive("/usercamera/Flying", Bool(false)),
+            "stream" => r.receive("/usercamera/Streaming", Bool(false)),
+            "closed" => r.receive("/usercamera/Mode", Int(0)),
+            "pause" => {
+                r.ok(json!({"op":"pause","value":true}));
+            }
+            "timeout" => {
+                std::thread::sleep(Duration::from_millis(450));
+                r.rt.engine.tick();
+            }
+            _ => {
+                r.ok(json!({"op":"cameraFlight","action":"stop"}));
+            }
+        }
+        r.expect("/input/Vertical", &[Float(0.)]);
+        r.rejected(movement);
+        assert_eq!(r.state()["tx"], 2, "{reason}");
+    }
+}
+
+#[test]
+fn stream_output_defaults_on_and_syncs_only_once_per_connection() {
+    const PATH: &str = "/usercamera/Streaming";
+    let mut r = Rig::new();
+    let port = r.peer.local_addr().unwrap().port();
+    let discover = |r: &mut Rig, current: bool, avatar: &str| {
+        let mut access = vrcq::query::Access::default();
+        access.extra.insert(PATH.to_owned(), Kind::Toggle);
+        access.telemetry.insert(PATH.to_owned(), json!([current]));
+        r.rt.engine
+            .discovered_tree(port, Some(avatar.into()), Params::new(), access);
+    };
+    assert_eq!(r.state()["config"]["streamOutput"], true);
+    r.rt.engine.discovered(port, Some(AV.into()), Params::new());
+    assert_eq!(r.state()["tx"], 0);
+    r.ok(json!({"op":"pause","value":true}));
+    discover(&mut r, false, AV);
+    assert_eq!(r.state()["tx"], 0);
+    r.ok(json!({"op":"pause","value":false}));
+    r.rt.tick();
+    r.expect(PATH, &[Bool(true)]);
+    discover(&mut r, false, AV);
+    discover(&mut r, false, OTHER);
+    assert_eq!(r.state()["tx"], 1);
+    r.ok(json!({"op":"streamOutput","value":false}));
+    r.expect(PATH, &[Bool(false)]);
+    assert!(!Config::load(&r.path.0).unwrap().stream_output);
+    r.rt.engine.disconnected();
+    discover(&mut r, true, AV);
+    r.expect(PATH, &[Bool(false)]);
+    r.rt.engine.disconnected();
+    discover(&mut r, false, AV);
+    assert_eq!(r.state()["tx"], 3);
+    r.rt.engine.disconnected();
+    r.ok(json!({"op":"streamOutput","value":true}));
+    assert_eq!(r.state()["tx"], 3);
+    assert!(Config::load(&r.path.0).unwrap().stream_output);
+}
+
+#[test]
+fn profile_links_isolate_input_and_release_all_before_switching() {
+    // Reserve two unused loopback port pairs away from the live game.
+    let mut pairs = (6500..8500).filter_map(|id| {
+        let (tx, rx) = LaunchProfile::ports(id);
+        let game = UdpSocket::bind((LOCAL, tx)).ok()?;
+        UdpSocket::bind((LOCAL, rx)).ok()?;
+        game.set_read_timeout(Some(Duration::from_millis(200)))
+            .unwrap();
+        Some((id, game))
+    });
+    let (a, first) = pairs.next().unwrap();
+    let (b, second) = pairs.next().unwrap();
+    let root = Dir::new();
+    let mut app = Runtime::new(root.0.clone(), false).unwrap();
+    let settings = json!({"op":"settings","launchProfiles":[{"id":a,"name":"A"},{"id":b,"name":"B","desktop":true}],"oscTargets":[a,b]});
+    assert!(app.request(&settings)["error"].is_null());
+    let saved = Config::load(&root.0).unwrap();
+    assert_eq!(saved.osc_targets, [a, b]);
+    let (tx, rx) = LaunchProfile::ports(b);
+    assert_eq!(
+        saved.launch_profiles[1].arguments(),
+        [
+            format!("--profile={b}"),
+            format!("--osc={tx}:127.0.0.1:{rx}"),
+            "--no-vr".to_string()
+        ]
+    );
+    for invalid in [
+        json!({"oscTargets":[a,a]}),
+        json!({"oscTargets":[0]}),
+        json!({"launchProfiles":[{"id":65535}]}),
+        json!({"launchProfiles":[]}),
+        json!({"launchProfiles":[{"id":0,"executable":"test"}]}),
+        json!({"launchProfiles":[{"id":1},{"id":1}]}),
+    ] {
+        let mut req = invalid;
+        req["op"] = json!("settings");
+        assert!(app.request(&req)["error"].is_string());
+    }
+    transmit(
+        &first,
+        LaunchProfile::ports(a).1,
+        "/avatar/change",
+        vec![String(AV.into())],
+    )
+    .unwrap();
+    transmit(&second, rx, "/avatar/change", vec![String(OTHER.into())]).unwrap();
+    app.tick();
+    let s = app.request(&json!({"op":"state"}));
+    assert_eq!(s["data"]["connectedProfiles"], json!([a, b]));
+    assert_eq!(s["data"]["avatar"], AV);
+    let expect = |game: &UdpSocket, n| {
+        let mut buf = [0; 256];
+        let (len, _) = game.recv_from(&mut buf).unwrap();
+        let m = decode(&buf[..len]).unwrap().remove(0);
+        assert_eq!(m.addr, "/input/Jump");
+        assert_eq!(m.args, vec![Int(n)]);
+    };
+    let jump = json!({"op":"button","name":"Jump","value":true});
+    assert!(app.request(&jump)["error"].is_null());
+    expect(&first, 1);
+    expect(&second, 1);
+    app.request(&json!({"op":"settings","oscTargets":[b]}));
+    expect(&first, 0);
+    expect(&second, 0);
+    assert_eq!(app.engine.source_profile(), b);
+    assert_eq!(app.engine.receive_port(), rx);
+    assert_eq!(app.request(&json!({"op":"state"}))["data"]["avatar"], OTHER);
+    assert!(app.request(&jump)["error"].is_null());
+    expect(&second, 1);
+    app.request(&json!({"op":"settings","osc":false}));
+    expect(&second, 0);
+    assert!(first.recv_from(&mut [0; 256]).is_err());
+    assert_eq!(app.engine.receive_port(), 0);
+}
+
 #[test]
 fn osc_listens_by_default_and_remembers_an_explicit_opt_out() {
     let root = Dir::new();
@@ -170,6 +1102,42 @@ fn automatic_detection_includes_avatar_exports_and_can_be_disabled() {
     r.path.export(AV, &[]);
     r.ok(json!({"op":"refresh"}));
     assert_eq!(r.state()["active"], json!([]));
+}
+#[test]
+fn focus_key_is_independent_configurable_and_does_not_fire_the_avatar_binding() {
+    let mut r = Rig::new();
+    assert_eq!(r.state()["config"]["focusKey"], "Ctrl+Shift+Q");
+    for key in ["F8", "Ctrl+Alt+F7", "Alt+Digit2", "", "Ctrl+Shift+Q"] {
+        r.ok(json!({"op":"settings","focusKey":key}));
+        assert_eq!(Config::load(&r.path.0).unwrap().focus_key, key);
+    }
+    for bad in [
+        "Q",
+        "Shift+Q",
+        "Alt+F4",
+        "Ctrl+F12",
+        "Ctrl+MouseLeft",
+        "Ctrl+Ctrl+W",
+        "Win+Q",
+    ] {
+        r.rejected(json!({"op":"settings","focusKey":bad}));
+    }
+    assert_eq!(r.state()["config"]["focusKey"], "Ctrl+Shift+Q");
+    let path = "/avatar/parameters/FocusTest";
+    r.ok(json!({"op":"import","value":{"version":1,"name":"Shortcut",
+        "controls":[{"label":"Q","kind":"hold","key":"Q","address":path}]}}));
+    r.receive(path, Bool(false));
+    r.ok(json!({"op":"settings","input":true}));
+    r.rt.engine.sample(true, |_| false);
+    r.rt.engine
+        .sample(true, |k| matches!(k, 0x10 | 0x11 | 0x51));
+    r.rt.engine.sample(true, |k| k == 0x51);
+    r.rt.engine.sample(true, |_| false);
+    assert_eq!(r.state()["tx"], 0);
+    r.rt.engine.sample(true, |k| k == 0x51);
+    r.expect(path, &[Bool(true)]);
+    r.rt.engine.sample(false, |_| false);
+    r.expect(path, &[Bool(false)]);
 }
 #[test]
 fn foreground_hold_is_opt_in_and_does_not_grab_on_focus() {
@@ -514,10 +1482,11 @@ fn appearance_is_validated_and_persists_across_restarts() {
     let root = Dir::new();
     let mut app = Runtime::new(root.0.clone(), true).unwrap();
     assert_eq!(app.engine.appearance(), Appearance::default());
+    assert_eq!(Appearance::default().effects, Effect::LiquidGlass);
     app.request(&json!({"op":"settings","locale":"ja","startupHeadless":true}));
     for (key, choice) in [
         ("theme", "dark"),
-        ("colors", "neon"),
+        ("palette", "neon"),
         ("accent", "#AB198F"),
         ("style", "round"),
         ("effects", "liquid-glass"),
@@ -533,7 +1502,7 @@ fn appearance_is_validated_and_persists_across_restarts() {
         saved.appearance,
         Appearance {
             theme: ThemeMode::Dark,
-            colors: Palette::Neon,
+            palette: Palette::Neon,
             accent: "#ab198f".into(),
             style: Style::Round,
             effects: Effect::LiquidGlass
@@ -542,11 +1511,23 @@ fn appearance_is_validated_and_persists_across_restarts() {
     assert_eq!(saved.locale, "ja");
     assert!(saved.startup_headless);
     let mut app = Runtime::new(root.0.clone(), true).unwrap();
+    let reply = app.request(&json!({"op":"appearance","key":"accent","value":"gaming"}));
+    assert!(reply["error"].is_null());
+    assert_eq!(Config::load(&root.0).unwrap().appearance.accent, "gaming");
     let reply = app.request(&json!({"op":"appearance","key":"accent","value":""}));
     assert!(reply["error"].is_null());
     let reset = Config::load(&root.0).unwrap().appearance;
     assert!(reset.accent.is_empty());
-    assert_eq!(reset.colors, Palette::Neon);
+    assert_eq!(reset.palette, Palette::Neon);
+}
+
+#[test]
+fn appearance_reads_the_former_colors_key() {
+    let saved: Appearance = serde_json::from_value(json!({"colors":"neon"})).unwrap();
+    assert_eq!(saved.palette, Palette::Neon);
+    let written = serde_json::to_value(&saved).unwrap();
+    assert_eq!(written["palette"], "neon");
+    assert!(written.get("colors").is_none());
 }
 
 #[test]
@@ -719,7 +1700,7 @@ fn unified_shortcuts_apply_to_both_sources_and_release_on_reset() {
         let path = r.path.0.join("Manifests/Longrun.vrcq.json");
         let original = fs::read(&path).unwrap();
         let rows = r.ok(json!({"op":"shortcuts"}));
-        assert_eq!(rows.as_array().unwrap().len(), 9);
+        assert_eq!(rows.as_array().unwrap().len(), 11);
         let id = |label| shortcut(&rows, label)["id"].as_str().unwrap();
         r.ok(json!({"op":"setShortcuts","value":{
             (id("Fire")):"F7", (id("Reload")):"", (id("Rifle")):"Digit5"
@@ -848,7 +1829,7 @@ fn old_sidecar_works_alone_and_is_ignored_after_updating_in_place() {
     assert_eq!(state["conflicts"], json!([]));
     assert_eq!(state["errors"][2], "");
     let rows = r.ok(json!({"op":"shortcuts"}));
-    assert_eq!(rows.as_array().unwrap().len(), 9);
+    assert_eq!(rows.as_array().unwrap().len(), 11);
     assert_eq!(shortcut(&rows, "Fire")["key"], "G");
     assert_eq!(fs::read_to_string(&file).unwrap(), "unused sidecar");
 }
@@ -1068,6 +2049,49 @@ fn shortcuts_cannot_add_arbitrary_keys_or_values() {
         fs::write(dir.join("Longrun.bindings.json"), b.to_string()).unwrap();
         let catalog = Catalog::load(&dir);
         assert!(catalog.presets.is_empty() && !catalog.errors.is_empty());
+    }
+}
+
+#[test]
+fn longrun_zero_only_reads_h_and_j_for_a_desktop_rifle_and_keeps_ads() {
+    for unity in [false, true] {
+        let mut r = desktop_rig(unity);
+        let down = "/avatar/parameters/LR_ZeroDown";
+        let up = "/avatar/parameters/LR_ZeroUp";
+        let h = u16::from(b'H');
+        let j = u16::from(b'J');
+        let battle = "/avatar/parameters/LR_Battle";
+        r.receive(battle, Bool(true));
+        r.receive(WEAPON, Int(2));
+        assert_eq!(r.sampled_keys(), [1, 2, 84]);
+        r.receive(down, Bool(false));
+        r.receive(up, Bool(false));
+        assert_eq!(r.sampled_keys(), [1, 2, h, j, 84]);
+        r.rt.engine.sample(true, |k| k == 2);
+        r.expect(DESKTOP, &[Int(2)]);
+        for (code, name) in [(h, down), (j, up)] {
+            for _ in 0..6 {
+                r.rt.engine.sample(true, |k| k == 2 || k == code);
+            }
+            r.expect(name, &[Bool(true)]);
+            r.rt.engine.sample(true, |k| k == 2);
+            r.expect(name, &[Bool(false)]);
+        }
+        r.rt.engine.sample(true, |_| false);
+        r.expect(DESKTOP, &[Int(1)]);
+        r.receive(WEAPON, Int(1));
+        assert_eq!(r.sampled_keys(), [1, 2, 84]);
+        r.receive(WEAPON, Int(0));
+        assert!(r.sampled_keys().is_empty());
+        r.receive(WEAPON, Int(2));
+        r.receive(battle, Bool(false));
+        assert!(r.sampled_keys().is_empty());
+        r.receive(battle, Bool(true));
+        r.receive("/avatar/parameters/VRMode", Int(1));
+        assert!(r.sampled_keys().is_empty());
+        r.receive("/avatar/parameters/VRMode", Int(0));
+        r.ok(json!({"op":"longrun","value":false}));
+        assert!(r.sampled_keys().is_empty());
     }
 }
 

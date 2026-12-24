@@ -4,6 +4,8 @@ mod camera_frame;
 #[cfg(windows)]
 mod desktop;
 #[cfg(windows)]
+mod instance;
+#[cfg(windows)]
 mod logo;
 #[cfg(windows)]
 mod startup;

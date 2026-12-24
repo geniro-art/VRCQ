@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "menus": [
+    [
+      {
+        "label": "MA test",
+        "kind": "Toggle",
+        "parameter": "FinalMode",
+        "value": 7.0
+      },
+      {
+        "label": "Effects",
+        "kind": "SubMenu",
+        "menu": 1
+      }
+    ],
+    [
+      {
+        "label": "Fury test",
+        "kind": "Toggle",
+        "parameter": "VF_hSH4Xbsy_Effects/Fury test",
+        "value": 1.0
+      }
+    ]
+  ],
+  "types": {
+    "VF NV": "Bool",
+    "VF 2022.3.22f1": "Bool",
+    "VF 3.10.5": "Bool",
+    "VF 1.1536.0": "Bool",
+    "FinalMode": "Int",
+    "VF_hSH4Xbsy_Effects/Fury test": "Bool"
+  },
+  "icons": [],
+  "avatar": "avtr_00000000-0000-4000-8000-000000000001"
+}

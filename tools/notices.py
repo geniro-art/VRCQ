@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the Windows release notices from Cargo.lock and the local crate cache."""
+"""Generate the Windows release notices for runtime crates and bundled icons."""
 
 import hashlib
 import json
@@ -76,7 +76,7 @@ def notices(crate):
     return docs
 
 
-def main():
+def render():
     crates = sorted(runtime_crates(), key=lambda c: (c["name"], c["version"]))
     texts = {}
     lines = [
@@ -96,11 +96,16 @@ def main():
             number = texts.setdefault(text.strip("\n"), len(texts) + 1)
             lines.append(f"  [{number}] {filename}")
         lines.append("")
+    lines += [
+        "Lucide icons  |  ISC and MIT",
+        "https://github.com/lucide-icons/lucide/tree/9cb3934c3628dfe3fbb34bc4c12209b2cee3a49f",
+        "",
+        (ROOT / "ui/lucide-LICENSE.txt").read_text(encoding="utf-8"),
+    ]
     for text, number in texts.items():
         lines += [f"[{number}] " + "=" * 64, "", text, ""]
-    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
-    OUTPUT.write_text("\n".join(lines), encoding="utf-8", newline="\n")
-    print(f"{OUTPUT.name} — {len(crates)} runtime crates, {len(texts)} distinct texts")
+    print(f"Notices — {len(crates)} runtime crates, {len(texts)} distinct texts")
+    return "\n".join(lines)
 
 
 # Supplemental texts copied from the pinned upstream sources so generation is offline.
@@ -249,4 +254,5 @@ THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 
 if __name__ == "__main__":
-    main()
+    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
+    OUTPUT.write_text(render(), encoding="utf-8", newline="\n")

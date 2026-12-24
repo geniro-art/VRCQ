@@ -41,7 +41,7 @@ try {
 } finally {
     if ([IO.File]::Exists($stage)) { [IO.File]::Delete($stage) }
 }
-foreach ($name in "Start.txt", "ThirdPartyNotices.txt", "docs\MCP.md", "docs\Studio.md") {
+foreach ($name in "Start.txt", "LICENSE.txt", "ThirdPartyNotices.txt", "docs\MCP.md", "docs\Studio.md") {
     [IO.File]::Copy((Join-Path $source $name), (Join-Path $dir $name), $true)
 }
 # Install only examples and presets listed by the current build. Keep local edits.

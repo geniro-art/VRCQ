@@ -7,12 +7,15 @@ use crate::{
 use rosc::{OscMessage, OscType as Arg};
 use serde_json::{Value, json};
 use std::{
-    collections::{BTreeMap, VecDeque},
+    collections::{BTreeMap, HashSet, VecDeque},
     net::UdpSocket,
     path::PathBuf,
     time::{Duration, Instant},
 };
 
+mod flight;
+pub(crate) mod links;
+mod menu;
 mod remote;
 mod studio;
 
@@ -28,7 +31,14 @@ struct ActionState {
     pulse_end: Option<Instant>,
 }
 
+struct PanelPress {
+    until: Instant,
+    released: bool,
+}
+
 pub struct Engine {
+    flight: Option<flight::Flight>,
+    viewer: menu::Viewer,
     studio: studio::Studio,
     root: PathBuf,
     config: Config,
@@ -36,6 +46,8 @@ pub struct Engine {
     rx_buffer: Vec<u8>,
     receive: u16,
     target: u16,
+    source: u16,
+    mirrors: Vec<u16>,
     avatar: String,
     avatar_epoch: u64,
     avatar_since: Instant,
@@ -56,6 +68,7 @@ pub struct Engine {
     lean: Step,
     actions: BTreeMap<String, ActionState>,
     held: BTreeMap<String, Arg>,
+    panel_presses: BTreeMap<String, PanelPress>,
     timed: BTreeMap<String, Instant>,
     physical: Vec<String>,
     ui_last: Instant,
@@ -63,6 +76,9 @@ pub struct Engine {
     last_rx: Option<Instant>,
     chat_last: Option<Instant>,
     online: bool,
+    camera_open: bool,
+    requested_camera_mode: Option<(i32, Instant)>,
+    stream_initialized: bool,
     pub refresh: bool,
     rx: u64,
     tx: u64,
@@ -88,6 +104,8 @@ impl Engine {
         let receive = 0;
         let socket = None;
         let mut engine = Engine {
+            flight: None,
+            viewer: menu::Viewer::default(),
             studio: studio::Studio::default(),
             root,
             config,
@@ -95,6 +113,8 @@ impl Engine {
             rx_buffer: Vec::new(),
             receive,
             target: 9000,
+            source: 0,
+            mirrors: Vec::new(),
             avatar: String::new(),
             avatar_epoch: 0,
             avatar_since: Instant::now(),
@@ -113,6 +133,7 @@ impl Engine {
             lean: Step::default(),
             actions: BTreeMap::new(),
             held: BTreeMap::new(),
+            panel_presses: BTreeMap::new(),
             timed: BTreeMap::new(),
             physical: vec![],
             ui_last: Instant::now(),
@@ -120,6 +141,9 @@ impl Engine {
             last_rx: None,
             chat_last: None,
             online: false,
+            camera_open: false,
+            requested_camera_mode: None,
+            stream_initialized: false,
             refresh: false,
             rx: 0,
             tx: 0,
@@ -137,6 +161,22 @@ impl Engine {
     }
     pub fn wants_osc(&self) -> bool {
         self.config.osc
+    }
+    pub fn launch_profiles(&self) -> &[LaunchProfile] {
+        &self.config.launch_profiles
+    }
+    pub fn destinations(&self) -> &[u16] {
+        if self.config.osc {
+            &self.config.osc_targets
+        } else {
+            &[]
+        }
+    }
+    pub fn source_profile(&self) -> u16 {
+        self.source
+    }
+    pub fn focus_key(&self) -> Option<FocusKey> {
+        FocusKey::parse(&self.config.focus_key).ok().flatten()
     }
     pub fn startup_headless(&self) -> bool {
         self.config.startup_headless
@@ -202,11 +242,20 @@ impl Engine {
         if self.socket.is_some() {
             return Ok(());
         }
-        let s = wire::listen(if self.simulation || self.config.port == 9001 {
+        let id = self.config.osc_targets[0];
+        self.attach(id, self.listen_for(id)?)
+    }
+    fn listen_for(&self, id: u16) -> Res<UdpSocket> {
+        let port = LaunchProfile::ports(id).1;
+        wire::listen(if self.simulation || self.config.port == port {
             0
         } else {
-            9001
-        })?;
+            port
+        })
+    }
+    fn attach(&mut self, id: u16, s: UdpSocket) -> Res<()> {
+        self.source = id;
+        self.target = LaunchProfile::ports(id).0;
         self.receive = s.local_addr().map_err(|e| e.to_string())?.port();
         self.rx_buffer = vec![0; 65536];
         self.socket = Some(s);
@@ -214,6 +263,7 @@ impl Engine {
     }
     pub fn stop(&mut self) {
         self.disconnected();
+        self.mirrors.clear();
         self.socket = None;
         self.rx_buffer = Vec::new();
         self.receive = 0;
@@ -224,13 +274,13 @@ impl Engine {
         self.receive
     }
     pub fn automatic_port(&self) -> bool {
-        self.config.port == 0
+        self.source != 0 || self.config.port == 0
     }
     pub fn received_count(&self) -> u64 {
         self.rx
     }
     fn port(&self) -> u16 {
-        if self.config.port != 0 {
+        if !self.automatic_port() {
             self.config.port
         } else {
             self.target
@@ -257,20 +307,40 @@ impl Engine {
         if port == self.receive {
             return Err("Send and receive ports must differ".into());
         }
-        wire::transmit(
-            self.socket.as_ref().ok_or("OSC is off")?,
-            port,
-            addr,
-            args.clone(),
-        )?;
+        let socket = self.socket.as_ref().ok_or("OSC is off")?;
+        wire::transmit(socket, port, addr, args.clone())?;
         self.tx += 1;
+        // Avatar reloads identify the primary avatar explicitly. Never change
+        // another profile's avatar just because the controls are linked.
+        if addr != "/avatar/change" {
+            for &other in &self.mirrors {
+                if wire::transmit(socket, other, addr, args.clone()).is_ok() {
+                    self.tx += 1;
+                }
+            }
+        }
         self.record("TX", addr, &args);
+        // VRChat can echo a mode selected over OSC even with the in-game
+        // camera UI closed. Don't let that echo take over the user's keys.
+        if !self.simulation
+            && addr == "/usercamera/Mode"
+            && let [Arg::Int(mode)] = args.as_slice()
+            && *mode > 0
+            && (!self.camera_open || self.requested_camera_mode.is_some())
+        {
+            self.requested_camera_mode = Some((*mode, Instant::now()));
+        }
         if self.simulation && (self.access.extra.contains_key(addr) || addr == "/avatar/eyeheight")
         {
             self.access.telemetry.insert(
                 addr.to_owned(),
                 json!(args.iter().map(as_json).collect::<Vec<_>>()),
             );
+            match (addr, args.as_slice()) {
+                ("/usercamera/Mode", [Arg::Int(mode)]) => self.camera_mode(*mode),
+                ("/usercamera/Close", [Arg::Bool(true)]) => self.camera_mode(0),
+                _ => {}
+            }
         }
         if let Some(p) = addr.strip_prefix(PREFIX) {
             // Echo for unsynced avatar parameters. An OSC value supersedes it.
@@ -289,7 +359,39 @@ impl Engine {
         }
         Ok(())
     }
+    fn panel_button(&mut self, name: &str, down: bool) -> Res<()> {
+        let path = format!("/input/{name}");
+        self.ui_last = Instant::now();
+        self.take_over(&path);
+        // VRChat can miss a down/up pair processed in one frame. Count from
+        // the actual send, not the WebView event. Blur and pause still release now.
+        if matches!(
+            name,
+            "Voice" | "ToggleSitStand" | "AFKToggle" | "PanicButton"
+        ) {
+            if down {
+                self.set_held(&path, Arg::Int(1), Arg::Int(0), true)?;
+                self.panel_presses.insert(
+                    path,
+                    PanelPress {
+                        until: Instant::now() + Duration::from_millis(100),
+                        released: false,
+                    },
+                );
+                return Ok(());
+            }
+            if let Some(press) = self.panel_presses.get_mut(&path) {
+                if Instant::now() < press.until {
+                    press.released = true;
+                    return Ok(());
+                }
+                self.panel_presses.remove(&path);
+            }
+        }
+        self.set_held(&path, Arg::Int(1), Arg::Int(0), down)
+    }
     fn release_address(&mut self, path: &str) {
+        self.panel_presses.remove(path);
         self.timed.remove(path);
         self.actions.remove(path);
         if let Some(zero) = self.held.remove(path) {
@@ -298,6 +400,8 @@ impl Engine {
     }
     fn release(&mut self, physical_only: bool) {
         if !physical_only {
+            self.stop_flight();
+            self.close_menu();
             self.stop_studio();
         }
         self.stop_step();
@@ -313,6 +417,8 @@ impl Engine {
         self.keys.previous.clear();
     }
     pub fn release_ui(&mut self) {
+        self.stop_flight();
+        self.release_menu_inputs();
         let paths: Vec<_> = self
             .held
             .keys()
@@ -323,6 +429,37 @@ impl Engine {
             self.release_address(&path);
         }
     }
+    // Both Expressions and MCP must respect controls already owned by a
+    // profile, including disabled bindings and longrun's master switch.
+    fn reserved_addresses(&self) -> impl Iterator<Item = &str> {
+        self.active
+            .iter()
+            .map(|a| &a.control)
+            .chain(
+                self.config
+                    .library
+                    .iter()
+                    .filter(|e| e.mode == Mode::Off)
+                    .flat_map(|e| &e.manifest.controls),
+            )
+            .map(|c| c.address.as_str())
+    }
+    fn unbound_parameters(&self) -> impl Iterator<Item = (&str, &Value)> {
+        let reserved: HashSet<_> = self.reserved_addresses().collect();
+        self.access.writable.iter().filter_map(move |name| {
+            let path = format!("{PREFIX}{name}");
+            if longrun_address(&path) || reserved.contains(path.as_str()) {
+                return None;
+            }
+            self.observed.get(name).map(|v| (name.as_str(), v))
+        })
+    }
+
+    fn expressions(&self) -> impl Iterator<Item = (&str, &Value)> {
+        self.unbound_parameters()
+            .filter(|(name, value)| self.params.get(*name).is_some_and(|v| same_type(v, value)))
+    }
+
     fn selected_controls(&mut self) -> Vec<Active> {
         let (mut active, conflicts) =
             self.config
@@ -337,6 +474,13 @@ impl Engine {
         for a in &mut active {
             if a.longrun {
                 a.armed &= self.longrun_enabled && (a.bindings.is_none() || longrun_input);
+                if matches!(
+                    a.control.address.as_str(),
+                    "/avatar/parameters/LR_ZeroDown" | "/avatar/parameters/LR_ZeroUp"
+                ) {
+                    a.armed &=
+                        longrun_input && self.observed.get("LR_Weapon").is_some_and(|v| v == 2);
+                }
                 if !a.armed || !longrun_input {
                     a.control.key.clear();
                 }
@@ -396,18 +540,22 @@ impl Engine {
         } else {
             Catalog::default()
         };
-        self.unity = if self.config.presets {
+        self.unity = if !self.config.presets {
+            vec![]
+        } else if let Some(manifests) = &self.viewer.embedded {
+            manifests.clone()
+        } else {
             load_bundle(&self.root, &self.avatar).unwrap_or_else(|err| {
                 self.bundle_error = err;
                 vec![]
             })
-        } else {
-            vec![]
         };
+        self.sync_menu();
         self.catalog.prefer_unified_longrun(&mut self.unity);
         self.choose();
     }
     fn change_avatar(&mut self, id: &str) {
+        self.viewer = menu::Viewer::default();
         self.forget_avatar_values();
         self.avatar_epoch += 1;
         self.avatar_since = Instant::now();
@@ -432,7 +580,7 @@ impl Engine {
         port: u16,
         avatar: Option<String>,
         params: Params,
-        access: Access,
+        mut access: Access,
     ) {
         if port == self.receive || port < 1024 {
             return;
@@ -440,6 +588,9 @@ impl Engine {
         if self.target != port {
             self.release(false);
             self.target = port;
+            self.camera_open = false;
+            self.requested_camera_mode = None;
+            self.stream_initialized = false;
         }
         self.online = true;
         self.discovery_error.clear();
@@ -450,6 +601,11 @@ impl Engine {
             self.query_avatar_known = true;
         } else {
             self.query_avatar_known = false;
+            access.manifest.clear();
+        }
+        let manifest_changed = self.access.manifest != access.manifest;
+        if manifest_changed {
+            self.replace_manifest(&access.manifest);
         }
         // Re-uploading can remove or retype parameters without changing the ID.
         // Treat each complete tree as a fresh set of supported names.
@@ -457,6 +613,7 @@ impl Engine {
         if self.access.extra != access.extra
             || self.access.dolly_import != access.dolly_import
             || self.access.change_avatar != access.change_avatar
+            || self.access.eye_height_writable != access.eye_height_writable
             || self.access.writable != access.writable
             || access.writable.iter().any(|p| {
                 self.observed
@@ -468,6 +625,15 @@ impl Engine {
             self.generation += 1;
         }
         self.access = access;
+        if let Some(mode) = self
+            .access
+            .telemetry
+            .get("/usercamera/Mode")
+            .and_then(|v| v[0].as_i64())
+            .and_then(|n| i32::try_from(n).ok())
+        {
+            self.camera_mode(mode);
+        }
         self.observed = params
             .into_iter()
             .filter(|(k, v)| param(k) && (v.is_boolean() || v.is_number()))
@@ -475,22 +641,127 @@ impl Engine {
             .collect();
         // Releasing a held control can produce a final local echo. Remove
         // obsolete echoes after releasing, before presenting the new tree.
-        self.choose();
+        if manifest_changed {
+            self.sync();
+        } else {
+            self.choose();
+        }
         self.params
             .retain(|k, v| self.observed.get(k).is_some_and(|new| same_type(new, v)));
         for (k, v) in &self.observed {
             self.params.entry(k.clone()).or_insert_with(|| v.clone());
         }
+        // A full read can recover missed OSC changes. Keep local echoes for
+        // bound controls and write-only parameters, which may be unsynced.
+        let changes: Vec<_> = self
+            .expressions()
+            .filter(|(name, _)| !self.access.unknown.contains(*name))
+            .filter(|(name, value)| self.params.get(*name) != Some(*value))
+            .map(|(name, value)| (name.to_owned(), value.clone()))
+            .collect();
+        self.params.extend(changes);
+        self.initialize_stream_output();
     }
     pub fn disconnected(&mut self) {
         self.online = false;
+        self.camera_open = false;
+        self.requested_camera_mode = None;
+        self.stream_initialized = false;
         self.last_rx = None;
         self.change_avatar("");
-        self.target = 9000;
+        self.target = LaunchProfile::ports(self.source).0;
+    }
+    // Only a camera mode reported by VRChat counts. Spout can stay enabled
+    // with the camera closed, and opening the preview needs no input lock.
+    fn camera_pauses_gimmicks(&self) -> bool {
+        self.config.pause_gimmicks_with_camera
+            && self.camera_open
+            && self.requested_camera_mode.is_none()
+            && self.connected()
+    }
+    fn release_gimmicks(&mut self) {
+        self.release(true);
+        for i in 0..self.active.len() {
+            let path = &self.active[i].control.address;
+            if self.held.contains_key(path) {
+                self.release_address(&path.clone());
+            }
+        }
+    }
+    fn camera_mode(&mut self, mode: i32) {
+        if mode < 0 {
+            return;
+        }
+        if self.flight.is_some()
+            && self.access.telemetry.get("/usercamera/Mode") != Some(&json!([mode]))
+        {
+            self.stop_flight();
+        }
+        self.access
+            .telemetry
+            .insert("/usercamera/Mode".into(), json!([mode]));
+        let was_paused = self.camera_pauses_gimmicks();
+        if self.requested_camera_mode.is_some_and(|(requested, sent)| {
+            mode != requested || (!self.camera_open && sent.elapsed() > Duration::from_secs(2))
+        }) {
+            self.requested_camera_mode = None;
+        }
+        self.camera_open = mode != 0;
+        if !was_paused && self.camera_pauses_gimmicks() {
+            self.release_gimmicks();
+        }
+    }
+    // Apply the saved Spout preference once per connection. A later rescan or
+    // avatar change must not undo a change made in VRChat.
+    fn initialize_stream_output(&mut self) {
+        const PATH: &str = "/usercamera/Streaming";
+        if self.stream_initialized
+            || !self.online
+            || !self.wants_osc()
+            || self.paused
+            || self.studio.playing()
+            || self.access.extra.get(PATH) != Some(&Kind::Toggle)
+        {
+            return;
+        }
+        let Some(current) = self.access.telemetry.get(PATH).and_then(|v| v[0].as_bool()) else {
+            return;
+        };
+        self.stream_initialized = true;
+        if current != self.config.stream_output
+            && let Err(error) = self.camera_command(
+                "vrc_camera_streaming",
+                &json!({"value":self.config.stream_output}),
+            )
+        {
+            self.discovery_error = error;
+        }
+    }
+    fn set_stream_output(&mut self, enabled: bool) -> Res<()> {
+        if !enabled {
+            self.stop_flight();
+        }
+        if self.online && self.access.extra.get("/usercamera/Streaming") == Some(&Kind::Toggle) {
+            self.camera_command("vrc_camera_streaming", &json!({"value":enabled}))?;
+            self.stream_initialized = true;
+        }
+        if enabled != self.config.stream_output {
+            let mut c = self.config.clone();
+            c.stream_output = enabled;
+            c.save(&self.root)?;
+            self.config = c;
+        }
+        Ok(())
     }
     fn inbound(&mut self, m: OscMessage) -> bool {
         self.last_rx = Some(Instant::now());
         self.rx += 1;
+        if m.addr
+            .strip_prefix(PREFIX)
+            .is_some_and(|p| p.starts_with(MANIFEST_PREFIX))
+        {
+            return false;
+        }
         self.record("RX", &m.addr, &m.args);
         if m.addr == "/avatar/change" {
             if let Some(Arg::String(id)) = m.args.first() {
@@ -521,6 +792,10 @@ impl Engine {
             self.access.unknown.remove(p);
             self.observed.insert(p.into(), value);
             return changed;
+        } else if m.addr == "/usercamera/Mode" {
+            if let [Arg::Int(mode)] = m.args.as_slice() {
+                self.camera_mode(*mode);
+            }
         } else if self.access.is_telemetry(&m.addr)
             && (1..=6).contains(&m.args.len())
             && m.args.iter().all(|a| {
@@ -563,6 +838,17 @@ impl Engine {
             self.release(true);
         }
         let now = Instant::now();
+        self.initialize_stream_output();
+        self.tick_flight(now);
+        self.tick_menu(now);
+        while let Some(path) = self
+            .panel_presses
+            .iter()
+            .find(|(_, press)| press.released && now >= press.until)
+            .map(|(path, _)| path.clone())
+        {
+            self.release_address(&path);
+        }
         self.expire_remote(now);
         self.finish_pulses(now);
         if self.ui_last.elapsed() > Duration::from_millis(1500)
@@ -576,6 +862,10 @@ impl Engine {
     }
     pub(crate) fn hot_reload_enabled(&self) -> bool {
         self.config.hot_reload
+    }
+    #[cfg(windows)]
+    pub(crate) fn profile_dir(&self) -> &std::path::Path {
+        &self.root
     }
     pub(crate) fn reload_target(&self) -> Option<(&str, u64)> {
         (self.wants_osc() && !self.paused && self.connected() && !self.avatar.is_empty())
@@ -602,6 +892,7 @@ impl Engine {
         self.socket.is_some()
             && self.config.input
             && !self.paused
+            && !self.camera_pauses_gimmicks()
             && self.connected()
             && self.active.iter().any(|e| {
                 e.armed
@@ -628,6 +919,19 @@ impl Engine {
             if let Some(code) = shortcut_code(&a.control.key) {
                 keys.entry(code).or_insert_with(|| pressed(code));
             }
+        }
+        // Do not send e.g. longrun's Q lean during the window change. Require
+        // an up sample before allowing the same physical key to fire again.
+        if let Some(key) = self.focus_key()
+            && keys.get(&key.code) == Some(&true)
+            && pressed(0x11) == key.ctrl
+            && pressed(0x10) == key.shift
+            && pressed(0x12) == key.alt
+        {
+            if !self.keys.previous.is_empty() {
+                self.release(true);
+            }
+            return;
         }
         for i in 0..self.active.len() {
             if !self.active[i].armed {
@@ -869,7 +1173,10 @@ impl Engine {
         }
         c.save(&self.root)?;
         self.release(false);
-        if self.automatic_port() != (c.port == 0) {
+        if self.config.osc_targets != c.osc_targets {
+            self.mirrors.clear();
+        }
+        if self.config.port != c.port {
             self.stop();
         }
         let reload = self.config.presets != c.presets;
@@ -899,6 +1206,9 @@ impl Engine {
                 if v["camera"] == true {
                     state["camera"] = crate::mcp::Tools::camera_controls(&self.access);
                 }
+                if v["expressions"] == true {
+                    self.expression_state(&mut state, &v["knownExpressionIcons"]);
+                }
                 return Ok(state);
             }
             "appearance" => {
@@ -917,6 +1227,28 @@ impl Engine {
                 self.paused = flag()?;
             }
             "longrun" => self.set_longrun_enabled(flag()?),
+            "streamOutput" => self.set_stream_output(flag()?)?,
+            "pauseGimmicksWithCamera" => {
+                let enabled = flag()?;
+                if enabled != self.config.pause_gimmicks_with_camera {
+                    let mut config = self.config.clone();
+                    config.pause_gimmicks_with_camera = enabled;
+                    config.save(&self.root)?;
+                    self.config = config;
+                    if self.camera_pauses_gimmicks() {
+                        self.release_gimmicks();
+                    }
+                }
+            }
+            "cameraPreview" => {
+                let preview = serde_json::from_value(value.clone()).map_err(|e| e.to_string())?;
+                if self.config.camera_preview != preview {
+                    let mut config = self.config.clone();
+                    config.camera_preview = preview;
+                    config.save(&self.root)?;
+                    self.config = config;
+                }
+            }
             "refresh" => {
                 self.sync();
                 self.refresh = true;
@@ -925,9 +1257,19 @@ impl Engine {
             "startup" if self.simulation => return self.set_startup(v, |_, _| Ok(())),
             "stopStudio" => self.stop_studio(),
             "camera" => return self.camera_command(name()?, &v["args"]),
+            "cameraFlight" => return self.camera_flight(v),
             "photoTimer" => return self.photo_timer(value),
             "clear" => self.log.clear(),
+            "expression" => self.expression(v)?,
+            "closeExpressions" => self.close_menu(),
             "touch" | "toggle" => {
+                if self.camera_pauses_gimmicks() {
+                    // A release can arrive after the camera has cleared a panel hold.
+                    if op == "touch" && value == false {
+                        return Ok(Value::Null);
+                    }
+                    return Err("Gimmicks are paused while the camera is open".into());
+                }
                 if v["generation"].as_u64() != Some(self.generation) {
                     return Err("Controls changed".into());
                 }
@@ -952,14 +1294,15 @@ impl Engine {
                 if !BUTTONS.contains(&n) {
                     return Err("Unknown button".into());
                 }
-                self.ui_last = Instant::now();
-                self.take_over(&format!("/input/{n}"));
-                self.set_held(&format!("/input/{n}"), Arg::Int(1), Arg::Int(0), flag()?)?;
+                self.panel_button(n, flag()?)?;
             }
             "axis" => {
                 let n = name()?;
                 if !AXES.contains(&n) {
                     return Err("Unknown axis".into());
+                }
+                if self.flight_axis(&format!("/input/{n}")) {
+                    return Err("Axis is in use by the camera".into());
                 }
                 self.ui_last = Instant::now();
                 let f = wire::float(value)?.clamp(-1., 1.);
@@ -1060,6 +1403,23 @@ impl Engine {
                         c.library.remove(i);
                     }
                     _ => {
+                        if let Some(profiles) = v.get("launchProfiles") {
+                            c.launch_profiles = serde_json::from_value(profiles.clone())
+                                .map_err(|e| e.to_string())?;
+                            c.osc_targets
+                                .retain(|id| c.launch_profiles.iter().any(|p| p.id == *id));
+                            if c.osc_targets.is_empty()
+                                && v.get("oscTargets").is_none()
+                                && let Some(first) = c.launch_profiles.first()
+                            {
+                                c.osc_targets.push(first.id);
+                                c.osc = false;
+                            }
+                        }
+                        if let Some(ids) = v.get("oscTargets") {
+                            c.osc_targets =
+                                serde_json::from_value(ids.clone()).map_err(|e| e.to_string())?;
+                        }
                         if let Some(b) = v["osc"].as_bool() {
                             c.osc = b
                         }
@@ -1077,6 +1437,9 @@ impl Engine {
                         }
                         if let Some(b) = v["input"].as_bool() {
                             c.input = b
+                        }
+                        if let Some(key) = v.get("focusKey") {
+                            c.focus_key = key.as_str().ok_or("Invalid window shortcut")?.to_owned();
                         }
                         if let Some(b) = v["presets"].as_bool() {
                             c.presets = b
@@ -1121,6 +1484,27 @@ impl Engine {
     }
     fn snapshot(&self, monitor: bool) -> Value {
         let height = |path: &str| self.access.telemetry.get(path)?.get(0)?.as_f64();
+        // Built-in states reported by the avatar; null until VRChat sends them.
+        let reported = |name: &str| {
+            self.observed
+                .get(name)
+                .filter(|_| !self.access.unknown.contains(name))
+                .and_then(Value::as_bool)
+        };
+        let default_height = self
+            .observed
+            .get("EyeHeightAsMeters")
+            .and_then(Value::as_f64)
+            .zip(self.observed.get("ScaleFactor").and_then(Value::as_f64))
+            .map(|(metres, scale)| metres / scale)
+            .filter(|h| (0.1..=100.).contains(h));
+        let scaling_allowed = self
+            .access
+            .telemetry
+            .get("/avatar/eyeheightscalingallowed")
+            .and_then(|t| t.get(0))
+            .and_then(Value::as_bool)
+            != Some(false);
         let mode = |enabled: bool, hidden: bool| match (enabled, hidden) {
             (false, _) => "off",
             (true, false) => "ui",
@@ -1130,6 +1514,9 @@ impl Engine {
             "config":self.config,"avatar":self.avatar,"active":self.active,
             "timeline":self.studio.status(),
             "longrunEnabled":self.longrun_enabled,
+            "cameraOpen":self.camera_open,
+            "gimmicksPausedByCamera":self.camera_pauses_gimmicks(),
+            "micMuted":reported("MuteSelf"),"afk":reported("AFK"),
             "floats":self.params.iter().filter(|(_,v)|v.is_f64()).map(|(p,_)|p).collect::<Vec<_>>(),
             "conflicts":self.conflicts,"params":self.params,"generation":self.generation,
             "startup":self.startup,"unityStartup":self.unity_startup,"simulation":self.simulation,
@@ -1137,17 +1524,20 @@ impl Engine {
                 "unity":mode(self.unity_startup,self.unity_startup_headless()),
                 "vrchat":mode(self.startup,self.startup_headless())
             },
-            "connected":self.connected(),
+            "connected":self.connected(),"sourceProfile":self.source,
             "remote":self.port(),"receive":self.receive,"rx":self.rx,"tx":self.tx,
             "errors":[&self.discovery_error,&self.bundle_error,&self.catalog.errors.join(" · ")],
             "presets":self.catalog.presets.iter().enumerate().map(|(index,m)|json!({
                 "name":m.name,"active":self.active.iter().any(|a|a.preset_index == Some(index))
             })).collect::<Vec<_>>(),
+            "hasExpressions": self.has_menu(),
             "unity":self.unity.iter().map(|m|&m.name).collect::<Vec<_>>(),
             "log":monitor.then_some(&self.log),"held":self.held.keys().collect::<Vec<_>>(),
             "buttons":BUTTONS,"axes":AXES,"paused":self.paused,
             "eyeHeight":{
                 "metres":height("/avatar/eyeheight"),
+                "adjustable": self.access.eye_height_writable && scaling_allowed,
+                "defaultMetres":default_height,
                 "min":height("/avatar/eyeheightmin"),
                 "max":height("/avatar/eyeheightmax")
             },

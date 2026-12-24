@@ -1,3 +1,4 @@
+mod focus;
 use crate::{
     startup,
     update::{self, Outcome},
@@ -13,16 +14,16 @@ use tao::{
     dpi::LogicalSize,
     event::{Event, WindowEvent},
     event_loop::{ControlFlow, EventLoopBuilder, EventLoopProxy},
-    platform::windows::WindowExtWindows,
+    platform::windows::{EventLoopBuilderExtWindows, WindowExtWindows},
     window::{Icon, ResizeDirection, Theme, Window, WindowBuilder},
 };
 use vrcq::{
-    model::{Appearance, Effect, Res, ThemeMode},
+    model::{Appearance, Config, Effect, FocusKey, Res, ThemeMode},
     runtime::{self, Runtime},
 };
 use windows_sys::{
     Win32::{
-        Foundation::CloseHandle,
+        Foundation::{CloseHandle, HWND},
         System::Threading::{
             OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
         },
@@ -30,6 +31,7 @@ use windows_sys::{
             Input::KeyboardAndMouse::GetAsyncKeyState,
             WindowsAndMessaging::{
                 GetForegroundWindow, GetWindowThreadProcessId, MB_ICONERROR, MessageBoxW,
+                SetForegroundWindow,
             },
         },
     },
@@ -68,13 +70,34 @@ impl Focus {
             }
             self.window = w as usize;
             self.pid = pid;
-            self.game = false;
+            self.game = Self::process_is_game(pid);
+            self.game
+        }
+    }
+    fn current() -> HWND {
+        unsafe { GetForegroundWindow() }
+    }
+    fn activate(window: HWND) {
+        unsafe {
+            SetForegroundWindow(window);
+        }
+    }
+    fn is_game(window: HWND) -> bool {
+        let mut pid = 0;
+        unsafe {
+            GetWindowThreadProcessId(window, &mut pid);
+        }
+        Self::process_is_game(pid)
+    }
+    fn process_is_game(pid: u32) -> bool {
+        let mut game = false;
+        unsafe {
             let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
             if !process.is_null() {
                 let mut name = [0u16; 1024];
                 let mut length = name.len() as u32;
                 if QueryFullProcessImageNameW(process, 0, name.as_mut_ptr(), &mut length) != 0 {
-                    self.game = String::from_utf16_lossy(&name[..length as usize])
+                    game = String::from_utf16_lossy(&name[..length as usize])
                         .rsplit('\\')
                         .next()
                         .is_some_and(|base| base.eq_ignore_ascii_case("VRChat.exe"));
@@ -82,7 +105,7 @@ impl Focus {
                 CloseHandle(process);
             }
         }
-        self.game
+        game
     }
 }
 fn icon() -> Option<Icon> {
@@ -159,19 +182,28 @@ enum UiEvent {
         state: bool,
         appearance: Option<Appearance>,
         unity: bool,
+        focus_key: Option<FocusKey>,
     },
 }
 
 // Serialize large previews on the frame worker, before crossing the UI queue.
-fn frame_reply(id: u64, frame: Option<String>) -> UiEvent {
+fn frame_reply(id: u64, frame: Option<crate::camera_frame::Frame>) -> UiEvent {
     use std::fmt::Write;
-    let mut script = String::with_capacity(frame.as_ref().map_or(0, String::len) + 80);
-    let image = frame.map(Value::String).unwrap_or_default();
-    write!(
-        script,
-        "window.receive?.({id},{{\"data\":{{\"image\":{image}}}}})"
-    )
-    .unwrap();
+    let mut script = String::with_capacity(frame.as_ref().map_or(0, |f| f.image.len()) + 160);
+    write!(script, "window.receive?.({id},{{\"data\":{{").unwrap();
+    if let Some(f) = frame {
+        write!(
+            script,
+            r#""width":{},"height":{},"previewWidth":{},"previewHeight":{},"image":{}"#,
+            f.width,
+            f.height,
+            f.preview_width,
+            f.preview_height,
+            Value::String(f.image)
+        )
+        .unwrap();
+    }
+    script.push_str("}})");
     UiEvent::Script(script)
 }
 
@@ -188,7 +220,7 @@ struct Worker {
     handle: Option<thread::JoinHandle<()>>,
 }
 impl Worker {
-    fn start(mut rt: Runtime) -> Self {
+    fn start(mut rt: Runtime, slot: u16) -> Self {
         let (requests, rx) = mpsc::channel();
         let handle = thread::spawn(move || {
             let mut focus = Focus::default();
@@ -198,7 +230,9 @@ impl Worker {
                     rt.tick();
                     let e = &mut rt.engine;
                     let delay = if e.needs_keys() {
-                        e.sample(focus.game(), |k| unsafe { GetAsyncKeyState(k as i32) < 0 });
+                        let foreground =
+                            focus.game() && startup::clients::selected(focus.pid, e.destinations());
+                        e.sample(foreground, |k| unsafe { GetAsyncKeyState(k as i32) < 0 });
                         8
                     } else if e.wants_osc() {
                         16
@@ -209,7 +243,7 @@ impl Worker {
                 }
                 match rx.recv_timeout(next.saturating_duration_since(Instant::now())) {
                     Ok(Request::Run(id, req, proxy)) => {
-                        let result = work(&mut rt, &req);
+                        let result = work(&mut rt, &req, slot);
                         let appearance = (req["op"] == "appearance"
                             && result.get("error").is_none())
                         .then(|| rt.engine.appearance());
@@ -219,6 +253,7 @@ impl Worker {
                             state: req["op"] == "state",
                             appearance,
                             unity: rt.engine.unity_startup,
+                            focus_key: rt.engine.focus_key(),
                         });
                     }
                     Ok(Request::Install(id, mut setup, proxy)) => {
@@ -256,7 +291,34 @@ impl Drop for Worker {
     }
 }
 
-fn work(rt: &mut Runtime, request: &Value) -> Value {
+fn work(rt: &mut Runtime, request: &Value, slot: u16) -> Value {
+    if matches!(request["op"].as_str(), Some("launchVrchat" | "newWindow")) {
+        let Some(profile) = rt
+            .engine
+            .launch_profiles()
+            .iter()
+            .find(|p| request["profile"].as_u64() == Some(u64::from(p.id)))
+        else {
+            return json!({"error":"Unknown VRChat profile"});
+        };
+        let result = if request["op"] == "launchVrchat" {
+            startup::clients::launch(profile)
+        } else {
+            env::current_exe()
+                .and_then(|exe| {
+                    std::process::Command::new(exe)
+                        .arg(format!("--new-window={}", profile.id))
+                        .arg(slot.to_string())
+                        .spawn()
+                })
+                .map(|_| ())
+                .map_err(|e| e.to_string())
+        };
+        return match result {
+            Ok(()) => json!({"data":null}),
+            Err(error) => json!({"error":error}),
+        };
+    }
     if request["op"] == "startup" {
         let targets = startup::enabled();
         rt.engine.startup = targets.vrchat;
@@ -268,7 +330,16 @@ fn work(rt: &mut Runtime, request: &Value) -> Value {
             Err(error) => json!({"error":error}),
         };
     }
-    let result = rt.request(request);
+    let mut result = rt.request(request);
+    if request["op"] == "settings" && request.get("launchProfiles").is_some() {
+        startup::clients::configure(rt.engine.launch_profiles());
+    }
+    if request["op"] == "state" && result["data"].is_object() {
+        let (running, starting) = startup::clients::status();
+        result["data"]["runningProfiles"] = json!(running);
+        result["data"]["startingProfiles"] = json!(starting);
+        result["data"]["windowSlot"] = json!(slot);
+    }
     if request["op"] == "export"
         && let Some(path) = result["data"].as_str()
         && let Some(dir) = std::path::Path::new(path).parent()
@@ -286,13 +357,52 @@ pub fn run() -> Res<()> {
     }
     let close_with_game = arg == Some("--linked");
     let linked = close_with_game || arg == Some("--unity-linked");
-    if !startup::claim(linked) {
-        return Ok(());
-    }
-    let root =
+    let base =
         std::path::PathBuf::from(env::var_os("LOCALAPPDATA").ok_or("LOCALAPPDATA unavailable")?)
             .join("VRCQ");
+    let window_root = |slot: u16| {
+        if slot == 0 {
+            base.clone()
+        } else {
+            base.join("Windows").join(slot.to_string())
+        }
+    };
+    let extra = arg.and_then(|s| s.strip_prefix("--new-window="));
+    let slot = if extra.is_some() || arg == Some("--new-window") {
+        let slot = startup::claim_window()?;
+        let parent = env::args().nth(2).and_then(|s| s.parse().ok()).unwrap_or(0);
+        let settings = Config::load(&window_root(parent))?;
+        let id = extra
+            .map(|s| s.parse::<u16>())
+            .transpose()
+            .map_err(|_| "Invalid profile")?
+            .unwrap_or(settings.launch_profiles[0].id);
+        let root = window_root(slot);
+        let mut child = if root.join("settings.json").is_file() {
+            let mut child = Config::load(&root)?;
+            child.launch_profiles = settings.launch_profiles;
+            child
+        } else {
+            let mut child = settings;
+            child.focus_key.clear();
+            child.mcp = false;
+            child.input = false;
+            child.hot_reload = false;
+            child
+        };
+        child.osc = true;
+        child.osc_targets = vec![id];
+        child.save(&root)?;
+        slot
+    } else {
+        if !startup::claim(linked) {
+            return Ok(());
+        }
+        0
+    };
+    let root = window_root(slot);
     let mut rt = Runtime::new(root.clone(), false)?;
+    startup::clients::configure(rt.engine.launch_profiles());
     rt.locate_vrchat = Some(startup::vrchat_query_port);
     if arg == Some("--enable-mcp") {
         rt.engine.dispatch(&json!({"op":"settings","mcp":true}))?;
@@ -306,29 +416,50 @@ pub fn run() -> Res<()> {
         _ => false,
     };
     let mut appearance = rt.engine.appearance();
-    let mut worker = Worker::start(rt);
+    let mut switch = focus::Switch::new(rt.engine.focus_key());
+    let mut worker = Worker::start(rt, slot);
     if headless {
         // Wait on the existing single-instance event before creating any UI.
-        while !startup::wait_for_show(2000) {
+        let mut last_check = Instant::now();
+        while !startup::wait_for_show(80) && !switch.requested() {
+            if last_check.elapsed() < Duration::from_secs(2) {
+                continue;
+            }
+            last_check = Instant::now();
             if close_with_game && startup::game_closed(targets.unity) {
                 return Ok(());
             }
         }
     }
-    let event_loop = EventLoopBuilder::<UiEvent>::with_user_event().build();
+    let switch = std::rc::Rc::new(std::cell::RefCell::new(switch));
+    let events = switch.clone();
+    let event_loop = EventLoopBuilder::<UiEvent>::with_user_event()
+        .with_msg_hook(move |message| {
+            // Tao passes a live pointer to the current Win32 MSG.
+            events.borrow_mut().message(unsafe { &*message.cast() })
+        })
+        .build();
     // Keep the control deck at its original size below the WebView title bar.
     const TITLEBAR_HEIGHT: f64 = 32.;
     let window = WindowBuilder::new()
-        .with_title("VRCQ")
+        .with_title(if slot == 0 {
+            "VRCQ".into()
+        } else {
+            format!("VRCQ · {}", slot + 1)
+        })
         .with_theme(theme(appearance.theme))
         .with_transparent(true)
+        // Clear the entire DWM frame to transparent black. Otherwise the
+        // initial client rectangle can show through a resized WebView.
+        .with_background_color((0, 0, 0, 0))
         .with_decorations(false)
         .with_visible(false)
         .with_window_icon(icon())
-        .with_min_inner_size(LogicalSize::new(590., 480. + TITLEBAR_HEIGHT))
+        .with_min_inner_size(LogicalSize::new(520., 480. + TITLEBAR_HEIGHT))
         .with_inner_size(LogicalSize::new(840., 580. + TITLEBAR_HEIGHT))
         .build(&event_loop)
         .map_err(|e| e.to_string())?;
+    switch.borrow_mut().attach(window.hwnd() as _);
     let mut native_backdrop = backdrop(&window, appearance.effects);
     let proxy = event_loop.create_proxy();
     // GPU readback must never stall OSC, the timeline or the WebView.
@@ -379,7 +510,13 @@ pub fn run() -> Res<()> {
                         let _ = proxy.send_event(UiEvent::Update(id, Err("start")));
                     }
                 } else if req["op"] == "cameraFrame" {
-                    if frames.send((id, req["active"] == true)).is_err() {
+                    let edge = (req["active"] == true).then(|| {
+                        req["edge"]
+                            .as_u64()
+                            .filter(|n| (1..=1920).contains(n))
+                            .unwrap_or(640) as usize
+                    });
+                    if frames.send((id, edge)).is_err() {
                         let _ = proxy.send_event(frame_reply(id, None));
                     }
                 } else if req["op"] == "window" {
@@ -439,13 +576,16 @@ pub fn run() -> Res<()> {
                 state,
                 appearance: next,
                 unity: watch_unity,
+                focus_key,
             }) => {
                 unity = watch_unity;
+                switch.borrow_mut().configure(focus_key);
                 if state && result["data"].is_object() {
                     result["data"]["window"] = json!({
                         "pinned": window.is_always_on_top(),
                         "maximized": window.is_maximized(),
                         "backdrop": native_backdrop,
+                        "focusBlocked": switch.borrow().blocked,
                     });
                 }
                 if let Some(next) = next {
@@ -467,6 +607,7 @@ pub fn run() -> Res<()> {
             // click. The document handles actual blur and visibility changes.
             Event::MainEventsCleared if last_check.elapsed() >= Duration::from_millis(400) => {
                 last_check = Instant::now();
+                switch.borrow_mut().maintain();
                 if startup::wait_for_show(0) {
                     window.set_minimized(false);
                     window.set_focus()

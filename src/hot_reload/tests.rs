@@ -49,6 +49,84 @@ fn expect_reload(peer: &UdpSocket) {
 }
 
 #[test]
+fn approval_is_independent_of_the_avatar_watch() {
+    let dir = std::env::temp_dir().join(format!("vrcq-link-{}", std::process::id()));
+    let mut e = Engine::new(dir.clone(), true).unwrap();
+    let mut hot = HotReload::default();
+    let now = Instant::now();
+    let interval = Duration::from_secs(5);
+    e.connect().unwrap();
+    e.discovered(9000, Some(A.into()), Default::default());
+    assert!(!e.hot_reload_enabled());
+    hot.accept(
+        Ok(Reply::Device(Device {
+            code: "private-device-code".into(),
+            user_code: "TEST-123".into(),
+            url: "https://example.test".into(),
+            interval,
+            expires: now + POLL,
+        })),
+        &mut e,
+        now,
+    );
+    assert_eq!(hot.state(&e)["code"], "TEST-123");
+    assert!(!hot.state(&e).to_string().contains("private-device-code"));
+    assert!(hot.advance(&mut e, now).is_none());
+    assert!(matches!(hot.advance(&mut e, now + interval),
+        Some(Request::Approval(code)) if code == "private-device-code"));
+    deliver(&mut hot, Reply::Linked("test-session".into()));
+    assert!(hot.advance(&mut e, now + interval).is_none());
+    assert!(hot.state(&e)["code"].is_null());
+    assert!(hot.watch.is_none());
+    e.dispatch(&json!({"op":"settings","hotReload":true}))
+        .unwrap();
+    assert!(matches!(
+        hot.advance(&mut e, now + POLL),
+        Some(Request::Avatar { .. })
+    ));
+    deliver(&mut hot, build(1, 1));
+    e.dispatch(&json!({"op":"settings","hotReload":false}))
+        .unwrap();
+    assert!(hot.advance(&mut e, now + POLL * 2).is_none());
+    assert!(hot.watch.is_none() && hot.job.is_none() && !hot.streaming());
+    assert_eq!(hot.session.as_deref(), Some("test-session"));
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[cfg(windows)]
+#[test]
+fn saved_session_survives_restart_until_unlinked_or_expired() {
+    let dir = std::env::temp_dir().join(format!("vrcq-login-{}", std::process::id()));
+    fs::create_dir(&dir).unwrap();
+    let mut e = Engine::new(dir.clone(), false).unwrap();
+    let mut hot = HotReload::default();
+    hot.tick(&mut e);
+    assert_eq!(hot.state(&e)["status"], "unlinked");
+    let approved = || Ok(Reply::Linked("dummy-session".into()));
+    let unlink = json!({"op":"unlinkCloud"});
+    hot.accept(approved(), &mut e, Instant::now());
+    assert_eq!(hot.state(&e)["status"], "linked");
+    assert!(!hot.state(&e).to_string().contains("dummy-session"));
+    hot = HotReload::default();
+    hot.tick(&mut e);
+    assert_eq!(hot.session.as_deref(), Some("dummy-session"));
+    assert!(hot.watch.is_none() && hot.job.is_none());
+    hot.account(&unlink, &e).unwrap();
+    assert!(windows::load(&dir).is_none());
+    hot.transient = true;
+    hot.accept(approved(), &mut e, Instant::now());
+    assert_eq!(hot.state(&e)["transient"], true);
+    assert!(windows::load(&dir).is_none());
+    hot.account(&unlink, &e).unwrap();
+    hot.accept(approved(), &mut e, Instant::now());
+    assert!(windows::load(&dir).is_some());
+    hot.accept(Err(Error::Session), &mut e, Instant::now());
+    assert_eq!(hot.state(&e)["status"], "expired");
+    assert!(windows::load(&dir).is_none());
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn windows_build_diff_requires_current_tree_and_is_sent_once() {
     let (mut e, peer, mut hot) = rig();
     let now = Instant::now();

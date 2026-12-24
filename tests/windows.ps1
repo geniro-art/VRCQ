@@ -169,9 +169,8 @@ try {
     if (!$version.FileVersion -or $version.FileVersion -ne $version.ProductVersion -or
         !$guide.Contains($version.ProductVersion)) { throw 'Version mismatch' }
     Write-Output "PASS file and product version $($version.ProductVersion)"
-    $package = Get-Content -LiteralPath (Join-Path $work 'VPM\dev.vrcq.unity\package.json') -Raw | ConvertFrom-Json
-    if ($package.name -ne 'dev.vrcq.unity' -or $package.version -ne $version.ProductVersion) {
-        throw 'Missing VPM package or version mismatch'
+    if (Test-Path -LiteralPath (Join-Path $work 'VPM')) {
+        throw 'Unity integration is distributed separately'
     }
     [void](New-Item -ItemType Directory -Path $folder -Force)
     $settings = Join-Path $folder 'settings.json'
@@ -222,8 +221,7 @@ try {
     $second = Start-VrcqTestProcess ''
     if (!$second.WaitForExit(5000) -or $second.ExitCode -ne 0) { throw 'Duplicate launch failed' }
     if ($Headless -and $Loopback) { [void](Wait-VrcqElement 'Test lamp') }
-    elseif ($Loopback) { [void](Wait-VrcqElement 'Enable OSC in VRChat') }
-    else { [void](Wait-VrcqElement 'OSC is off') }
+    else { [void](Wait-VrcqElement 'Connect to VRChat' -Toggle) }
     Test-VrcqTitleBar
     (Wait-VrcqElement 'Settings' -Button).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
     (Wait-VrcqElement 'Appearance' -Button).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
@@ -237,7 +235,8 @@ try {
     [void](Wait-VrcqElement 'Launch with VRChat')
     [void](Wait-VrcqElement 'With UI' -Button)
     [void](Wait-VrcqElement 'No UI' -Button)
-    [void](Wait-VrcqElement 'Hot reload' -Button)
+    [void](Wait-VrcqElement 'Link to VRChat')
+    [void](Wait-VrcqElement 'Hot reload' -Toggle)
     (Wait-VrcqElement 'Advanced' -Button).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
     [void](Wait-VrcqElement 'OSC connection')
     [void](Wait-VrcqElement 'Send port')
@@ -245,12 +244,12 @@ try {
     [void](Wait-VrcqElement 'Monitor')
     (Wait-VrcqElement 'Avatar' -Button).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
     [void](Wait-VrcqElement 'AFK' -Button)
-    [void](Wait-VrcqElement 'Safe mode' -Button)
+    [void](Wait-VrcqElement 'Enable Safe Mode' -Button)
     [void](Wait-VrcqElement 'Avatar height')
     [void](Wait-VrcqElement 'Chatbox message')
     [void](Wait-VrcqElement 'Sync typing')
     [void](Wait-VrcqElement 'Send draft' -Button)
-    [void](Wait-VrcqElement 'Axes' -Button)
+    [void](Wait-VrcqElement 'Axes, eyes & trackers' -Button)
     [void](Wait-VrcqElement 'Eyes' -Button)
     [void](Wait-VrcqElement 'Trackers' -Button)
     [void](Wait-VrcqElement 'Parameters')
@@ -297,12 +296,10 @@ try {
         [void](Wait-VrcqElement 'No matching controls')
         Write-Output 'PASS longrun ADS, aimed fire, reload, release and hip fire'
         Test-VrcqMcp
-    } else {
-        [void](Wait-VrcqElement 'Open Advanced' -Button)
     }
-    [void](Wait-VrcqElement 'Scan again' -Button)
+    [void](Wait-VrcqElement 'Connect to VRChat' -Toggle)
     $config = Get-Content -LiteralPath $settings -Raw | ConvertFrom-Json
-    if ($config.appearance.theme -ne 'dark' -or $config.appearance.colors -ne 'neon' -or
+    if ($config.appearance.theme -ne 'dark' -or $config.appearance.palette -ne 'neon' -or
         $config.appearance.style -ne 'round' -or $config.appearance.effects -ne 'liquid-glass') {
         throw 'Appearance was not saved'
     }

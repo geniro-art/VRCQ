@@ -1,0 +1,228 @@
+(() => {
+  type Stage = 'list' | 'ready' | 'download' | 'prepare' | 'install' | 'complete'
+  const versions = document.querySelector<HTMLSelectElement>('#versions')!
+  const language = document.querySelector<HTMLSelectElement>('#language')!
+  const install = document.querySelector<HTMLButtonElement>('#install')!
+  const steps = document.querySelectorAll('#steps li')
+  const status = document.querySelector('#status')!
+  const mark = document.querySelector('#mark')!
+  const edge = document.querySelector<SVGUseElement>('#edge')!
+  const amount = document.querySelector('#amount')!
+  const licenses = document.querySelector<HTMLButtonElement>('#licenses')!
+  const notices = document.querySelector('#notices')!.textContent!
+  const dialog = document.querySelector('dialog')!
+  const text = (selector:string, value:string) => { document.querySelector(selector)!.textContent = value }
+  const send = (request:object) => window.ipc?.postMessage(JSON.stringify(request))
+  language.value = navigator.language.startsWith('ja') ? 'ja' : 'en'
+  const t = (jp:string, en:string) => language.value === 'ja' ? jp : en
+  let catalog: InstallerCatalog | undefined
+  let target = ''
+  let stage: Stage = 'ready'
+  let error = ''
+  let confirmed = false
+
+  // The packaged file contains all notices. Inflate them only when requested.
+  licenses.hidden = !notices
+  licenses.onclick = async () => {
+    const content = dialog.querySelector('#terms')!
+    dialog.showModal()
+    content.scrollTop = 0
+    if (content.textContent) return
+    try {
+      const bytes = Uint8Array.from(atob(notices), c => c.charCodeAt(0))
+      const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
+      const [mit, thirdParty]:[string,string] = await new Response(stream).json()
+      for (const paragraph of mit.trim().split(/\n\n+/)) {
+        const p = document.createElement('p')
+        p.textContent = paragraph
+        content.append(p)
+      }
+      const pre = document.createElement('pre')
+      pre.textContent = thirdParty
+      content.append(pre)
+    } catch {
+      content.textContent = t('ライセンスを表示できませんでした。','Unable to display licenses.')
+    }
+  }
+
+  function older() {
+    if (!catalog?.installed || !target) return false
+    const current = catalog.installed.split('.').map(Number)
+    const next = target.split('.').map(Number)
+    const i = next.findIndex((v, i) => v !== current[i])
+    return i !== -1 && next[i] < current[i]
+  }
+
+  // Keep existing option nodes while a menu is open and the same list comes back.
+  function options() {
+    const tags = catalog?.versions ?? []
+    const labels = target ? tags : ['', ...tags]
+    const placeholder = stage === 'list' ? t('取得中…','Loading…') : t('バージョンを選択','Choose version')
+    for (const [i, v] of labels.entries()) {
+      const latest = !!v && v === tags[0] ? t('最新版','Latest') : ''
+      const label = v ? 'v' + v : placeholder
+      const old = versions.options[i]
+      if (old?.value === v && old.textContent === label + latest) continue
+      const option = new Option(label, v)
+      if (latest) {
+        const badge = document.createElement('span')
+        badge.className = 'latest'
+        badge.textContent = latest
+        option.append(badge)
+      }
+      if (!v) option.disabled = true
+      if (old) old.replaceWith(option)
+      else versions.add(option)
+    }
+    versions.options.length = labels.length
+    versions.value = target
+  }
+
+  function hint() {
+    const errors: Record<string,string> = {
+      network:t('ダウンロードできません。接続を確認して再試行してください。','Download failed. Check your connection and retry.'),
+      changed:t('配布ファイルが変わりました。バージョンを選び直してください。','The release changed. Choose the version again.'),
+      write:t('保存できません。空き容量と書き込み権限を確認してください。','Could not save setup. Check free space and permissions.'),
+      running:t('VRCQ が起動中です。終了してからもう一度お試しください。','VRCQ is running. Close it and try again.'),
+      start:t('セットアップを起動できませんでした。','Could not start setup.'),
+      install:t('インストールを確認できませんでした。再試行してください。','Could not confirm installation. Please try again.'),
+      language:t('言語を保存できませんでした。起動後に「設定 → 一般」で変更できます。','Language was left unchanged. Set it in Settings → General after launch.'),
+      open:t('スタートメニューから VRCQ を起動してください。','Open VRCQ from the Start menu.')
+    }
+    if (error) return errors[error] || errors.install
+    if (stage === 'list') return t('公開中のバージョンを確認しています…','Checking available versions…')
+    if (stage === 'complete') return t('次回からはスタートメニューで VRCQ を開けます。','You can now open VRCQ from the Start menu.')
+    if (stage === 'install') return t('インストールが終わるまでお待ちください。','Please wait for installation to finish.')
+    if (stage === 'prepare') return t('インストールの準備をしています。','Preparing the installation.')
+    if (stage === 'download') return t('GitHub から選んだバージョンを取得しています。','Fetching the selected release from GitHub.')
+    if (older()) return t('古い版に戻します。VRCQ を終了し、設定をバックアップしてください。','This replaces a newer version. Close VRCQ and back up your settings first.')
+    if (!catalog?.online) return t('接続を確認してバージョン欄をもう一度開いてください。','Check your connection and reopen the version menu.')
+    if (!catalog.versions.length) return t('インストールできる正式版がありません。','No stable releases are available.')
+    if (!target) return t('バージョンを選び直してください。','Please select a version again.')
+    return t('VRCQ を起動している場合は、先に閉じてください。','If VRCQ is running, close it before installing.')
+  }
+
+  function render() {
+    const active = stage !== 'ready' && stage !== 'list'
+    const done = stage === 'complete'
+    const tag = target ? 'v' + target : ''
+    document.documentElement.lang = language.value
+    if (stage === 'ready') delete document.body.dataset.stage
+    else document.body.dataset.stage = stage
+    text('#about',t('VRChat Inc. とは無関係の非公式ツールです。',
+      'Unofficial tool. No affiliation with VRChat Inc.'))
+    text('#licenses span',t('ライセンス:','License:'))
+    text('#license-title',t('ライセンス','Licenses'))
+    document.querySelector('#close')!.setAttribute('aria-label',t('閉じる','Close'))
+    const title = done ? t('インストール完了', 'Installation complete') :
+      active ? t('インストール中', 'Installing VRCQ') : t('VRCQ セットアップ', 'VRCQ Setup')
+    text('h1', title)
+    const subtitle = ['Windows x64']
+    if (active) subtitle.unshift('VRCQ ' + tag)
+    else if (catalog?.installed) subtitle.push(t('インストール済み', 'Installed') + '  v' + catalog.installed)
+    text('#summary', subtitle.join('   ·   '))
+    document.querySelector<HTMLElement>('#options')!.hidden = active
+    document.querySelector<HTMLElement>('#steps')!.hidden = !active
+    if (!active) {
+      text('label[for=versions]', t('バージョン','Version'))
+      text('label[for=language]', t('表示言語','Language'))
+      versions.setAttribute('aria-busy',String(stage === 'list'))
+      options()
+    } else {
+      const labels = [t('ダウンロード','Download release'),t('ファイルを準備','Prepare files'),t('インストール','Install VRCQ')]
+      const current = ['download','prepare','install','complete'].indexOf(stage)
+      steps.forEach((step,i) => {
+        step.className = i < current ? 'past' : i === current ? 'current' : ''
+        step.querySelector('span')!.textContent = labels[i]
+      })
+    }
+    status.classList.toggle('warn', !!error || (stage === 'ready' && (older() || !catalog?.online)))
+    status.textContent = hint()
+    install.disabled = !done && (stage !== 'ready' || !target)
+    let action = t(tag ? tag + ' をインストール' : 'インストール', ('Install ' + tag).trim())
+    if (tag && target === catalog?.installed) action = t(tag + ' を再インストール','Reinstall ' + tag)
+    if (older()) action = confirmed ? t('確認して ' + tag + ' をインストール','Confirm downgrade to ' + tag) :
+      t(tag + ' に戻す', 'Downgrade to ' + tag)
+    text('#install span', done ? t('VRCQ を開く','Open VRCQ') : active ? t('処理中…','Working…') : action)
+  }
+
+  // Reserve the end of the outline for staging and installing the downloaded file.
+  function progress(value:number) {
+    edge.style.strokeDashoffset = String(100 - value)
+    mark.setAttribute('role','progressbar')
+    mark.setAttribute('aria-label', t('インストールの進捗','Installation progress'))
+    mark.setAttribute('aria-valuenow', String(Math.round(value)))
+    mark.removeAttribute('aria-hidden')
+  }
+  function load() {
+    if (stage !== 'ready') return
+    stage = 'list'
+    confirmed = false
+    error = ''
+    render()
+    send({action:'list'})
+  }
+  window.catalog = data => {
+    if (target && !data.versions.includes(target)) target = ''
+    else if (!target && !catalog?.versions.length) target = data.versions[0] || ''
+    catalog = data
+    stage = 'ready'
+    render()
+  }
+  window.downloaded = (bytes,total) => {
+    const kb = (n:number) => Math.ceil(n / 1024).toLocaleString(language.value)
+    amount.textContent = kb(bytes) + ' / ' + kb(total) + ' KiB'
+    progress(6 + 56 * Math.min(1,bytes / total))
+  }
+  window.preparing = () => { stage = 'prepare'; progress(68); render() }
+  window.installing = () => { stage = 'install'; progress(82); render() }
+  window.complete = saved => { stage = 'complete'; error = saved ? '' : 'language'; progress(100); render() }
+  window.failed = code => {
+    error = code
+    if (stage !== 'complete') {
+      stage = 'ready'
+      edge.style.strokeDashoffset = '100'
+      mark.setAttribute('aria-hidden', 'true')
+    }
+    confirmed = false
+    render()
+  }
+  // Refresh once per interaction, including direct changes from accessibility tools.
+  let checkedOnOpen = false
+  function openMenu() {
+    checkedOnOpen = true
+    load()
+  }
+  versions.onpointerdown = e => { if (e.button === 0 && e.target === versions) openMenu() }
+  versions.onkeydown = e => {
+    if (e.key === 'Escape') checkedOnOpen = false
+    if (!e.repeat && !checkedOnOpen && ['Enter',' ','ArrowUp','ArrowDown','F4'].includes(e.key)) openMenu()
+  }
+  versions.onblur = () => { checkedOnOpen = false }
+  versions.onchange = () => {
+    target = versions.value
+    confirmed = false
+    error = ''
+    if (!checkedOnOpen && stage === 'ready') load()
+    else render()
+    checkedOnOpen = false
+  }
+  language.onchange = render
+  install.onclick = () => {
+    if (stage === 'complete') { send({action:'open'}); return }
+    if (stage !== 'ready' || !target) return
+    if (older() && !confirmed) {
+      confirmed = true
+      error = ''
+      render()
+      return
+    }
+    stage = 'download'
+    error = ''
+    amount.textContent = ''
+    progress(6)
+    render()
+    send({action:'install',version:target,language:language.value})
+  }
+  load()
+})()

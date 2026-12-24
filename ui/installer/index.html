@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VRCQ Installer</title>
+<style>
+:root{
+  color-scheme:light;--bg:#fafbfc;--ink:#15272e;--muted:#53656e;--surface:#fff;
+  --line:#b2c0c7;--well:#eff4f6;--accent:#007463;--bright:#1eb593;
+  --track:#c5d9d6;--on-accent:#fff;--warn:#984020;
+  --action-top:#07816e;--action-bottom:#006958;--action-edge:#00594b;--shine:#ffffff38;
+  --shadow:#102f3921;--action-shadow:#00584c21;
+  font:14px/1.5 "Segoe UI Variable Text","Segoe UI","Yu Gothic UI","Meiryo",sans-serif;
+  color:var(--ink);background:var(--bg);
+}
+@media (prefers-color-scheme:dark){
+  :root{color-scheme:dark;--bg:#14191e;--ink:#f0f5f6;--muted:#a4b4bf;--surface:#20282f;
+    --line:#46545e;--well:#2a343c;--accent:#6cddc1;--bright:#32b9ab;
+    --track:#35464a;--on-accent:#092e29;--warn:#ffb797;
+    --action-top:#89e6ce;--action-bottom:#5ed3b6;--action-edge:#46bfa3;--shine:#ffffff70;
+    --shadow:#04090d57;--action-shadow:#0617144d}
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;min-height:100vh;display:flex;flex-direction:column}
+main,footer{width:min(100%,550px);margin-inline:auto;padding-inline:clamp(24px,9vw,46px)}
+main{flex:1;display:flex;flex-direction:column;justify-content:center;padding-top:22px}
+header{text-align:center}
+#mark{width:86px;height:86px;margin:0 auto}
+#mark svg{display:block;width:100%;height:100%;overflow:visible}
+#base{fill:transparent;stroke:var(--ink);transition:fill .32s,stroke .2s}
+#letter{stroke:var(--accent);transition:stroke .35s}
+#edge{stroke:url(#mint);stroke-dasharray:100 100;stroke-dashoffset:100;opacity:0;transition:stroke-dashoffset .46s cubic-bezier(.2,.65,.25,1)}
+[data-stage] #base{stroke:var(--track)}
+[data-stage] #edge{opacity:1}
+[data-stage=list] #edge{stroke-dasharray:23 77;animation:trace 1.7s linear infinite}
+@keyframes trace{from{stroke-dashoffset:100}to{stroke-dashoffset:0}}
+[data-stage=complete] #base{fill:var(--accent);stroke:var(--accent);transition-delay:.36s}
+[data-stage=complete] #letter{stroke:var(--on-accent);transition-delay:.36s}
+[data-stage=complete] #edge{opacity:0;transition:stroke-dashoffset .35s, opacity .25s .4s}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+}
+h1{font-size:24px;font-weight:660;letter-spacing:-.4px;margin:13px 0 4px;line-height:1.4}
+p{margin:0}
+#summary,#status,footer{color:var(--muted);font-size:13px;text-wrap:balance}
+#summary{font-variant-numeric:tabular-nums;min-height:20px;letter-spacing:.2px}
+#options,#steps{margin:35px 0 0;min-height:134px}
+#options{display:grid;grid-template-columns:minmax(0,1fr);gap:22px}
+button,select{font:inherit;cursor:pointer;border-radius:10px;color:inherit}
+button{display:flex;align-items:center;gap:8px;background:none;border:0;justify-content:center;font-weight:600}
+button:disabled,select:disabled{cursor:default}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.field{position:relative;--detail:var(--muted);--stroke:var(--line)}
+.field:hover{--stroke:var(--muted);--detail:var(--ink)}
+.field:has(select:focus-visible),.field:has(select:open){--stroke:var(--accent);--detail:var(--accent)}
+.field label{position:absolute;z-index:1;top:0;transform:translateY(-50%);left:12px;padding:0 6px;
+  font-size:12px;font-weight:600;letter-spacing:.2px;color:var(--detail);background:var(--bg);cursor:pointer}
+.field>svg{position:absolute;left:17px;top:50%;transform:translateY(-50%);pointer-events:none;color:var(--detail)}
+.field:after{content:"";position:absolute;right:21px;top:50%;width:7px;height:7px;
+  border:solid var(--detail);border-width:0 1.5px 1.5px 0;transform:translateY(-70%) rotate(45deg);
+  pointer-events:none;transition:transform .18s ease}
+.field:has(select:open):after{transform:translateY(-25%) rotate(225deg)}
+select{appearance:none;width:100%;height:56px;display:flex;align-items:center;
+  font-weight:560;font-size:15px;font-variant-numeric:tabular-nums;outline:none;
+  background:transparent;border:1px solid var(--stroke);border-radius:12px;padding:0 46px;
+  transition:border-color .16s,box-shadow .16s}
+select:focus-visible,select:open{box-shadow:inset 0 0 0 1px var(--stroke)}
+@supports (appearance:base-select){
+  select,select::picker(select){appearance:base-select}
+  select::picker-icon{display:none}
+  select::picker(select){
+    position-area:bottom span-right;position-try-order:normal;position-try-fallbacks:none;
+    margin:6px 0 0;width:anchor-size(width);max-height:min(160px,calc(100% - 16px));overflow-y:auto;
+    padding:4px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);
+    box-shadow:0 12px 30px var(--shadow),0 2px 6px var(--shadow);scrollbar-width:thin;overscroll-behavior:contain}
+  option{display:flex;align-items:center;gap:10px;min-height:36px;padding:6px 12px;border-radius:7px;font-size:14px}
+  option:hover,option:focus-visible{background:var(--well);outline:0}
+  option:checked{color:var(--accent);font-weight:600;background:color-mix(in srgb,var(--accent) 9%,transparent)}
+  option::checkmark{order:1;margin-left:auto;color:var(--accent);font-weight:bold}
+  selectedcontent{display:flex;align-items:center;gap:10px}
+  .latest{color:var(--accent);display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:550}
+  .latest:before{content:"";display:block;border-radius:50%;width:5px;height:5px;background:currentColor}
+  /* Avoid showing fragments of controls behind a partially overlapping picker. */
+  .field:has(#versions:open) + .field,
+  #options:has(#versions:open option:nth-of-type(3)) ~ #install{opacity:0;pointer-events:none}
+}
+#status{min-height:42px;display:grid;align-content:center;margin:20px 0 0;text-align:center}
+#status.warn{color:var(--warn)}
+#install{width:100%;height:50px;margin-top:26px;border-radius:12px;gap:10px;font-size:15px;font-weight:650;letter-spacing:.1px;
+  color:var(--on-accent);background:linear-gradient(var(--action-top),var(--action-bottom));
+  border:1px solid var(--action-edge);box-shadow:inset 0 1px 0 var(--shine),0 2px 3px var(--shadow),0 6px 14px var(--action-shadow);
+  transition:filter .16s,transform .16s,box-shadow .16s}
+#install:hover:enabled{filter:brightness(1.06);transform:translateY(-1px)}
+#install:active:enabled{filter:brightness(.95);transform:translateY(1px);box-shadow:inset 0 1px 3px var(--shadow)}
+#install:disabled{background:var(--well);color:var(--muted);border-color:transparent;box-shadow:none}
+#install:disabled svg,[data-stage=complete] #download-icon,body:not([data-stage=complete]) #open-icon{display:none}
+#steps{list-style:none;padding:0;border-block:1px solid var(--line)}
+#steps li{display:flex;align-items:center;gap:12px;color:var(--muted);height:44px}
+#steps li:before{content:"";width:16px;height:16px;border-radius:50%;border:1.5px solid var(--line)}
+#steps li.current{color:var(--ink);font-weight:600}
+#steps li.current:before{border-color:var(--accent);background:radial-gradient(circle,var(--accent) 4px,transparent 5px)}
+#steps li.past:before{background:var(--accent);border-color:var(--accent);clip-path:polygon(5% 53%,18% 40%,42% 64%,84% 18%,97% 30%,43% 88%)}
+#amount{margin-left:auto;color:var(--muted);font-size:12px;font-weight:500;font-variant-numeric:tabular-nums}
+footer{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 9px;
+  text-align:center;font-size:12px;padding:14px 10px 18px}
+#licenses{display:inline-block;padding:2px 4px;font-weight:400;border-radius:4px;text-underline-offset:3px}
+#licenses strong{color:var(--accent);font-weight:600}
+#licenses:hover strong{text-decoration:underline}
+dialog{width:min(92vw,620px);height:min(90vh,740px);padding:0;border:1px solid var(--line);
+  background:var(--surface);color:var(--ink);border-radius:16px;box-shadow:0 16px 56px #102d343b}
+dialog[open]{display:flex;flex-direction:column}
+dialog::backdrop{background:#071e2780}
+dialog form{display:flex;align-items:center;justify-content:space-between;padding:10px 14px 10px 20px;
+  border-bottom:1px solid var(--line)}
+h2{margin:0;font-size:16px;font-weight:650}
+#close{width:32px;height:32px;color:var(--muted)}
+#close:hover{background:var(--well);color:var(--ink)}
+#terms{padding:18px 20px;overflow:auto;overflow-wrap:anywhere;font-size:13px;line-height:1.6;scrollbar-width:thin}
+#terms:focus-visible{outline:2px solid var(--accent);outline-offset:-3px}
+#terms p{margin:0 0 1em}
+#terms p:first-child{color:var(--accent);font-size:15px;font-weight:650;margin-bottom:4px}
+pre{margin:20px 0 0;border-top:1px solid var(--line);padding-top:20px;font:inherit;white-space:pre-wrap}
+@media (max-height:520px){
+  main{padding-top:12px}#mark{height:76px;width:76px}h1{margin-top:9px}
+  #options,#steps{margin-top:26px}footer{padding-block:10px}
+}
+</style>
+</head>
+<body data-stage="list">
+<main>
+  <header>
+    <div id="mark" aria-hidden="true">
+      <svg viewBox="-2 -2 68 68" fill="none" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+        <defs>
+          <linearGradient id="mint" x1="0" x2="1" y1="1" y2="0">
+            <stop stop-color="var(--accent)"/><stop offset="1" stop-color="var(--bright)"/>
+          </linearGradient>
+          <path id="bubble" pathLength="100" d="M9 5 55 10Q62 11 62 18V42Q62 47 55 48V60L44 49 10 51Q2 51 2 43V13Q2 4 9 5Z"/>
+        </defs>
+        <g stroke-width="4"><use id="base" href="#bubble"/><use id="edge" href="#bubble"/></g>
+        <path id="letter" d="M41 25a9 9 0 0 0-18 0v3a9 9 0 0 0 18 0ZM35 32l7 7" stroke-width="5.5"/>
+      </svg>
+    </div>
+    <h1></h1>
+    <p id="summary"></p>
+  </header>
+  <section id="options">
+    <div class="field">
+      <label for="versions"></label>
+      <select id="versions" aria-describedby="status">
+        <button><selectedcontent></selectedcontent></button>
+      </select>
+      <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
+        <path d="M3 4a1 1 0 0 1 1-1h8l9 9-9 9-9-9Z"/><circle cx="8" cy="8" r="1.5"/>
+      </svg>
+    </div>
+    <div class="field">
+      <label for="language"></label>
+      <select id="language">
+        <option value="ja" lang="ja">日本語</option>
+        <option value="en" lang="en">English</option>
+      </select>
+      <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+        <circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.5" ry="9.5"/><path d="M2.5 12h19"/>
+      </svg>
+    </div>
+  </section>
+  <ol id="steps" hidden>
+    <li><span></span><small id="amount"></small></li>
+    <li><span></span></li>
+    <li><span></span></li>
+  </ol>
+  <button id="install" disabled aria-describedby="status">
+    <svg id="download-icon" aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 3v12m-5-5 5 5 5-5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>
+    </svg>
+    <span></span>
+    <svg id="open-icon" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
+  </button>
+  <p id="status" role="status"></p>
+</main>
+<footer>
+  <span id="about"></span>
+  <button id="licenses" aria-haspopup="dialog" hidden><span></span> <strong>MIT</strong></button>
+</footer>
+<dialog aria-labelledby="license-title">
+  <form method="dialog">
+    <h2 id="license-title"></h2>
+    <button id="close" autofocus>
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <path d="m6 6 12 12M18 6 6 18"/>
+      </svg>
+    </button>
+  </form>
+  <div id="terms" tabindex="0" lang="en"></div>
+</dialog>
+<script type="application/octet-stream" id="notices">/*LICENSES*/</script>
+<script>/*CODE*/</script>
+</body>
+</html>

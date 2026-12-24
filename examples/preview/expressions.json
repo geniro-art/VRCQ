@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "avatar": "avtr_00000000-0000-4000-8000-000000000001",
+  "types": {
+    "Accessories/Glasses": "Bool", "Outfit/Jacket": "Bool", "Expression": "Int",
+    "EyesMood": "Float", "FX/Sparkle": "Bool", "FX/Intensity": "Float",
+    "Face/X": "Float", "Face/Y": "Float", "Fx/Up": "Float", "Fx/Right": "Float",
+    "Fx/Down": "Float", "Fx/Left": "Float", "Lost": "Bool",
+    "VRCQ_SK_L_0123456789abcdef":"Float", "VRCQ_SK_G_fedcba9876543210":"Float"
+  },
+  "icons": [
+    "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PGcgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMWE5ZWJmIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCI+PHBhdGggZD0iTTMgN1Y1UTMgMyA1IDNIN00xNyAzSDE5UTIxIDMgMjEgNVY3TTIxIDE3VjE5UTIxIDIxIDE5IDIxSDE3TTcgMjFINVEzIDIxIDMgMTlWMTdNOCAxNFExMiAxOCAxNiAxNE05IDlWMTBNMTUgOVYxMCIvPjwvZz48L3N2Zz4=",
+    "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PGNpcmNsZSBjeD0iMTIiIGN5PSIxMiIgcj0iMTEiIGZpbGw9IiNmZmNiNTUiLz48cGF0aCBkPSJNNyAxMFE5IDcgMTAgMTBNMTQgMTBRMTUgNyAxNyAxME03IDE0UTEyIDIwIDE3IDE0IiBmaWxsPSJub25lIiBzdHJva2U9IiM2MjM2MWMiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9zdmc+"
+  ],
+  "menus": [
+    [
+      {"kind":"SubMenu","label":"表情","menu":1,"icon":0},
+      {"kind":"SubMenu","label":"衣装・アクセサリー","menu":2},
+      {"kind":"SubMenu","label":"エフェクト","menu":3},
+      {"kind":"Button","label":"きらめき","parameter":"FX/Sparkle","value":1},
+      {"kind":"SubMenu","label":"Runtime ShapeKey for Local","menu":5},
+      {"kind":"SubMenu","label":"Runtime ShapeKey for Global","menu":6}
+    ],
+    [
+      {"kind":"Toggle","label":"笑顔","parameter":"Expression","value":1,"icon":1},
+      {"kind":"Toggle","label":"ウィンク","parameter":"Expression","value":3},
+      {"kind":"Toggle","label":"驚き","parameter":"Expression","value":7},
+      {"kind":"RadialPuppet","label":"目の開き","axes":["EyesMood"]},
+      {"kind":"TwoAxisPuppet","label":"視線","axes":["Face/X","Face/Y"],"labels":["上","右","下","左"]}
+    ],
+    [
+      {"kind":"Toggle","label":"ジャケット","parameter":"Outfit/Jacket","value":1},
+      {"kind":"SubMenu","label":"アクセサリー","menu":4}
+    ],
+    [
+      {"kind":"RadialPuppet","label":"明るさ","axes":["FX/Intensity"]},
+      {"kind":"FourAxisPuppet","label":"カラー","axes":["Fx/Up","Fx/Right","Fx/Down","Fx/Left"],"labels":["赤","緑","青","白"]},
+      {"kind":"Toggle","label":"未対応","parameter":"Lost","value":1}
+    ],
+    [
+      {"kind":"Toggle","label":"メガネ","parameter":"Accessories/Glasses","value":1},
+      {"kind":"SubMenu","label":"衣装に戻る","menu":2}
+    ],
+    [{"kind":"SubMenu","label":"Hair","menu":7}],
+    [{"kind":"SubMenu","label":"Body","menu":8}],
+    [{"kind":"ShapeKey","label":"前髪の長さ","axes":["VRCQ_SK_L_0123456789abcdef"],"value":0.25}],
+    [{"kind":"ShapeKey","label":"耳の角度","axes":["VRCQ_SK_G_fedcba9876543210"],"value":0}]
+  ]
+}

@@ -4,11 +4,13 @@ use serde_json::Value;
 use std::collections::{BTreeMap, HashSet};
 use std::path::Path;
 mod shortcuts;
-pub use shortcuts::DefaultBinding;
 pub(crate) use shortcuts::shortcut_code;
+pub use shortcuts::{DefaultBinding, FocusKey};
 pub type Params = BTreeMap<String, Value>;
 pub type Res<T> = Result<T, String>;
 pub const PREFIX: &str = "/avatar/parameters/";
+pub(crate) const MANIFEST_PREFIX: &str = "VRCQ_M1_";
+pub(crate) const MAX_MANIFEST_PARTS: usize = 256;
 pub const MAX_FILE: u64 = 512 * 1024;
 
 pub fn avatar_id(s: &str) -> bool {
@@ -27,6 +29,7 @@ pub fn avatar_id(s: &str) -> bool {
 pub fn param(s: &str) -> bool {
     !s.trim().is_empty()
         && s.len() <= 240
+        && !s.starts_with(MANIFEST_PREFIX)
         && !s.starts_with('/')
         && !s.chars().any(|c| c.is_control() || "*?[]{}#,".contains(c))
 }
@@ -89,10 +92,20 @@ pub fn longrun_address(address: &str) -> bool {
                 | "LR_LeanRight"
                 | "LR_LeanOffset"
                 | "LR_ScopeZoom"
+                | "LR_ZeroDown"
+                | "LR_ZeroUp"
         )
     )
 }
 impl Control {
+    pub(crate) fn accepts(&self, value: &Value) -> bool {
+        match self.kind {
+            Kind::Hold | Kind::Toggle => value.is_boolean(),
+            Kind::Int => value.is_i64(),
+            Kind::Float => value.is_f64(),
+        }
+    }
+
     pub fn check(&self) -> Res<()> {
         if self.label.trim().is_empty() || self.label.chars().count() > 64 {
             return Err("Invalid control label".into());
@@ -177,11 +190,7 @@ impl Manifest {
                 c.optional
                     || params
                         .get(&c.address[PREFIX.len()..])
-                        .is_none_or(|v| match c.kind {
-                            Kind::Hold | Kind::Toggle => v.is_boolean(),
-                            Kind::Int => v.is_i64(),
-                            Kind::Float => v.is_f64(),
-                        })
+                        .is_none_or(|v| c.accepts(v))
             })
     }
 }
@@ -388,16 +397,24 @@ pub fn load_bundle(root: &Path, id: &str) -> Res<Vec<Manifest>> {
         return Ok(vec![]);
     }
     let bundle: Bundle = read(&path, MAX_FILE)?;
-    if bundle.version != 1 || bundle.avatar != id || bundle.manifests.len() > 64 {
+    if bundle.version != 1 || bundle.avatar != id {
         return Err("Invalid Unity bundle".into());
     }
-    for m in &bundle.manifests {
+    check_manifests(&bundle.manifests, id)?;
+    Ok(bundle.manifests)
+}
+
+pub(crate) fn check_manifests(manifests: &[Manifest], id: &str) -> Res<()> {
+    if manifests.len() > 64 {
+        return Err("Too many avatar manifests".into());
+    }
+    for m in manifests {
         m.check()?;
         if !m.avatar.is_empty() && m.avatar != id {
             return Err("Avatar mismatch".into());
         }
     }
-    Ok(bundle.manifests)
+    Ok(())
 }
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
@@ -452,8 +469,8 @@ pub enum Style {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Effect {
-    #[default]
     None,
+    #[default]
     LiquidGlass,
     Glass,
     Mica,
@@ -466,8 +483,11 @@ pub enum Effect {
 #[serde(deny_unknown_fields, default)]
 pub struct Appearance {
     pub theme: ThemeMode,
-    pub colors: Palette,
-    /// An empty value follows the selected palette in both light and dark modes.
+    /// Saved as `colors` by earlier versions.
+    #[serde(alias = "colors")]
+    pub palette: Palette,
+    /// `#rrggbb`, or `gaming` to cycle through the hues. An empty value follows
+    /// the selected palette in both light and dark modes.
     pub accent: String,
     pub style: Style,
     pub effects: Effect,
@@ -479,8 +499,8 @@ impl Appearance {
             "theme" => {
                 self.theme = serde_json::from_value(value.clone()).map_err(|_| "Unknown theme")?
             }
-            "colors" => {
-                self.colors =
+            "palette" => {
+                self.palette =
                     serde_json::from_value(value.clone()).map_err(|_| "Unknown palette")?
             }
             "accent" => {
@@ -502,6 +522,49 @@ impl Appearance {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CameraPreview {
+    pub edge: u16,
+    pub fps: u8,
+}
+impl Default for CameraPreview {
+    fn default() -> Self {
+        Self { edge: 640, fps: 10 }
+    }
+}
+
+/// Local launch preferences only. Neither names nor imported manifests can
+/// supply an executable, arguments or a network address.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct LaunchProfile {
+    pub id: u16,
+    pub name: String,
+    pub desktop: bool,
+}
+
+impl LaunchProfile {
+    pub const MAX_ID: u16 = (u16::MAX - 9001) / 2;
+
+    pub fn ports(id: u16) -> (u16, u16) {
+        let input = 9000 + id * 2;
+        (input, input + 1)
+    }
+
+    pub fn arguments(&self) -> Vec<String> {
+        let (input, output) = Self::ports(self.id);
+        let mut args = vec![
+            format!("--profile={}", self.id),
+            format!("--osc={input}:127.0.0.1:{output}"),
+        ];
+        if self.desktop {
+            args.push("--no-vr".into());
+        }
+        args
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields, default)]
 pub struct Config {
@@ -509,6 +572,16 @@ pub struct Config {
     #[serde(rename = "keyOverrides", skip_serializing_if = "BTreeMap::is_empty")]
     pub key_overrides: BTreeMap<String, String>,
     pub osc: bool,
+    #[serde(rename = "launchProfiles")]
+    pub launch_profiles: Vec<LaunchProfile>,
+    #[serde(rename = "oscTargets")]
+    pub osc_targets: Vec<u16>,
+    #[serde(rename = "streamOutput")]
+    pub stream_output: bool,
+    #[serde(rename = "pauseGimmicksWithCamera")]
+    pub pause_gimmicks_with_camera: bool,
+    #[serde(rename = "cameraPreview")]
+    pub camera_preview: CameraPreview,
     #[serde(rename = "hotReload")]
     pub hot_reload: bool,
     pub mcp: bool,
@@ -518,6 +591,8 @@ pub struct Config {
     #[serde(rename = "mdns", skip_serializing)]
     _legacy_mdns: bool,
     pub input: bool,
+    #[serde(rename = "focusKey")]
+    pub focus_key: String,
     pub presets: bool,
     // Older settings had a separate switch for avatar-specific exports.
     #[serde(rename = "unity", skip_serializing)]
@@ -542,11 +617,17 @@ impl Default for Config {
             library: vec![],
             key_overrides: BTreeMap::new(),
             osc: true,
+            launch_profiles: vec![LaunchProfile::default()],
+            osc_targets: vec![0],
+            stream_output: true,
+            pause_gimmicks_with_camera: true,
+            camera_preview: CameraPreview::default(),
             hot_reload: false,
             mcp: false,
             mcp_port: 9231,
             _legacy_mdns: false,
             input: false,
+            focus_key: "Ctrl+Shift+Q".into(),
             presets: true,
             _legacy_unity: false,
             startup_headless: false,
@@ -569,6 +650,26 @@ pub struct Active {
     pub longrun: bool,
 }
 impl Config {
+    // A different release can have additional or legacy fields. Preserve them
+    // when the standalone installer changes only the display language.
+    pub fn set_language(root: &Path, language: &str) -> Res<()> {
+        if !matches!(language, "ja" | "en") {
+            return Err("Unknown language".into());
+        }
+        let path = root.join("settings.json");
+        let mut settings: serde_json::Map<String, Value> =
+            if path.try_exists().map_err(|e| e.to_string())? {
+                read(&path, MAX_FILE * 4)?
+            } else {
+                Default::default()
+            };
+        if settings.get("locale").and_then(Value::as_str) == Some(language) {
+            return Ok(());
+        }
+        settings.insert("locale".into(), language.into());
+        write_json(root, "settings.json", &settings, MAX_FILE * 4)
+    }
+
     pub fn load(root: &Path) -> Res<Self> {
         let path = root.join("settings.json");
         if !path.try_exists().map_err(|e| e.to_string())? {
@@ -586,12 +687,41 @@ impl Config {
         Ok(s)
     }
     fn check(&self) -> Res<()> {
+        FocusKey::parse(&self.focus_key)?;
+        let mut ids = HashSet::new();
+        if self.launch_profiles.is_empty()
+            || self.launch_profiles.len() > 32
+            || self.launch_profiles.iter().any(|p| {
+                p.id > LaunchProfile::MAX_ID
+                    || !ids.insert(p.id)
+                    || p.name.chars().count() > 40
+                    || p.name.chars().any(char::is_control)
+            })
+        {
+            return Err("Invalid or duplicate VRChat profile".into());
+        }
+        if self.osc_targets.is_empty() || self.osc_targets.iter().any(|id| !ids.remove(id)) {
+            return Err("Unknown or duplicate VRChat destination".into());
+        }
+        if self.port != 0
+            && self.launch_profiles.iter().any(|p| {
+                let (tx, rx) = LaunchProfile::ports(p.id);
+                p.id != 0 && (self.port == rx || self.port == tx)
+            })
+        {
+            return Err("This port is assigned to another VRChat profile".into());
+        }
+        if !matches!(self.camera_preview.edge, 640 | 960 | 1280 | 1920)
+            || !matches!(self.camera_preview.fps, 5 | 10 | 15 | 30)
+        {
+            return Err("Unsupported preview size or frame rate".into());
+        }
         let accent = &self.appearance.accent;
         let valid_hex = accent
             .strip_prefix('#')
             .is_some_and(|rgb| rgb.len() == 6 && rgb.bytes().all(|c| c.is_ascii_hexdigit()));
-        if !accent.is_empty() && !valid_hex {
-            return Err("Expected #RRGGBB or an empty accent color".into());
+        if !accent.is_empty() && accent != "gaming" && !valid_hex {
+            return Err("Expected #RRGGBB, gaming or an empty accent color".into());
         }
         if self
             .key_overrides

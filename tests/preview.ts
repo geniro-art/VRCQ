@@ -31,20 +31,286 @@ async function main(){
    })
    await page.goto(url+'#parameters')
    await page.locator('#params .entry').first().waitFor()
+   assert.deepEqual(await page.locator('header nav button').allTextContents(),['専用ギミック','アバター','Expression Menu','カメラ','パラメータ','設定'])
+   assert.equal(await page.locator('header [aria-current]').textContent(),'パラメータ')
+   for(const width of [520,590,681,821,840]){
+     await page.setViewportSize({width,height:512})
+     assert.ok(await page.evaluate(()=>document.body.scrollWidth<=innerWidth),'header with Expression Menu at '+width)
+   }
+   await page.setViewportSize({width:1280,height:720})
    assert.ok(await page.locator('#titlebar').isHidden())
-   assert.equal(await page.locator('#params .entry').count(),4)
+   assert.equal(await page.locator('#params .entry').count(),18)
    await page.locator('[data-action="go:deck"]').click()
    assert.deepEqual(await page.locator('.profile h2').allTextContents(),['Bloom','longrun'])
+   assert.equal(await page.locator('.profile :is(svg,img):not(kbd svg)').count(),0)
+   assert.equal(await page.locator('.profile .shortcuts kbd .mouse-key').count(),2)
+   assert.equal(await page.locator('.profile .shortcuts kbd .keycap text').textContent(),'T')
+   assert.equal(await page.locator('.profile .card').first().evaluate(el=>getComputedStyle(el,'::before').borderLeftWidth),'2px')
+   assert.ok(await page.locator('.profile .card').evaluateAll(rows=>rows.every(row=>row.getBoundingClientRect().height<=34)))
+   assert.ok(await page.locator('nav [aria-current],.profile :is(h2,h3,button)').evaluateAll(nodes=>
+     nodes.every(node=>getComputedStyle(node).fontWeight==='400')))
    assert.equal(await page.locator('.profile').first().locator('[data-hold="touch:0"]').count(),1)
-   assert.equal(await page.locator('.profile').last().locator('[data-action="action:1"]').count(),3)
+   assert.ok(await page.locator('#cameraPause').isVisible())
+   assert.ok(await page.locator('[data-hold="touch:0"]').isDisabled())
+   const longrun=page.locator('.profile').last()
+   const heading=longrun.locator('h2 button')
+   const actions=longrun.locator('[data-action="action:1"]')
+   assert.equal(await actions.count(),3)
+   await heading.press('Enter')
+   assert.equal(await heading.getAttribute('aria-expanded'),'false')
+   assert.ok(await actions.first().isHidden())
+   assert.ok(await page.locator('[data-hold="touch:0"]').isVisible())
    await page.locator('[data-action="longrun"]').click()
    await page.waitForFunction(()=>!state.longrunEnabled)
    const click=(action:string)=>page.locator('[data-action="'+action+'"]').first().click()
+   const pauseWithCamera=page.locator('[data-action="pauseGimmicksWithCamera"]')
+   await click('go:settings')
+   assert.equal(await pauseWithCamera.getAttribute('aria-checked'),'true')
+   await pauseWithCamera.click()
+   await page.waitForFunction(()=>snapshot.cameraOpen&&!snapshot.config.pauseGimmicksWithCamera&&!snapshot.gimmicksPausedByCamera)
+   await click('go:deck')
+   assert.ok(await page.locator('#cameraPause').isHidden())
+   assert.ok(await page.locator('[data-hold="touch:0"]').isEnabled())
+   await click('go:settings')
+   assert.equal(await pauseWithCamera.getAttribute('aria-checked'),'false')
+   await pauseWithCamera.click()
+   await page.waitForFunction(()=>snapshot.cameraOpen&&snapshot.gimmicksPausedByCamera)
+   await click('go:deck')
+   assert.ok(await page.locator('#cameraPause').isVisible())
+   assert.ok(await page.locator('[data-hold="touch:0"]').isDisabled())
+   await click('go:avatar')
+   await click('go:deck')
+   assert.ok(await actions.first().isHidden())
+   await heading.click()
+   assert.equal(await heading.getAttribute('aria-expanded'),'true')
+   assert.ok(await actions.first().isVisible())
+   assert.equal(await page.locator('[data-action="longrun"]').getAttribute('aria-pressed'),'false')
+   await click('go:expressions')
+   const menu=page.locator('#expressions')
+   const row=(name:string)=>menu.locator('button[aria-label="'+name+'"]')
+   await row('表情').waitFor()
+   const artwork=(name:string)=>row(name).locator('.menu-symbol img')
+   await artwork('表情').waitFor({state:'attached'})
+   assert.ok(await artwork('表情').evaluate(img=>img.getAttribute('src')!.startsWith('data:image/svg+xml;base64,')
+     &&getComputedStyle(img.parentElement!).maskImage!=='none'))
+   assert.equal(await row('表情').locator('svg').count(),0)
+   const symbol=(name:string)=>row(name).locator('.menu-symbol svg path').getAttribute('d')
+   assert.notEqual(await symbol('衣装・アクセサリー'),await symbol('エフェクト'))
+   // The fixture's single-color SVG is teal. Its mask and the built-in
+   // symbols must use the same accent, including after a theme change.
+   const checkSymbolColor=async()=>{
+     await artwork('表情').waitFor({state:'attached'})
+     const tint=await artwork('表情').evaluate(img=>getComputedStyle(img.parentElement!).backgroundColor)
+     assert.equal(tint,await row('衣装・アクセサリー').locator('.menu-symbol svg').evaluate(svg=>getComputedStyle(svg).stroke))
+     return tint
+   }
+   const originalTint=await checkSymbolColor()
+   for(const accent of ['#ec4899','']){
+     await click('go:settings')
+     await click('go:appearance')
+     await click('appearance:accent:'+accent)
+     await page.waitForFunction(value=>state.config.appearance.accent===value,accent)
+     await click('go:expressions')
+     assert.equal((await checkSymbolColor())===originalTint,accent==='')
+   }
+   assert.ok(await menu.locator('.menu-row').evaluateAll(rows=>rows.every(row=>
+     getComputedStyle(row).fontWeight==='400'&&row.getBoundingClientRect().height<=34)))
+   assert.equal(await page.locator('header [aria-current]').textContent(),'Expression Menu')
+   assert.equal(await page.locator('#content h2').count(),0)
+   const branch=(name:string)=>menu.locator('.menu-tools[aria-label="'+name+'"]')
+   const tool=(name:string,action:string)=>branch(name).locator('[data-action="menuExpand:'+action+'"]')
+   const rootName='Expression Menu'
+   assert.equal(await page.locator('#content > .menu-tools').count(),0)
+   assert.equal(await menu.getByRole('button',{name:rootName,exact:true}).getAttribute('aria-expanded'),'true')
+   for(const label of [rootName,'表情','衣装・アクセサリー','エフェクト','Quick Actions']){
+     const buttons=branch(label).locator('button')
+     assert.deepEqual(await buttons.allTextContents(),[''])
+     assert.deepEqual(await buttons.evaluateAll(nodes=>nodes.map(b=>b.getAttribute('aria-label'))),[label===rootName?'全段':'1段'])
+     assert.equal(await buttons.locator('svg:visible').count(),1)
+     assert.ok(await buttons.evaluate(button=>[button,button.parentElement!].every(el=>{
+       const css=getComputedStyle(el)
+       return css.borderTopWidth==='0px'&&css.boxShadow==='none'&&css.backgroundColor==='rgba(0, 0, 0, 0)'
+     })))
+   }
+   assert.equal(await page.getByText('VRCQ for Unity',{exact:true}).count(),0)
+   assert.equal(await page.locator('[data-action="param"]').count(),0)
+   assert.equal(await row('笑顔').count(),0)
+   const tx=await page.evaluate(()=>snapshot.tx)
+   await tool('表情','level').click()
+   await row('笑顔').waitFor()
+   await artwork('笑顔').waitFor()
+   assert.equal(await artwork('笑顔').evaluate(img=>getComputedStyle(img.parentElement!).maskImage),'none')
+   assert.notEqual(await symbol('ウィンク'),await symbol('驚き'))
+   assert.equal(await row('ジャケット').count(),0)
+   assert.equal(await menu.getByRole('slider').count(),0)
+   const outfit='衣装・アクセサリー'
+   const slot=await tool(outfit,'level').boundingBox()
+   const arrow=()=>branch(outfit).locator('svg path').getAttribute('d')
+   const closedArrow=await arrow()
+   await tool(outfit,'level').click()
+   await tool(outfit,'all').waitFor()
+   assert.deepEqual(await tool(outfit,'all').boundingBox(),slot)
+   const openArrow=await arrow()
+   await tool(outfit,'all').click()
+   await tool(outfit,'collapse').waitFor()
+   assert.deepEqual(await tool(outfit,'collapse').boundingBox(),slot)
+   assert.equal(new Set([closedArrow,openArrow,await arrow()]).size,3)
+   assert.equal(await tool('アクセサリー','collapse').locator('svg path').getAttribute('d'),openArrow)
+   await row('メガネ').waitFor()
+   assert.equal(await menu.getByRole('slider').count(),0)
+   await tool('アクセサリー','collapse').click()
+   await row('メガネ').waitFor({state:'detached'})
+   assert.equal(await arrow(),openArrow)
+   assert.ok(await row('ジャケット').isVisible())
+   assert.ok(await row('笑顔').isVisible())
+   await menu.getByRole('button',{name:rootName,exact:true}).click()
+   await row('表情').waitFor({state:'detached'})
+   await tool(rootName,'level').click()
+   await row('表情').waitFor()
+   assert.equal(await row('笑顔').count(),0)
+   await tool(rootName,'all').click()
+   await row('笑顔').waitFor()
+   await row('メガネ').waitFor()
+   assert.ok(await menu.locator('#heightBar').isEnabled())
+   assert.equal(await menu.locator('.menu-native').count(),3)
+   assert.ok(await menu.locator('[data-action=heightReset]').isDisabled())
+   await tool(rootName,'collapse').waitFor()
+   assert.equal(await menu.locator('.menu-axes input').count(),8)
+   assert.equal(await menu.locator('.badge').count(),0)
+   assert.doesNotMatch(await menu.innerText(),/ON|OFF|2軸|4軸|回転|押す/)
+   assert.equal(await page.evaluate(()=>snapshot.tx),tx)
+   assert.ok(await tool(rootName,'collapse').isEnabled())
+   const hair=menu.getByRole('slider',{name:'前髪の長さ'})
+   assert.equal(await hair.inputValue(),'0.25')
+   await hair.fill('0.75')
+   await page.waitForFunction(()=>snapshot.params.VRCQ_SK_L_0123456789abcdef===0.75)
+   assert.equal(await hair.evaluate(el=>el.nextElementSibling?.textContent),'75%')
+   await menu.getByRole('button',{name:'前髪の長さ 初期値に戻す'}).click()
+   await page.waitForFunction(()=>snapshot.params.VRCQ_SK_L_0123456789abcdef===0.25)
+   await menu.getByRole('slider',{name:'耳の角度'}).press('End')
+   await page.waitForFunction(()=>snapshot.params.VRCQ_SK_G_fedcba9876543210===1)
+   await tool('Body','collapse').click()
+   await tool('Body','level').waitFor()
+   await tool('Body','level').click()
+   await tool('Body','collapse').waitFor()
+   if(process.env.VRCQ_SCREENSHOTS==='1'){
+     await menu.locator('.shape-row').first().scrollIntoViewIfNeeded()
+     await page.screenshot({path:'build/work/screenshots/app/ShapeKeys.png'})
+   }
+   await menu.locator('#heightBar').fill('1.73')
+   await page.waitForFunction(()=>snapshot.eyeHeight.metres===Math.fround(1.73))
+   await page.evaluate(()=>{
+     state.eyeHeight={...state.eyeHeight,defaultMetres:1.35}
+     paintQuickActions()
+     document.querySelector<HTMLButtonElement>('[data-action=heightReset]')!.click()
+   })
+   await page.waitForFunction(()=>snapshot.eyeHeight.metres===Math.fround(1.35))
+   await tool(rootName,'collapse').click()
+   await row('メガネ').waitFor({state:'detached'})
+   await tool(rootName,'level').click()
+   await row('表情').click()
+   await row('ウィンク').click()
+   await page.waitForFunction(()=>snapshot.params.Expression===3)
+   assert.equal(await row('ウィンク').getAttribute('aria-checked'),'true')
+   // The guide to a hovered item stays unbroken beside each open folder above it.
+   const nested=row('ウィンク')
+   await nested.hover()
+   assert.ok(await nested.evaluate(el=>{
+     const items=[]
+     for(let item=el.closest('.tree-item');item;item=item.parentElement!.closest('.tree-item'))items.push(item)
+     return items.length>0&&items.every(item=>{
+       const css=getComputedStyle(item.firstElementChild!,'::before')
+       return css.borderLeftWidth==='2px'&&css.borderLeftColor===css.borderBottomColor
+     })
+   }))
+   await row('目の開き').click()
+   const radial=menu.getByRole('slider',{name:'目の開き'})
+   await radial.press('End')
+   await page.waitForFunction(()=>snapshot.params.EyesMood===1)
+   assert.ok(await page.evaluate(()=>state.floats.includes('EyesMood')))
+   await page.setViewportSize({width:840,height:704})
+   const menuToggles=menu.locator('.menu-toggles').first()
+   assert.deepEqual(await menuToggles.getByRole('switch').allTextContents(),['笑顔','ウィンク','驚き'])
+   assert.equal(await menuToggles.locator('.menu-check:visible').count(),1)
+   const gridColumns=()=>menuToggles.getByRole('switch').evaluateAll(nodes=>
+     new Set(nodes.map(button=>button.getBoundingClientRect().left)).size)
+   assert.equal(await gridColumns(),3)
+   const checkIndent=async()=>{
+     const parent=await menu.locator(':scope > .menu-branch').boundingBox()
+     const folder=await row('表情').boundingBox()
+     const card=await menuToggles.boundingBox()
+     const quick=await row('Quick Actions').boundingBox()
+     assert.ok(parent&&folder&&card&&quick&&parent.x<folder.x&&folder.x<card.x&&quick.x===folder.x)
+   }
+   await checkIndent()
+   if(process.env.VRCQ_SCREENSHOTS==='1'){
+     fs.mkdirSync('build/work/screenshots/app',{recursive:true})
+     await page.screenshot({path:'build/work/screenshots/app/Expressions.png'})
+   }
+   await page.setViewportSize({width:420,height:512})
+   assert.equal(await gridColumns(),2)
+   assert.ok(await menuToggles.evaluate(el=>el.scrollWidth<=el.clientWidth))
+   assert.ok(await page.evaluate(()=>document.body.scrollWidth<=innerWidth))
+   await page.setViewportSize({width:590,height:512})
+   assert.equal(await gridColumns(),3)
+   await checkIndent()
+   assert.equal(await branch(rootName).locator('svg:visible').count(),1)
+   assert.ok(await page.evaluate(()=>$('main').scrollWidth<=$('main').clientWidth&&document.body.scrollWidth<=innerWidth))
+   await row('笑顔').click()
+   await page.waitForFunction(()=>snapshot.params.Expression===1)
+   assert.equal(await row('ウィンク').getAttribute('aria-checked'),'false')
+   await row('笑顔').click()
+   await page.waitForFunction(()=>snapshot.params.Expression===0)
+   await row('視線').click()
+   await menu.getByRole('slider',{name:'左 ↔ 右'}).press('Home')
+   await page.waitForFunction(()=>snapshot.params['Face/X']===-1)
+   await row('衣装・アクセサリー').click()
+   await row('アクセサリー').click()
+   await row('メガネ').click()
+   await page.waitForFunction(()=>snapshot.params['Accessories/Glasses']===true)
+   assert.ok(await row('笑顔').isVisible())
+   await row('衣装に戻る').click()
+   await row('メガネ').waitFor({state:'detached'})
+   assert.ok(await row('笑顔').isVisible())
+   await row('表情').click()
+   await row('エフェクト').click()
+   await row('カラー').click()
+   await menu.getByRole('slider',{name:'青'}).press('End')
+   await page.waitForFunction(()=>snapshot.params['Fx/Down']===1)
+   assert.equal(await menu.getByRole('slider').count(),4)
+   assert.ok(await row('未対応').isDisabled())
+   await row('きらめき').click()
+   await page.waitForFunction(()=>snapshot.params['FX/Sparkle']===true)
+   await page.waitForFunction(()=>snapshot.params['FX/Sparkle']===false)
+   await page.evaluate(()=>rpc('pause',{value:true}))
+   await page.waitForFunction(()=>state.paused)
+   assert.equal(await page.locator('#expressions :is(input,button):enabled').count(),0)
+   await page.evaluate(()=>rpc('pause',{value:false}))
+   await page.waitForFunction(()=>!state.paused)
+   assert.equal(await page.evaluate(()=>state.config.library.length),0)
+   const link=page.locator('header #link')
+   await link.click()
+   await page.waitForFunction(()=>!snapshot.config.osc&&snapshot.receive===0&&!snapshot.hasExpressions)
+   assert.equal(await link.getAttribute('aria-checked'),'false')
+   assert.equal(await page.locator('#expressions').count(),0)
+   await link.click()
+   await page.waitForFunction(()=>snapshot.config.osc&&snapshot.connected&&snapshot.hasExpressions)
+   assert.equal(await link.getAttribute('aria-checked'),'true')
+   await page.setViewportSize({width:1280,height:720})
+   // The Avatar tab has the same reset beside its height slider.
+   await click('go:avatar')
+   await page.evaluate(()=>{
+     state.eyeHeight={...state.eyeHeight,defaultMetres:1.45}
+     paintHeightReset()
+     document.querySelector<HTMLButtonElement>('.input-utility .height-reset')!.click()
+   })
+   await page.waitForFunction(()=>snapshot.eyeHeight.metres===Math.fround(1.45))
+   console.log('PASS Unity expression tree, shared Int values, nested menus, cycles, puppets and auto reset')
    const sample=(name:string)=>JSON.parse(fs.readFileSync(join(import.meta.dirname,'../examples/Studio',name+'.json'),'utf8'))
    await click('go:camera')
    await page.locator('.mode-options').waitFor()
    assert.equal(await page.locator('main .subnav').count(),0)
-   assert.ok(await page.locator('header #connection .status').isVisible())
+   assert.ok(await page.locator('header #connection[data-status=connected] #link').isVisible())
    assert.equal(await page.locator('#cameraLinks .status,#previewSource,#obsPassword,#obsPort').count(),0)
    assert.ok(await page.locator('#viewfinder').isVisible())
    assert.ok(await page.locator('#cameraImage').isVisible())
@@ -65,14 +331,174 @@ async function main(){
    assert.equal(await selectedMode.textContent(),'ストリーム')
    const basics=page.locator('#cameraBasics .panel .camera-buttons')
    assert.deepEqual(await basics.locator('[aria-pressed]').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-lens'))),['LookAtMe','Lock'])
-   assert.deepEqual(await page.locator('#cameraLinks button,input#photoDelay,#cameraLinks [data-lens]').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-key')||node.getAttribute('data-lens')||node.id)),['Capture','photoDelay','Zoom','Exposure','Close'])
+   assert.deepEqual(await page.locator('#cameraLinks button,input#photoDelay,#cameraLinks [data-lens]').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-key')||node.getAttribute('data-lens')||node.id)),['Capture','photoDelay','Zoom','Exposure','Streaming','Close'])
+   assert.equal(await page.locator('[data-action="camera:wide"],#viewfinder [data-action="camera:spout"]').count(),0)
    assert.equal(await page.locator('[data-action="camera:photo"]').textContent(),'撮影')
    assert.ok((await page.locator('.photo-controls label').textContent())?.includes('タイマー'))
    assert.equal(await page.locator('[data-lens="Streaming"]').count(),0)
+   const waitForVideo=()=>page.waitForFunction(()=>document.querySelector<HTMLImageElement>('#cameraImage')?.naturalWidth===640)
+   await waitForVideo()
+   assert.equal(await page.locator('[data-action="camera:resolution"],dialog[open]').count(),0)
+   assert.equal(await page.locator('#cameraSettings #cameraResolution h2').textContent(),'解像度')
+   const videoSize=page.locator('#videoSize')
+   assert.equal(await videoSize.textContent(),'Spout 1920×1080 → 640×360')
+   assert.deepEqual(await page.locator('#cameraResolution :is(select,input,button)').evaluateAll(nodes=>nodes.map(el=>el.id)),['previewEdge','previewFps'])
+   assert.equal(await page.locator('#previewFps').inputValue(),'10')
+   // Even a slow settings write must not delay the first frame at the new size.
+   assert.equal(await page.evaluate(()=>{
+     const edge=document.querySelector<HTMLSelectElement>('#previewEdge')!
+     edge.value='960'
+     edge.dispatchEvent(new Event('change',{bubbles:true}))
+     return $('#videoSize').textContent
+   }),'Spout 1920×1080 → 960×540')
+   await page.waitForFunction(()=>snapshot.config.cameraPreview.edge===960)
+   await page.locator('#previewEdge').selectOption('1280')
+   await page.waitForFunction(()=>document.querySelector<HTMLImageElement>('#cameraImage')?.naturalWidth===1280)
+   assert.equal(await videoSize.textContent(),'Spout 1920×1080 → 1280×720')
+   await page.locator('#previewFps').selectOption('15')
+   await page.waitForFunction(()=>snapshot.config.cameraPreview.fps===15)
+   await click('go:deck')
+   await click('go:camera')
+   assert.equal(await page.locator('#previewEdge').inputValue(),'1280')
+   assert.equal(await page.locator('#previewFps').inputValue(),'15')
+   await page.locator('#previewEdge').selectOption('640')
+   await waitForVideo()
+   await page.locator('#previewFps').selectOption('10')
+   await page.waitForFunction(()=>snapshot.config.cameraPreview.fps===10)
+   const spout=page.locator('[data-action="camera:spout"]')
+   const cameraButton=page.locator('#cameraLinks [data-action="camera:spout"] + button')
+   assert.equal(await cameraButton.textContent(),'カメラを閉じる')
+   const previewHeight=(await page.locator('#viewfinder').boundingBox())!.height
+   // Change the sender's proportions without resizing the window. A portrait
+   // frame must fit above the settings, and a wider one should fill its column.
+   for(const [width,height] of [[480,360],[360,640],[630,270]]){
+     const layout=await page.evaluate(async([width,height])=>{
+       const post=bridge.postMessage
+       closePreview()
+       try{
+         bridge.postMessage=body=>{
+           const req=JSON.parse(body)
+           if(req.op!=='cameraFrame')return post(body)
+           const image='data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"/>`)
+           window.receive(req.id,{data:req.active?{image,width,height,previewWidth:width,previewHeight:height}:{}})
+         }
+         state.simulation=false
+         paintPreview()
+         await Promise.resolve()
+         const view=$('#viewfinder').getBoundingClientRect()
+         const controls=$('#cameraControls').getBoundingClientRect()
+         return {width:view.width,height:view.height,above:view.bottom<=controls.top&&controls.bottom<=innerHeight}
+       }finally{
+         closePreview()
+         state.simulation=true
+         bridge.postMessage=post
+         paintPreview()
+       }
+     },[width,height])
+     assert.ok(layout.width>0&&Math.abs(layout.height-layout.width*height/width)<1&&layout.above)
+   }
+   // A Windows sender may outlive Streaming=false. A pending GPU frame
+   // must not put the last picture back after the reader was released.
+   const lateFrame=await page.evaluate(async()=>{
+     const post=bridge.postMessage,frames:{id:number;active:boolean}[]=[]
+     const image=$('#cameraImage') as HTMLImageElement
+     const last=image.src
+     closePreview()
+     try{
+       bridge.postMessage=body=>{
+         const req=JSON.parse(body)
+         if(req.op!=='cameraFrame')return post(body)
+         frames.push(req)
+         if(!req.active)window.receive(req.id,{data:{}})
+       }
+       state.simulation=false
+       paintPreview()
+       state.camera!.Streaming.value=false
+       paintPreview()
+       window.receive(frames[0].id,{data:{image:last}})
+       await Promise.resolve()
+       return {calls:frames.map(r=>r.active),hidden:image.hidden,src:image.getAttribute('src')}
+     }finally{
+       closePreview()
+       bridge.postMessage=post
+       state.simulation=true
+       state.camera!.Streaming.value=true
+       paintPreview()
+     }
+   })
+   assert.deepEqual(lateFrame,{calls:[true,false],hidden:true,src:null})
+   assert.equal(await spout.getAttribute('aria-pressed'),'true')
+   await spout.click()
+   await page.waitForFunction(()=>!snapshot.config.streamOutput&&snapshot.camera?.Streaming.value===false)
+   await page.locator('#previewEmpty').waitFor()
+   assert.equal(await page.locator('#cameraImage').getAttribute('src'),null)
+   assert.equal((await page.locator('#viewfinder').boundingBox())!.height,previewHeight)
+   assert.equal(await videoSize.textContent(),'Spout 未受信')
+   assert.equal(await spout.getAttribute('aria-pressed'),'false')
+   const startStream=page.locator('[data-action="camera:startStream"]')
+   assert.equal(await startStream.textContent(),'Spout をオンにする')
+   await page.locator('[data-lens="Mode"][value="0"]').click()
+   await page.waitForFunction(()=>!snapshot.cameraOpen)
+   assert.equal(await cameraButton.textContent(),'カメラを開く')
+   await cameraButton.click()
+   await page.waitForFunction(()=>snapshot.cameraOpen&&snapshot.camera?.Mode.value===2)
+   assert.equal(await cameraButton.textContent(),'カメラを閉じる')
+   assert.equal(await spout.getAttribute('aria-pressed'),'false')
+   await cameraButton.click()
+   await page.waitForFunction(()=>!snapshot.cameraOpen&&snapshot.camera?.Mode.value===0)
+   const modeWrites=await page.evaluate(async()=>{
+     const {log}=await rpc('state',{monitor:true})
+     return log!.filter(([dir,path])=>dir==='TX'&&['/usercamera/Mode','/usercamera/Close'].includes(path))
+       .slice(0,3).reverse()
+   })
+   assert.deepEqual(modeWrites,[0,2,0].map(value=>['TX','/usercamera/Mode',[value]]))
+   // Simulate a successful UDP send with no corresponding change in VRChat.
+   // The UI must keep the confirmed mode, allow retries and leave Spout off.
+   const ignoredMode=await page.evaluate(async()=>{
+     const post=bridge.postMessage,writes:string[]=[]
+     try{
+       bridge.postMessage=body=>{
+         const req=JSON.parse(body)
+         if(req.op==='camera'||req.op==='streamOutput'){
+           writes.push(req.name??req.op)
+           return window.receive(req.id,{data:{status:'sent'}})
+         }
+         if(req.op==='refresh')writes.push('refresh')
+         post(body)
+       }
+       $('[data-key="Open"]').click()
+       $('[data-action="camera:startStream"]').click()
+       const selected=$('.mode-options [aria-pressed="true"]').textContent
+       const start=performance.now()
+       while($('#toast').hidden&&performance.now()-start<3500)await new Promise(resolve=>requestAnimationFrame(resolve))
+       return {selected,writes,notice:$('#toast').textContent}
+     }finally{bridge.postMessage=post}
+   })
+   assert.equal(ignoredMode.selected,'オフ')
+   assert.deepEqual(ignoredMode.writes,['vrc_camera_mode','vrc_camera_mode','refresh'])
+   assert.match(ignoredMode.notice??'',/クイックメニュー/)
+   assert.equal(await cameraButton.textContent(),'カメラを開く')
+   assert.ok(await cameraButton.isEnabled())
+   await spout.click()
+   await page.waitForFunction(()=>snapshot.config.streamOutput&&snapshot.camera?.Streaming.value===true)
+   assert.equal(await selectedMode.textContent(),'オフ','Spout alone should keep the camera mode')
+   assert.equal(await cameraButton.textContent(),'カメラを開く')
+   await spout.click()
+   await page.waitForFunction(()=>!snapshot.config.streamOutput&&snapshot.camera?.Streaming.value===false)
+   await click('go:deck')
+   assert.ok(await page.locator('#cameraPause').isHidden())
+   assert.ok(await page.locator('[data-hold="touch:0"]').isEnabled())
+   await click('go:camera')
+   await click('camera:startStream')
+   await page.waitForFunction(()=>snapshot.cameraOpen&&snapshot.config.streamOutput&&snapshot.camera?.Mode.value===2&&snapshot.camera?.Streaming.value===true)
+   await waitForVideo()
+   assert.equal(await videoSize.textContent(),'Spout 1920×1080 → 640×360')
    // Hold all replies, including a state read already in flight. Success
    // and failure of older clicks must not overwrite a more recent value.
-   await page.waitForFunction(()=>!busy&&edits.size===0)
    const toggles=await page.evaluate(async()=>{
+     // Wait in the same task that takes over the bridge, so the next poll
+     // cannot start between a Playwright readiness check and the interception.
+     while(busy||edits.size)await new Promise(resolve=>requestAnimationFrame(resolve))
      const post=bridge.postMessage,requests:{id:number;op:string;args:{value:boolean}}[]=[],values:(string|null)[]=[]
      const lens=()=>document.querySelector<HTMLButtonElement>('[data-lens="Lock"]')!
      const value=()=>values.push(lens().getAttribute('aria-pressed'))
@@ -98,19 +524,59 @@ async function main(){
    assert.deepEqual(toggles,{values:['true','false','true','true','true'],targets:[true,false,true],retried:true})
    await page.waitForFunction(()=>state.camera!.Lock.value===false)
    assert.ok(await page.locator('#toast').isHidden())
-   const waitForVideo=()=>page.waitForFunction(()=>document.querySelector<HTMLImageElement>('#cameraImage')?.naturalWidth===800)
    await waitForVideo()
    assert.equal(await page.evaluate(()=>state.mcpRunning),false)
    const firstFrame=await page.locator('#cameraImage').getAttribute('src')
    await page.waitForFunction(prev=>document.querySelector<HTMLImageElement>('#cameraImage')!.src!==prev,firstFrame)
    assert.ok(await page.locator('#cameraImage').isVisible())
-   for(const size of [{width:590,height:512},{width:840,height:612},{width:1080,height:720}]){
+   await page.locator('[data-lens="Zoom"]').fill('112.56')
+   await page.locator('[data-lens="Exposure"]').fill('-9.87')
+   await page.waitForFunction(()=>document.querySelector('[data-lens="Zoom"]+output')?.textContent==='112.56')
+   assert.ok(await page.locator('[data-lens="Zoom"]').evaluate(slider=>{
+     slider.focus()
+     const css=getComputedStyle(slider)
+     return css.outlineStyle==='none'&&css.borderTopWidth==='0px'&&css.boxShadow==='none'
+   }))
+   for(const size of [{width:520,height:512},{width:565,height:909},{width:590,height:512},{width:840,height:612},{width:1034,height:720},{width:1080,height:720}]){
      await page.setViewportSize(size)
+     // Measure every readout with both fonts/label widths, independent of
+     // the current OSC values. Restoring the text is synchronous with the check.
+     assert.ok(await page.evaluate(()=>{
+       const original=document.documentElement.lang
+       try{
+         for(const language of ['ja','en']){
+           document.documentElement.lang=language
+           for(const output of document.querySelectorAll<HTMLOutputElement>('.lens-row output,.photo-controls output')){
+             const slider=output.previousElementSibling!, text=output.textContent
+             const before=slider.getBoundingClientRect()
+             try{
+               for(const sample of (slider.id==='photoDelay'?['0','10秒','10 s']:['0','112.56','-24.9999','359.9999'])){
+                 output.textContent=sample
+                 const after=slider.getBoundingClientRect()
+                 const range=document.createRange()
+                 range.selectNodeContents(output)
+                 if(range.getClientRects().length!==1||output.scrollWidth>output.clientWidth+1||
+                    before.x!==after.x||before.width!==after.width||before.y!==after.y)return false
+               }
+             }finally{output.textContent=text}
+           }
+         }
+         return true
+       }finally{document.documentElement.lang=original}
+     }),'numeric camera readouts stay on one line without moving the sliders at '+size.width)
+     if(process.env.VRCQ_SCREENSHOTS==='1'&&[590,1034].includes(size.width))
+       await page.screenshot({path:'build/work/screenshots/app/CameraNumbers'+size.width+'.png'})
      const view=await page.locator('#viewfinder').boundingBox()
      const links=await page.locator('#cameraLinks').boundingBox()
      const controls=await page.locator('#cameraControls').boundingBox()
      assert.ok(view&&links&&controls)
-     assert.ok(view.x+view.width<=links.x&&links.y===view.y&&links.width<view.width)
+     assert.ok(view.x+view.width<=links.x&&links.width<view.width)
+     assert.ok(Math.abs(view.height-view.width*9/16)<1)
+     // At the minimum width the capture buttons are taller than the picture, which stays centred beside them.
+     if(size.width<565)assert.ok(links.height>view.height&&Math.abs(view.y+view.height/2-links.y-links.height/2)<1)
+     else assert.ok(links.y===view.y&&Math.abs(view.height-links.height)<1)
+     assert.ok(Math.abs(view.width+links.width+8-(await page.locator('.camera-top').boundingBox())!.width)<1)
+     assert.ok(await page.locator('#cameraLinks').evaluate(el=>el.scrollHeight<=el.clientHeight+1))
      assert.ok(view.y+view.height<=controls.y&&controls.y+controls.height<=size.height)
      assert.ok(await page.evaluate(()=>{
        const modes=[...document.querySelectorAll('.mode-options button')].map(b=>b.getBoundingClientRect())
@@ -118,14 +584,21 @@ async function main(){
        const widths=cards.flatMap(card=>[...card.querySelectorAll('button')].map(button=>button.getBoundingClientRect().width))
        return modes.every((box,i)=>!i||Math.abs(box.left-modes[i-1].right)<=1)
          &&Math.max(...widths)-Math.min(...widths)<1
-         &&cards[0].getBoundingClientRect().right<cards[2].getBoundingClientRect().left
+         &&cards[0].getBoundingClientRect().right<cards[cards.length-1].getBoundingClientRect().left
      }),'camera toggle layout at '+size.width)
-     assert.equal((await page.locator('[data-key="Capture"]').boundingBox())?.height,48)
+     const shutter=(await page.locator('[data-key="Capture"]').boundingBox())!.height
+     assert.ok(size.width<=590?shutter>=28&&shutter<48:shutter===48)
      for(const group of ['.mode-options','#cameraBasics .camera-buttons']){
        const rows=await page.locator(group+' button').evaluateAll(nodes=>new Set(nodes.map(node=>node.getBoundingClientRect().top)).size)
        assert.equal(rows,1,group+' at '+size.width)
      }
-     assert.ok(await page.evaluate(()=>['main','#cameraControls','#cameraLinks','.mode-options'].every(selector=>{
+     assert.ok(await page.evaluate(()=>{
+       const resolution=$('#cameraResolution').getBoundingClientRect()
+       const visibility=$('#cameraImageSettings section').getBoundingClientRect()
+       return resolution.left>visibility.right&&Math.abs(resolution.top-visibility.top)<1&&
+         Math.abs(resolution.width-visibility.width)<1
+     }),'resolution and visibility share the same grid at '+size.width)
+     assert.ok(await page.evaluate(()=>['main','#cameraControls','#cameraLinks','.mode-options','#cameraResolution .panel','#cameraResolution .section'].every(selector=>{
        const el=document.querySelector(selector)!
        return el.scrollWidth<=el.clientWidth+1
      })))
@@ -137,9 +610,50 @@ async function main(){
    assert.ok(await page.locator('#cameraImage').isVisible())
    await page.waitForFunction(prev=>document.querySelector<HTMLImageElement>('#cameraImage')!.src!==prev,await page.locator('#cameraImage').getAttribute('src'))
    await page.locator('#cameraControls').evaluate(el=>el.scrollTop=0)
-   await click('camera:wide')
-   assert.ok(await page.locator('.camera-top.wide').isVisible())
-   await click('camera:wide')
+   const image=page.locator('#cameraImage')
+   assert.equal((await page.locator('#cameraLinks').boundingBox())?.width,206)
+   const frame=(await image.boundingBox())!
+   assert.ok(Math.abs(frame.height-frame.width*9/16)<1)
+   const flightHint=page.locator('#flightHint')
+   assert.ok(await flightHint.isHidden())
+   await image.click()
+   await page.waitForFunction(()=>snapshot.camera?.Flying.value===true)
+   await page.waitForFunction(()=>$('#flightHint').textContent?.includes('Esc'))
+   assert.ok(!(await flightHint.innerText()).includes('WASD'))
+   await page.keyboard.down('w')
+   await page.keyboard.down('a')
+   await page.waitForFunction(()=>snapshot.held.includes('/input/Vertical')&&snapshot.held.includes('/input/Horizontal'))
+   await page.keyboard.up('a')
+   await page.waitForFunction(()=>!snapshot.held.includes('/input/Horizontal'))
+   const look=await page.evaluate(async()=>{
+     const post=bridge.postMessage, sent:number[][]=[]
+     try{
+       bridge.postMessage=body=>{
+         const req=JSON.parse(body)
+         if(req.op==='cameraFlight'&&req.action==='move')sent.push(req.axes)
+         post(body)
+       }
+       $('#cameraImage').dispatchEvent(new MouseEvent('mousemove',{movementX:8,movementY:-4,bubbles:true}))
+       const start=performance.now()
+       while(performance.now()-start<1000&&!sent.some((v,i)=>i>0&&!v[2]&&!v[3]))await new Promise(resolve=>requestAnimationFrame(resolve))
+       return sent
+     }finally{bridge.postMessage=post}
+   })
+   assert.ok(look.some(v=>v[0]===1&&v[2]>0&&v[3]>0))
+   assert.deepEqual(look.at(-1),[1,0,0,0])
+   await page.keyboard.press('Escape')
+   await page.keyboard.up('w')
+   await page.waitForFunction(()=>!snapshot.held.length&&snapshot.camera?.Flying.value===false)
+   assert.equal(await image.getAttribute('aria-pressed'),'false')
+   assert.ok(await flightHint.isHidden())
+   await page.keyboard.down('d')
+   await page.evaluate(()=>poll())
+   assert.ok(await page.evaluate(()=>!snapshot.held.length&&snapshot.camera?.Flying.value===false))
+   await page.keyboard.up('d')
+   await image.click()
+   await page.waitForFunction(()=>snapshot.camera?.Flying.value===true)
+   await page.evaluate(()=>window.dispatchEvent(new Event('blur')))
+   await page.waitForFunction(()=>snapshot.camera?.Flying.value===false)
    const delay=page.locator('#photoDelay')
    const initial=await page.evaluate(()=>state.tx)
    await delay.fill('10')
@@ -158,26 +672,64 @@ async function main(){
    await click('go:settings')
    assert.equal(await page.evaluate(()=>preview==null),true)
    const stream=page.locator('[data-action="streamOutput"]')
+   assert.equal(await stream.getAttribute('aria-checked'),'true')
    await stream.click()
-   await page.waitForFunction(()=>state.camera!.Streaming.value===false)
+   await page.waitForFunction(()=>!snapshot.config.streamOutput&&snapshot.camera!.Streaming.value===false)
    await click('go:camera')
    await page.locator('#previewEmpty').waitFor()
    await click('go:settings')
    await stream.click()
-   await page.waitForFunction(()=>state.camera!.Streaming.value===true)
+   await page.waitForFunction(()=>snapshot.config.streamOutput&&snapshot.camera!.Streaming.value===true)
    await click('go:camera')
    await waitForVideo()
    if(process.env.VRCQ_CAMERA_SCREENSHOT)await page.screenshot({path:process.env.VRCQ_CAMERA_SCREENSHOT})
    await page.locator('[data-lens="Mode"][value="1"]').click()
+   await page.waitForFunction(()=>snapshot.camera!.Mode.value===1)
    assert.equal(await selectedMode.textContent(),'写真')
-   await page.waitForFunction(()=>state.camera!.Mode.value===1)
+   await cameraButton.click()
+   await page.waitForFunction(()=>!snapshot.cameraOpen)
+   assert.equal(await cameraButton.textContent(),'カメラを開く')
+   await cameraButton.click()
+   await page.waitForFunction(()=>snapshot.cameraOpen&&snapshot.camera!.Mode.value===1)
+   assert.equal(await selectedMode.textContent(),'写真')
+   assert.equal(await spout.getAttribute('aria-pressed'),'true')
    await page.locator('[data-lens="Lock"]').click()
    await page.waitForFunction(()=>state.camera!.Lock.value===true)
    await page.locator('[data-lens="Zoom"]').press('Home')
    await page.waitForFunction(()=>state.camera!.Zoom.value===20)
    assert.equal(await settingCount(),33)
-   await page.locator('[data-lens="GreenScreen"]').click()
-   await page.waitForFunction(()=>state.camera!.GreenScreen.value)
+   const green=page.locator('[data-lens="GreenScreen"]')
+   const environment=page.locator('[data-lens="Environment"]')
+   const backgrounds=()=>page.evaluate(async()=>{
+     const {log}=await rpc('state',{monitor:true})
+     return log!.filter(([dir,path])=>dir==='TX'&&['/usercamera/GreenScreen','/usercamera/Environment'].includes(path))
+       .map(([,path,[value]])=>[path,value]).reverse()
+   })
+   await green.click()
+   await page.waitForFunction(()=>snapshot.camera!.GreenScreen.value&&!snapshot.camera!.Environment.value)
+   await page.waitForFunction(()=>decodeURIComponent($('#cameraImage').getAttribute('src')!).includes('hsl(120,100%,50%)'))
+   assert.equal(await environment.getAttribute('aria-pressed'),'false')
+   // A second click must restore the world on the preview and in VRChat.
+   await green.click()
+   await page.waitForFunction(()=>!snapshot.camera!.GreenScreen.value&&snapshot.camera!.Environment.value)
+   await page.waitForFunction(()=>decodeURIComponent($('#cameraImage').getAttribute('src')!).includes('#dae4e6'))
+   assert.equal(await green.getAttribute('aria-pressed'),'false')
+   assert.equal(await environment.getAttribute('aria-pressed'),'true')
+   // Environment can still be hidden independently.
+   await environment.click()
+   await page.waitForFunction(()=>!snapshot.camera!.GreenScreen.value&&!snapshot.camera!.Environment.value)
+   await green.click()
+   await page.waitForFunction(()=>snapshot.camera!.GreenScreen.value&&!snapshot.camera!.Environment.value)
+   await environment.click()
+   await page.waitForFunction(()=>snapshot.camera!.Environment.value&&!snapshot.camera!.GreenScreen.value)
+   await page.waitForFunction(()=>decodeURIComponent($('#cameraImage').getAttribute('src')!).includes('#dae4e6'))
+   assert.deepEqual(await backgrounds(),[
+     ['/usercamera/Environment',false],['/usercamera/GreenScreen',true],
+     ['/usercamera/GreenScreen',false],['/usercamera/Environment',true],
+     ['/usercamera/Environment',false],
+     ['/usercamera/Environment',false],['/usercamera/GreenScreen',true],
+     ['/usercamera/GreenScreen',false],['/usercamera/Environment',true]
+   ])
    await dolly.locator('[data-lens="DollyPathsStayVisible"]').click()
    await page.waitForFunction(()=>state.camera!.DollyPathsStayVisible.value)
    await dolly.locator('[data-lens="PhotoRate"]').press('End')
@@ -237,7 +789,7 @@ async function main(){
    await click('go:general')
    await page.locator('[data-action="lang:en"]').click()
    await page.waitForFunction(()=>state.config.locale==='en')
-   await page.locator('[data-action="go:avatar"]').click()
+   await click('go:parameters')
    await page.locator('#filter').fill('LR_')
    await page.evaluate(()=>window.beforeStyleEdit=true)
    fs.appendFileSync(join(ui,'style.css'),'\n:root{--test-reload:yes}')
@@ -259,7 +811,16 @@ async function main(){
    assert.equal(await mcp.getAttribute('aria-checked'),'false')
    assert.equal(await mcp.getAttribute('aria-label'),'MCP')
    assert.ok(await page.locator('#mcpPort').isHidden())
-   await page.locator('[data-action="mcpOptions"]').click()
+   assert.equal(await page.locator('#mcpUrl').textContent(),'http://127.0.0.1:9231/mcp')
+   assert.equal(await page.locator('[data-action="mcpEdit"]').textContent(),'Edit')
+   await click('mcpEdit')
+   await page.locator('#mcpPort').fill('0')
+   await page.locator('#mcpPort').press('Enter')
+   assert.ok(await page.locator('#mcpPort').isVisible())
+   await page.locator('#mcpPort').press('Escape')
+   assert.ok(await page.locator('#mcpUrl').isVisible())
+   await click('mcpEdit')
+   assert.equal(await page.locator('#mcpPort').inputValue(),'9231')
    // Reserve a private port, without touching a running desktop server.
    const listener=createServer().listen(0,'127.0.0.1')
    await once(listener,'listening')
@@ -271,6 +832,8 @@ async function main(){
    await page.locator('#mcpPort').fill(String(port))
    await page.locator('[data-action="mcpPort"]').click()
    await page.waitForFunction(port=>state.config.mcpPort===port,port)
+   assert.equal(await page.locator('#mcpUrl').textContent(),'http://127.0.0.1:'+port+'/mcp')
+   assert.ok(await page.locator('#mcpPort').isHidden())
    await mcp.click()
    await page.waitForFunction(()=>state.mcpRunning)
    assert.equal((await fetch('http://127.0.0.1:'+port+'/events')).status,401)
@@ -297,7 +860,8 @@ async function main(){
    await page.waitForFunction(id=>state.timeline.id===id,id)
    await page.locator('#shotStart').fill(await page.evaluate(()=>{
      const date=new Date(Date.now()+2300)
-     return new Date(date.getTime()-date.getTimezoneOffset()*60000).toISOString().slice(0,19)
+     // datetime-local normalizes an exact minute to HH:mm before Playwright verifies the value.
+     return new Date(date.getTime()-date.getTimezoneOffset()*60000).toISOString().slice(0,19).replace(/:00$/,'')
    }))
    await click('camera:schedule')
    assert.equal((await call('timeline_status')).phase,'scheduled')
@@ -322,6 +886,43 @@ async function main(){
    await click('go:advanced')
    await mcp.click()
    await page.waitForFunction(()=>!state.mcpRunning)
+   await click('launchEdit')
+   assert.equal(await page.locator('#profileNumber').inputValue(),'1')
+   await page.locator('#profileName').fill('Side <2>')
+   await page.locator('#profileNumber').fill('0')
+   await page.locator('#saveProfile').click()
+   assert.ok(await page.locator('#issue').isVisible())
+   await page.locator('#profileNumber').fill('2')
+   await page.locator('#saveProfile').click()
+   await page.waitForFunction(()=>snapshot.config.launchProfiles.length===2)
+   const side=page.locator('#connection [data-action="client:2"]')
+   assert.equal(await side.textContent(),'Side <2>')
+   assert.equal(await side.getAttribute('aria-pressed'),null)
+   await side.click()
+   await page.waitForFunction(()=>snapshot.connectedProfiles.length===2)
+   assert.equal(await link.getAttribute('aria-checked'),'true')
+   assert.equal(await page.locator('#connection .chain').count(),1)
+   await click('client:0')
+   await page.waitForFunction(()=>snapshot.connectedProfiles.join()==='2')
+   assert.equal(await side.getAttribute('aria-pressed'),'true')
+   await link.click()
+   await page.waitForFunction(()=>snapshot.connectedProfiles.length===2)
+   await link.click()
+   await page.waitForFunction(()=>!snapshot.config.osc)
+   await click('go:deck')
+   assert.equal(await page.locator('#welcome .branch').count(),2)
+   assert.equal(await page.locator('#welcome > .chain').count(),0)
+   assert.equal(await page.locator('main .osc-guide, main h1').count(),0)
+   await page.locator('#welcome [data-action="route:2"]').click()
+   await page.waitForFunction(()=>snapshot.connectedProfiles.join()==='2'&&snapshot.connected)
+   assert.equal(await page.locator('#welcome').count(),0)
+   await click('go:settings')
+   await click('go:advanced')
+   await click('launchEdit:2')
+   await click('launchRemove')
+   await page.waitForFunction(()=>snapshot.config.launchProfiles.length===1&&!snapshot.config.osc)
+   assert.equal(await page.locator('#connection .branch').count(),1)
+   console.log('PASS separate launch profiles, optional names, select one or all and disconnect')
    assert.deepEqual(errors,[])
    console.log('PASS preview reload, tab, filter, runtime state, MCP settings and authentication')
  }finally{

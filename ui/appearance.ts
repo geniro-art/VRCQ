@@ -4,10 +4,10 @@
 const paletteVars=['--page','--surface','--line','--ink','--muted','--accent','--alt','--danger'] as const
 type PaletteHalf = readonly [string,string,string,string,string,string,string,string]
 type Palette = {name:string;light:PaletteHalf;dark:PaletteHalf}
-const palettes:Record<Appearance['colors'],Palette>={
+const palettes:Record<Appearance['palette'],Palette>={
  'vrcq':{name:'VRCQ',
-   light:['#f6f8f9','#ffffff','#dce4e6','#162f38','#5e7078','#007762','#13ad97','#af382c'],
-   dark: ['#12171c','#1c232b','#313e49','#edf3f6','#abbcc7','#6be0c0','#48bcb8','#ffa596']},
+   light:['#f5f7f9','#ffffff','#d5dae0','#1a1e23','#5a636c','#ff9826','#7383da','#b23c31'],
+   dark: ['#16191d','#1b1f24','#2a3037','#f5f6f7','#b4bac0','#ff9826','#8998f7','#ef8075']},
  'neon':{name:'Neon',
    light:['#eef1f7','#ffffff','#d5dcea','#111826','#5a6885','#1f8bff','#a92bff','#ff2d55'],
    dark: ['#070a11','#141a28','#242e44','#e8edf7','#8d9bb5','#43a5ff','#c47dff','#ff5c78']},
@@ -65,24 +65,32 @@ function readableAccent(color:string,surface:string,dark:boolean){
 function applyAccent(accent:string){
  const root=document.documentElement
  const dark=root.dataset.theme==='dark'
- const palette=palettes[state.config.appearance.colors][dark?'dark':'light']
+ const palette=palettes[state.config.appearance.palette][dark?'dark':'light']
+ const gaming=accent==='gaming'
+ root.toggleAttribute('data-gaming',gaming)
  root.toggleAttribute('data-custom-accent',!!accent)
+ root.style.setProperty('--alt',palette[6])
+ if(gaming){
+   // The stylesheet cycles these colors.
+   for(const name of ['--accent','--accent-ink','--alt'])root.style.removeProperty(name)
+   return
+ }
  root.style.setProperty('--accent',accent||palette[5])
- if(accent)root.style.setProperty('--teal',readableAccent(accent,palette[1],dark))
- else root.style.removeProperty('--teal')
+ if(accent)root.style.setProperty('--accent-ink',readableAccent(accent,palette[1],dark))
+ else root.style.removeProperty('--accent-ink')
 }
 function applyAppearance(){
- const {theme,colors,accent,style,effects}=state.config.appearance
+ const {theme,palette,accent,style,effects}=state.config.appearance
  const half=theme==='system'?(systemDark.matches?'dark':'light'):theme
  const backdrop=state.window?.backdrop===true
- const key=[half,colors,accent,style,effects,backdrop].join('/')
+ const key=[half,palette,accent,style,effects,backdrop].join('/')
  if(key===appearanceSignature)return
  appearanceSignature=key
  const root=document.documentElement
- Object.assign(root.dataset,{theme:half,colors,style,effects})
+ Object.assign(root.dataset,{theme:half,palette,style,effects})
  root.toggleAttribute('data-backdrop',backdrop)
- const palette=palettes[colors][half]
- paletteVars.forEach((name,i)=>root.style.setProperty(name,palette[i]))
+ const colors=palettes[palette][half]
+ paletteVars.forEach((name,i)=>root.style.setProperty(name,colors[i]))
  applyAccent(accent)
 }
 systemDark.addEventListener('change',()=>{
@@ -96,14 +104,15 @@ function accentControls(){
  const colors=[
    ['#009688','ティール','Teal'],['#36b865','グリーン','Green'],['#23b9dd','シアン','Cyan'],
    ['#377dff','ブルー','Blue'],['#9858ed','パープル','Purple'],['#ec4899','ピンク','Pink'],
-   ['#f44359','レッド','Red'],['#ff9826','オレンジ','Orange']
+   ['#f44359','レッド','Red'],['#ff9826','オレンジ','Orange'],['#ffffff','ホワイト','White'],
+   ['gaming','ゲーミング','Gaming']
  ]
  return `<div class="setting">
    <h3 id="look-accent">${t('アクセント','Accent')}</h3>
    <div id="accentControls" data-layer="accent" role="group" aria-labelledby="look-accent">
      ${btn('appearance:accent:',t('自動','Auto'),'','value=""')}
      ${colors.map(([color,ja,en])=>btn('appearance:accent:'+color,'','accent-choice',
-       `value="${color}" style="--sample:${color}" aria-label="${t(ja,en)}" title="${t(ja,en)}"`)).join('')}
+       `value="${color}"${color==='gaming'?'':` style="--sample:${color}"`} aria-label="${t(ja,en)}" title="${t(ja,en)}"`)).join('')}
      <div class="accent-custom">
        <input id="accentPicker" type="color" aria-label="${t('アクセントカラーを選択','Pick an accent color')}">
        <input id="accentHex" class="mono" aria-label="${t('カラーコード','Hex color')}" maxlength="7" spellcheck="false" autocomplete="off">
@@ -112,8 +121,8 @@ function accentControls(){
  </div>`
 }
 function currentAccent(){
- const {colors,accent}=state.config.appearance
- return accent||palettes[colors][document.documentElement.dataset.theme==='dark'?'dark':'light'][5]
+ const {palette,accent}=state.config.appearance
+ return accent&&accent!=='gaming'?accent:palettes[palette][document.documentElement.dataset.theme==='dark'?'dark':'light'][5]
 }
 function commitAccent(field:HTMLInputElement){
  const hex=field.value.trim().replace(/^#/,'').toLowerCase()
@@ -135,7 +144,7 @@ function appearancePanel(){
    <div class="choices" data-layer="${key}" role="group" aria-labelledby="look-${key}">
    ${options.map(([value,name,sample])=>btn('appearance:'+key+':'+value,(sample||'')+esc(name),'',`value="${value}"`)).join('')}
    </div></div>`
- const swatches=(Object.keys(palettes) as Appearance['colors'][]).map((id):LookOption=>{
+ const swatches=(Object.keys(palettes) as Appearance['palette'][]).map((id):LookOption=>{
    const {light,dark,name}=palettes[id]
    return [id,name,`<span aria-hidden="true" class="swatch" style="--a:${light[5]};--b:${light[6]};--c:${dark[5]};--d:${dark[6]}"></span>`]
  })
@@ -143,7 +152,7 @@ function appearancePanel(){
    ${row('theme',t('テーマ','Theme'),[
      ['system',t('システム','System'),icon('contrast')],['light',t('ライト','Light'),icon('sun')],['dark',t('ダーク','Dark'),icon('moon')]
    ])}
-   ${row('colors',t('配色','Colors'),swatches)}
+   ${row('palette',t('配色','Palette'),swatches)}
    ${accentControls()}
    ${row('style',t('スタイル','Style'),[
      ['default',t('標準','Default')],['sharp',t('シャープ','Sharp')],['round',t('ラウンド','Round')]

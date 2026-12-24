@@ -48,6 +48,18 @@
       "kind": "hold",
       "address": "/avatar/parameters/LR_ScopeZoom",
       "optional": true
+    },
+    {
+      "label": "Zero nearer",
+      "kind": "hold",
+      "address": "/avatar/parameters/LR_ZeroDown",
+      "optional": true
+    },
+    {
+      "label": "Zero farther",
+      "kind": "hold",
+      "address": "/avatar/parameters/LR_ZeroUp",
+      "optional": true
     }
   ],
   "bindings": {
@@ -82,6 +94,8 @@
     "LR_Holster": "Digit3",
     "LR_LeanLeft": "Q",
     "LR_LeanRight": "E",
-    "LR_ScopeZoom": "Alt"
+    "LR_ScopeZoom": "Alt",
+    "LR_ZeroDown": "H",
+    "LR_ZeroUp": "J"
   }
 }

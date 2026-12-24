@@ -31,6 +31,15 @@ fn main() {
         include_bytes!("Longrun.vrcq.json"),
     )
     .unwrap();
+    if mode.as_deref() == Some("serve") {
+        let menus = root.join("Expressions");
+        std::fs::create_dir_all(&menus).unwrap();
+        std::fs::write(
+            menus.join("avtr_00000000-0000-4000-8000-000000000001.json"),
+            include_bytes!("preview/expressions.json"),
+        )
+        .unwrap();
+    }
     let mut app = Runtime::new(root, true).unwrap();
     if mode.as_deref() == Some("serve") {
         let port = args
