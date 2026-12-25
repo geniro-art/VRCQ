@@ -57,17 +57,14 @@ function startupRow(target:'unity'|'vrchat',label:string){
 }
 function settings(){
  const {config}=state
- const languages=[['auto',t('自動','Auto')],['ja','日本語'],['en','English']]
- const languageButtons=languages.map(([code,label])=>{
-   const selected=code===(config.locale||'auto')
-   return btn('lang:'+code,label,selected?'down':'',`aria-pressed="${selected}" lang="${code==='auto'?lang:code}"`)
- }).join('')
+ const languageOptions=choice('',t('自動','Auto'),config.locale)+Object.entries(languages).map(([code,name])=>
+   `<option value="${code}" lang="${code}" ${code===config.locale?'selected':''}>${name}</option>`).join('')
  return `<div class="general">
  <div class="panel">
    ${updatePanel()}
    <div class="setting">
      ${icon('globe',24)}<h3 class="grow" id="language">${t('表示言語','Display language')}</h3>
-     <div class="row" role="group" aria-labelledby="language">${languageButtons}</div>
+     <select id="languageSelect" aria-labelledby="language">${languageOptions}</select>
    </div>
    ${toggle('keys',t('マウス・キー操作','Mouse & key bindings'),config.input,'keyboard',
      btn('shortcuts',t('割り当て','Edit keys'),'ghost','aria-haspopup="dialog"'))}

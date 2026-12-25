@@ -17,6 +17,10 @@
   <Resources>
     <Resource Language="ja-JP"/>
     <Resource Language="en-US"/>
+    <Resource Language="ko-KR"/>
+    <Resource Language="zh-CN"/>
+    <Resource Language="es-ES"/>
+    <Resource Language="pt-BR"/>
   </Resources>
   <Applications>
     <Application Id="VRCQ" Executable="VRCQ.exe" EntryPoint="Windows.FullTrustApplication">

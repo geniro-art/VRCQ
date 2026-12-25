@@ -1,9 +1,8 @@
 // Windows executable identity. The application has no runtime resource files.
-#[path = "src/logo.rs"]
-mod logo;
 #[path = "tools/ui.rs"]
 mod ui;
 use std::{env, fs, path::PathBuf, process::Command};
+use ui::logo;
 
 fn build_ui(dir: &std::path::Path) {
     for path in [
@@ -13,6 +12,7 @@ fn build_ui(dir: &std::path::Path) {
         "tsconfig.json",
         "ui/index.html",
         "ui/installer/index.ts",
+        "ui/installer/phrases.ts",
         "ui/installer/types.d.ts",
         "ui/osc-guide.svg",
         "ui/vrchat.png",
@@ -61,13 +61,7 @@ fn main() {
             fs::read_to_string(path).unwrap()
         })
         .unwrap_or_default();
-    let installer = fs::read_to_string("ui/installer/index.html")
-        .unwrap()
-        .replace("/*LICENSES*/", &licenses)
-        .replace(
-            "/*CODE*/",
-            &fs::read_to_string("ui/dist/installer/index.js").unwrap(),
-        );
+    let installer = ui::installer().unwrap().replace("/*LICENSES*/", &licenses);
     fs::write(dir.join("installer.html"), installer).unwrap();
 
     let mut ico = vec![0, 0, 1, 0, 1, 0, 64, 64, 0, 0, 1, 0, 32, 0];

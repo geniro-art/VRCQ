@@ -19,6 +19,8 @@
   --rail-height:4px;--thumb-size:14px;
   color:var(--ink)
 }
+:root:lang(ko){font-family:"Segoe UI Variable Text","Segoe UI","Malgun Gothic",sans-serif}
+:root:lang(zh){font-family:"Segoe UI Variable Text","Segoe UI","Microsoft YaHei UI","Microsoft YaHei",sans-serif}
 :root[data-style=sharp]{
   --panel-radius:0px;--control-radius:0px;--compact-radius:0px;
   --track-radius:0px;--knob-radius:0px;--switch-radius:0px;--dot-radius:0px
@@ -679,6 +681,7 @@ main:has(#viewfinder)>*{width:min(100%,1000px)}
 #cameraLinks .camera-ranges{display:grid;gap:8px}
 /* The same readout width for the timer and all sliders, including -24.9999. */
 #cameraLinks:lang(en){--label-width:57px}
+#cameraLinks:is(:lang(es),:lang(pt)){--label-width:66px}
 #cameraLinks .lens-row,.photo-controls label{display:grid;grid-template-columns:var(--label-width) minmax(0,1fr) auto;align-items:center;padding:0;gap:7px}
 #cameraLinks .lens-row h3{font-size:12px}
 #cameraLinks .lens-row input{width:100%}
@@ -774,6 +777,29 @@ input,select,textarea{max-width:100%;accent-color:var(--accent-ink)}
 label{display:grid;gap:6px;font-size:13px}
 input:not([type=checkbox],[type=range],[type=color]),textarea,select{padding:4px 8px;min-width:0;caret-color:var(--accent-ink)}
 option{color:var(--ink);background:var(--surface)}
+/* Older WebView2 runtimes keep the system menu. */
+@supports (appearance:base-select){
+  select,select::picker(select){appearance:base-select}
+  select{display:inline-flex;align-items:center;justify-content:space-between;gap:8px;min-height:30px;white-space:nowrap}
+  select::picker-icon{
+    content:"";flex:none;width:6px;height:6px;margin:0 3px;border:solid var(--muted);border-width:0 1.5px 1.5px 0;
+    transform:translateY(-2px) rotate(45deg)
+  }
+  select:open::picker-icon{border-color:var(--accent-ink);transform:translateY(1px) rotate(225deg)}
+  select::picker(select){
+    margin-block:4px;min-width:anchor-size(width);max-height:min(320px,calc(100% - 8px));overflow-y:auto;overscroll-behavior:contain;
+    padding:4px;border:1px solid var(--border);border-radius:min(var(--panel-radius),12px);
+    color:var(--ink);background:var(--surface);box-shadow:0 8px 24px #0913292e
+  }
+  option{display:flex;align-items:center;gap:8px;min-height:28px;padding:3px 10px;border-radius:min(var(--control-radius),8px);background:transparent}
+  option svg{color:var(--muted)}
+  option:is(:hover,:focus-visible){background:var(--hover-bg);outline:0}
+  option:checked{color:var(--strong);background:var(--pressed-bg)}
+  option:checked svg{color:inherit}
+  option::checkmark{order:1;margin-left:auto;color:var(--accent-ink)}
+}
+.general .setting>select,#themeSelect{min-width:150px}
+#themeSelect{justify-self:start}
 :is(input:not([type=checkbox],[type=range],[type=color]),textarea,select):enabled:hover{background:var(--hover-bg);border-color:var(--muted)}
 :is(input:not([type=checkbox],[type=range],[type=color]),textarea,select):enabled:focus{
   outline:none;border-color:var(--accent-ink);box-shadow:0 0 0 2px var(--aura)

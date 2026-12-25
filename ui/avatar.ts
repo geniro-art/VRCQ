@@ -66,13 +66,13 @@ function inputButtons(){
    return btn('',text,cls,`data-hold="button:${esc(name)}" title="${esc(hint?hint+'\n':'')}/input/${esc(name)}" ${accessible}`)
  }
  const side=(key:'Left'|'Right')=>{
-   const ja=key==='Left'?'左':'右',en=key.toLowerCase()
-   const title=t(ja,key)
+   const left=key==='Left'
+   const title=left?t('左','Left'):t('右','Right')
    const hand=(action:string,label:string)=>hold(action+key,label,'','',title)
    return `<section class="input-side">
      <h3>${title}</h3>
-     ${hold('Look'+key,t(ja+'を向く','Turn '+en))}
-     ${hold('Comfort'+key,t(ja+'にスナップ','Snap '+en))}
+     ${hold('Look'+key,left?t('左を向く','Turn left'):t('右を向く','Turn right'))}
+     ${hold('Comfort'+key,left?t('左にスナップ','Snap left'):t('右にスナップ','Snap right'))}
      ${hand('Grab',t('つかむ','Grab'))}
      ${hand('Use',t('使う','Use'))}
      ${hand('Drop',t('離す','Drop'))}

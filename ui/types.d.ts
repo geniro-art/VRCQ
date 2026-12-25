@@ -8,7 +8,7 @@ interface Appearance {
   style:'default'|'sharp'|'round'
   effects:'none'|'liquid-glass'|'glass'|'mica'|'transparent'|'wave'|'crt'
 }
-type Locale = 'ja' | 'en'
+type Locale = 'ja' | 'en' | 'ko' | 'zh' | 'es' | 'pt'
 interface Bridge {
   postMessage(body: string): void
 }

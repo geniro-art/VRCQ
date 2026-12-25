@@ -26,8 +26,9 @@ VRCQ.zip と VRCQ-Windows.zip の内容は同じです。
    普段の起動に WSL や PowerShell は不要です。
    製品の設定を使う場合は、EXE の隣に Manifests フォルダーを作って入れます。
    Windows の WebView2 Runtime を使用します。デスクトップ版の .NET は不要です。
-   「設定 → 一般 → 表示言語」で「自動」「日本語」「English」を選べます。
-   「自動」では端末の言語が日本語なら日本語、それ以外なら英語で表示します。
+   「設定 → 一般 → 表示言語」で「自動」または次の言語を選べます。
+   日本語、English、한국어、简体中文、Español、Português
+   「自動」では端末の言語に合わせ、対応していない言語なら英語で表示します。
    「設定 → 外観」でシステム・ライト・ダークを選び、配色、スタイル、効果を組み合わせます。
    例えば配色に Neon、効果に Liquid Glass を選べます。次回の起動にも反映されます。
    アクセントは色見本やカラーコードで変更できます。「自動」で配色の色に戻ります。
@@ -191,8 +192,9 @@ First use
    Launching the app requires neither WSL nor PowerShell.
    For product profiles, create a Manifests folder next to the EXE. VRCQ uses Windows WebView2 Runtime.
    No separate .NET desktop installation is required.
-   Under Settings → General → Display language, choose Auto, 日本語 or English.
-   Auto uses Japanese on a Japanese system and English otherwise.
+   Under Settings → General → Display language, choose Auto or one of:
+   日本語, English, 한국어, 简体中文, Español, Português
+   Auto follows the system language and falls back to English.
    In Settings → Appearance, select System, Light or Dark, then choose a palette, a style and an effect.
    Try Neon with Liquid Glass. VRCQ remembers your choices.
    Pick an accent or enter a hex color. Select Auto to use the palette's accent again.

@@ -221,7 +221,8 @@ async function main(){
  await p.locator('#focusSave').click()
  await p.waitForFunction(()=>state.config.focusKey==='Ctrl+Shift+Q')
  await click('go:appearance')
- assert.deepEqual(await p.locator('[data-layer="theme"] button').allTextContents(),['システム','ライト','ダーク'])
+ assert.deepEqual(await p.locator('#themeSelect option').allTextContents(),['システム','ライト','ダーク'])
+ const language=p.locator('#languageSelect')
  const checkEffectSizes=async()=>assert.ok(await p.locator('[data-layer="effects"] button').evaluateAll(buttons=>{
    const boxes=buttons.map(b=>b.getBoundingClientRect())
    return boxes.length>0&&boxes.every(r=>Math.abs(r.width-boxes[0].width)<1&&r.height===boxes[0].height)
@@ -229,12 +230,12 @@ async function main(){
  await checkEffectSizes()
  assert.equal(await b('appearance:effects:none').getAttribute('aria-pressed'),'true')
  assert.equal(await p.locator('#accentPicker').inputValue(),'#ff9826')
- assert.equal(await b('appearance:theme:system').getAttribute('aria-pressed'),'true')
+ assert.equal(await p.locator('#themeSelect').inputValue(),'system')
  assert.equal(await p.locator('.swatch').count(),12)
  const captionIcon=async()=>{
    const icon=await p.locator('#caption svg').evaluate(svg=>{
-     const [bubble,q]=svg.querySelectorAll('path')
-     return {edge:getComputedStyle(bubble).stroke,background:getComputedStyle(bubble).fill,
+     const [outline,inset,q]=svg.querySelectorAll('path')
+     return {edge:getComputedStyle(outline).fill,background:getComputedStyle(inset).fill,
        letter:getComputedStyle(q).stroke,accent:getComputedStyle($('nav [aria-current]')).color,ink:getComputedStyle($('#caption')).color}
    })
    assert.equal(icon.edge,icon.accent)
@@ -249,10 +250,10 @@ async function main(){
  await p.emulateMedia({colorScheme:'light'})
  await p.waitForFunction(()=>document.documentElement.dataset.theme==='light')
  assert.equal(await captionIcon(),lightIcon)
- await click('appearance:theme:dark')
+ await p.locator('#themeSelect').selectOption('dark')
  await p.waitForFunction(()=>document.documentElement.dataset.theme==='dark')
  assert.notEqual(await p.evaluate(()=>getComputedStyle(document.documentElement).backgroundColor),light)
- assert.equal(await b('appearance:theme:dark').getAttribute('aria-pressed'),'true')
+ assert.equal(await p.locator('#themeSelect').inputValue(),'dark')
  await click('appearance:palette:neon')
  await click('appearance:style:round')
  await click('appearance:effects:liquid-glass')
@@ -439,8 +440,8 @@ async function main(){
  clients={}
  await b('uninstall').waitFor({state:'detached'})
  await p.setViewportSize({width:840,height:612})
- assert.equal(await b('lang:auto').getAttribute('aria-pressed'),'true')
- await click('lang:en')
+ assert.equal(await language.inputValue(),'')
+ await language.selectOption('en')
  await p.waitForFunction(()=>document.documentElement.lang==='en')
  assert.equal((await getState()).config.locale,'en')
  await click('go:deck')
@@ -459,14 +460,41 @@ async function main(){
  await checkPin(false)
  assert.deepEqual(commands,['pin','maximize','maximize','minimize','pin'])
  assert.equal((await getState()).config.appearance.theme,'dark')
- assert.equal(await b('lang:en').getAttribute('aria-pressed'),'true')
- await click('lang:auto')
+ assert.equal(await language.inputValue(),'en')
+ await language.selectOption('')
  await p.waitForFunction(()=>document.documentElement.lang==='ja')
  assert.equal((await getState()).config.locale,'')
- await click('lang:ja')
+ await language.selectOption('ja')
  await p.waitForFunction(()=>state.config.locale==='ja')
- assert.equal(await b('lang:ja').getAttribute('aria-pressed'),'true')
- assert.equal(await b('lang:auto').getAttribute('aria-pressed'),'false')
+ assert.equal(await language.inputValue(),'ja')
+ // Every language fits both settings pages, and its picker follows the palette.
+ for(const [code,label] of [['ko','설정'],['zh','设置'],['es','Ajustes'],['pt','Ajustes']]){
+   await language.selectOption(code)
+   await p.waitForFunction(code=>document.documentElement.lang===code,code)
+   assert.equal(await p.locator('nav [aria-current]').textContent(),label)
+   for(const width of [590,840]){
+     await p.setViewportSize({width,height:612})
+     await checkWidth('settings '+code+' '+width)
+   }
+   await snap('Settings-'+code)
+   await click('go:appearance')
+   await checkWidth('appearance '+code)
+   await snap('Appearance-'+code)
+   await click('go:general')
+ }
+ await language.selectOption('ja')
+ await p.waitForFunction(()=>document.documentElement.lang==='ja')
+ await language.click()
+ assert.equal(await language.evaluate(el=>getComputedStyle(el,'::picker(select)').backgroundColor),
+   await p.evaluate(()=>{
+     const probe=document.body.appendChild(document.createElement('i'))
+     probe.style.background='var(--surface)'
+     const color=getComputedStyle(probe).backgroundColor
+     probe.remove()
+     return color
+   }))
+ await snap('LanguagePicker')
+ await p.keyboard.press('Escape')
  assert.equal(await b('keys').getAttribute('aria-checked'),'false')
  assert.equal(await p.locator('.general p,.general small').count(),0)
  assert.equal(await p.locator('#port,#log,[data-action="osc"]').count(),0)
@@ -1190,7 +1218,7 @@ async function main(){
  await p.setViewportSize({width:840,height:612})
  await checkHeight('settings')
  await click('go:appearance')
- await click('appearance:theme:light')
+ await p.locator('#themeSelect').selectOption('light')
  await p.waitForFunction(()=>document.documentElement.dataset.theme==='light')
  assert.equal(await p.evaluate(()=>getComputedStyle(document.documentElement).backgroundColor),light)
  sendInt('Sample/Tool',2)
@@ -1203,7 +1231,7 @@ async function main(){
  await p.setViewportSize({width:840,height:612})
  await click('go:settings')
  await snap('Settings')
- await click('lang:en')
+ await language.selectOption('en')
  await p.waitForFunction(()=>document.documentElement.lang==='en')
  assert.equal(await p.locator('#language').textContent(),'Display language')
  assert.deepEqual(await p.locator('#startup-unity button').allTextContents(),['Off','With UI','No UI'])

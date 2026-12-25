@@ -135,7 +135,7 @@ function Test-VrcqSecurityWindows {
         if ($handle -notin $existingWindows) { throw 'A new Windows security window appeared during startup' }
     }
 }
-function Wait-VrcqElement([string]$Name, [switch]$Button, [switch]$Toggle) {
+function Wait-VrcqElement([string]$Name, [switch]$Button, [switch]$Toggle, [switch]$Menu) {
     $end = [DateTime]::UtcNow.AddSeconds(15)
     $condition = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, $Name)
     if ($Button) {
@@ -144,6 +144,10 @@ function Wait-VrcqElement([string]$Name, [switch]$Button, [switch]$Toggle) {
     }
     if ($Toggle) {
         $kind = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::IsTogglePatternAvailableProperty, $true)
+        $condition = [Windows.Automation.AndCondition]::new($condition, $kind)
+    }
+    if ($Menu) {
+        $kind = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::ComboBox)
         $condition = [Windows.Automation.AndCondition]::new($condition, $kind)
     }
     do {
@@ -258,7 +262,9 @@ try {
     Test-VrcqTitleBar
     (Wait-VrcqElement 'Settings' -Button).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
     (Wait-VrcqElement 'Appearance' -Button).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
-    foreach ($option in @('Dark', 'Neon', 'Liquid Glass', 'Round')) {
+    (Wait-VrcqElement 'Theme' -Menu).GetCurrentPattern([Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+    (Wait-VrcqElement 'Dark').GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    foreach ($option in @('Neon', 'Liquid Glass', 'Round')) {
         (Wait-VrcqElement $option -Toggle).GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Toggle()
     }
     (Wait-VrcqElement 'General' -Button).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
@@ -349,7 +355,9 @@ try {
         $process = Start-VrcqTestProcess ''
         (Wait-VrcqElement 'Settings' -Button).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
         (Wait-VrcqElement 'Appearance' -Button).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
-        foreach ($option in @('Dark', 'Neon', 'Liquid Glass', 'Round')) {
+        $theme = (Wait-VrcqElement 'Theme' -Menu).GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern)
+        if ($theme.Current.Value -ne 'Dark') { throw 'Dark was not restored' }
+        foreach ($option in @('Neon', 'Liquid Glass', 'Round')) {
             $choice = (Wait-VrcqElement $option -Toggle).GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern)
             if ($choice.Current.ToggleState -ne [Windows.Automation.ToggleState]::On) { throw "$option was not restored" }
         }

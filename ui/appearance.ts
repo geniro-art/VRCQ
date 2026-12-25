@@ -100,7 +100,7 @@ systemDark.addEventListener('change',()=>{
 })
 
 function accentControls(){
- const colors=[
+ const colors:[string,string,Phrase][]=[
    ['#009688','ティール','Teal'],['#36b865','グリーン','Green'],['#23b9dd','シアン','Cyan'],
    ['#377dff','ブルー','Blue'],['#9858ed','パープル','Purple'],['#ec4899','ピンク','Pink'],
    ['#f44359','レッド','Red'],['#ff9826','オレンジ','Orange'],['#ffffff','ホワイト','White'],
@@ -147,10 +147,15 @@ function appearancePanel(){
    const {light,dark,name}=palettes[id]
    return [id,name,`<span aria-hidden="true" class="swatch" style="--a:${light[5]};--b:${light[6]};--c:${dark[5]};--d:${dark[6]}"></span>`]
  })
+ const {theme}=state.config.appearance
+ const themes:[Appearance['theme'],string,SymbolName][]=[
+   ['system',t('システム','System'),'contrast'],['light',t('ライト','Light'),'sun'],['dark',t('ダーク','Dark'),'moon']
+ ]
  return `<section id="appearance" class="panel">
-   ${row('theme',t('テーマ','Theme'),[
-     ['system',t('システム','System'),icon('contrast')],['light',t('ライト','Light'),icon('sun')],['dark',t('ダーク','Dark'),icon('moon')]
-   ])}
+   <div class="setting">
+     <h3 id="look-theme">${t('テーマ','Theme')}</h3>
+     <select id="themeSelect" aria-labelledby="look-theme">${themes.map(([value,name,symbol])=>choice(value,name,theme,icon(symbol,16))).join('')}</select>
+   </div>
    ${row('palette',t('配色','Palette'),swatches)}
    ${accentControls()}
    ${row('style',t('スタイル','Style'),[
@@ -167,6 +172,8 @@ function paintAppearance(){
    const chosen=state.config.appearance[group.dataset.layer as LookKey]??''
    for(const button of group.querySelectorAll('button'))button.setAttribute('aria-pressed',String(button.value===chosen))
  }
+ const theme=select('themeSelect')
+ if(theme.value!==state.config.appearance.theme)theme.value=state.config.appearance.theme
  const picker=input('accentPicker'),hex=input('accentHex')
  if(document.activeElement!==picker)picker.value=currentAccent()
  if(document.activeElement!==hex)hex.value=currentAccent().toUpperCase()

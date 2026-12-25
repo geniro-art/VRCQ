@@ -68,6 +68,15 @@ impl Package {
     }
 }
 
+/// Releases up to 0.0.9 reject a settings file in any other language.
+pub fn language<'a>(tag: &str, chosen: &'a str) -> &'a str {
+    if matches!(chosen, "ja" | "en") || version(tag).is_ok_and(|v| v > [0, 0, 9]) {
+        chosen
+    } else {
+        "en"
+    }
+}
+
 /// Offer the bundled version in order, even offline or before it is published.
 pub fn include(packages: &mut Vec<Package>, bundled: Package) {
     packages.retain(|p| p.version != bundled.version);
@@ -99,6 +108,13 @@ pub fn list(mut get: impl FnMut(&str) -> Result<Vec<u8>>) -> Result<Vec<Package>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn older_releases_get_a_language_they_can_load() {
+        assert_eq!(language("0.0.9", "ko"), "en");
+        assert_eq!(language("0.0.9", "ja"), "ja");
+        assert_eq!(language("0.0.10", "ko"), "ko");
+    }
     use serde_json::json;
 
     fn item(tag: &str) -> Value {

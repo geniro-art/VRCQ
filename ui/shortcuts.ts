@@ -52,7 +52,7 @@ function shortcutGlyph(key:string){
 function shortcutHint(key:string,hold=false){
  if(!key)return ''
  const label=shortcutLabel(key)
- const hint=hold?t(label+'長押し','Hold '+label):label
+ const hint=hold?t('{0}長押し','Hold {0}',label):label
  const caption=key.startsWith('Mouse')?hint:hold?t('長押し','Hold'):''
  return `<kbd class="key-hint${state.config.input?'':' inactive'}" role="img" aria-label="${esc(hint)}" title="${esc(hint)}">${esc(caption)}${shortcutGlyph(key)}</kbd>`
 }

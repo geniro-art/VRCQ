@@ -544,7 +544,7 @@ async function main(){
      assert.ok(await page.evaluate(()=>{
        const original=document.documentElement.lang
        try{
-         for(const language of ['ja','en']){
+         for(const language of ['ja','en','ko','zh','es','pt']){
            document.documentElement.lang=language
            for(const output of document.querySelectorAll<HTMLOutputElement>('.lens-row output,.photo-controls output')){
              const slider=output.previousElementSibling!, text=output.textContent
@@ -764,11 +764,12 @@ async function main(){
      const post=bridge.postMessage,writes:{id:number}[]=[]
      try{
        bridge.postMessage=body=>JSON.parse(body).op==='appearance'?writes.push(JSON.parse(body)):post(body)
-       const theme=(mode:string)=>document.querySelector<HTMLButtonElement>('[data-action="appearance:theme:'+mode+'"]')!
-       const status=()=>[theme('dark').getAttribute('aria-pressed'),document.documentElement.dataset.theme]
+       const theme=document.querySelector<HTMLSelectElement>('#themeSelect')!
+       const status=()=>[theme.value,document.documentElement.dataset.theme]
        const states=[]
        for(const mode of ['dark','light','dark']){
-         theme(mode).click()
+         theme.value=mode
+         theme.dispatchEvent(new Event('change',{bubbles:true}))
          states.push(status())
        }
        await poll()
@@ -781,13 +782,13 @@ async function main(){
        return states
      }finally{bridge.postMessage=post}
    })
-   assert.deepEqual(rollback,[['true','dark'],['false','light'],['true','dark'],['true','dark'],['false','light']])
+   assert.deepEqual(rollback,[['dark','dark'],['light','light'],['dark','dark'],['dark','dark'],['system','light']])
    await page.waitForFunction(()=>document.querySelector('#toast')!.textContent==='save failed')
    console.log('PASS optimistic switches, rapid clicks, delayed OSC, queued poll and rollback')
-   await click('appearance:theme:dark')
+   await page.locator('#themeSelect').selectOption('dark')
    await page.waitForFunction(()=>state.config.appearance.theme==='dark')
    await click('go:general')
-   await page.locator('[data-action="lang:en"]').click()
+   await page.locator('#languageSelect').selectOption('en')
    await page.waitForFunction(()=>state.config.locale==='en')
    await click('go:parameters')
    await page.locator('#filter').fill('Sample/')

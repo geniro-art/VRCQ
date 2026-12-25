@@ -5,11 +5,11 @@ function paintVideoSize(){
  const text=preview?.sourceSize?'Spout '+preview.sourceSize+' → '+preview.frameSize:t('Spout 未受信','No Spout signal')
  if(size.textContent===text)return
  size.textContent=text
- size.title=preview?.sourceSize?t('Spout 受信 ','Spout input ')+preview.sourceSize+' → '+t('プレビュー ','Preview ')+preview.frameSize:text
+ size.title=preview?.sourceSize?t('Spout 受信 {0} → プレビュー {1}','Spout input {0} → Preview {1}',preview.sourceSize,preview.frameSize):text
  const [w,h]=preview?.sourceSize.split('×').map(Number)||[]
  for(const option of select('previewEdge').options){
    const n=+option.value
-   option.textContent=!w||!h||w*9===h*16?n+'×'+n*9/16:t('長辺 '+n+' px',n+' px long edge')
+   option.textContent=!w||!h||w*9===h*16?n+'×'+n*9/16:t('長辺 {0} px','{0} px long edge',n)
  }
 }
 function resolutionPanel(){

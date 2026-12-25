@@ -71,7 +71,7 @@ function paintLinks(group:HTMLElement){
    if(link){
      link.dataset.status=status
      link.setAttribute('aria-checked',String(on))
-     link.setAttribute('aria-label',label+t(' に接続',' connection'))
+     link.setAttribute('aria-label',t('{0} に接続','{0} connection',label))
      link.title=label
    }
    const mark=branch.querySelector<HTMLButtonElement>('.client-icon')!

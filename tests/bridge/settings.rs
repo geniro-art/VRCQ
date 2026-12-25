@@ -5,6 +5,10 @@ use super::*;
 fn installer_changes_only_the_language() {
     let root = Dir::new();
     let path = root.0.join("settings.json");
+    for code in Config::LANGUAGES {
+        Config::set_language(&root.0, code).unwrap();
+        assert_eq!(Config::load(&root.0).unwrap().locale, code);
+    }
     Config::set_language(&root.0, "ja").unwrap();
     let config = Config::load(&root.0).unwrap();
     assert_eq!(config.locale, "ja");

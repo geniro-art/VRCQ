@@ -68,7 +68,7 @@ function trackingFields(id:string){
    <thead><tr><th scope="col">ID</th><th scope="col">${position}</th><th scope="col">${rotation}</th></tr></thead>
    <tbody>${state.trackers.map(n=>{
      const row=n==='head'?t('頭','Head'):n
-     const label=n==='head'?row:t('トラッカー ','Tracker ')+n
+     const label=n==='head'?row:t('トラッカー {0}','Tracker {0}',n)
      const cell=(coord:string,title:string)=>vectorControl('/tracking/trackers/'+n+'/'+coord,label+' '+title,['x','y','z'],numeric)
      return `<tr><th scope="row">${row}</th><td>${cell('position',position)}</td><td>${cell('rotation',rotation)}</td></tr>`
    }).join('')}</tbody>
@@ -128,7 +128,7 @@ function sendVector(b:HTMLButtonElement){
  const field=b.closest('.vector')!.querySelector('input')!
  const {path,count}=field.dataset
  const value=parseVector(field.value,Number(count))
- if(!value)throw new Error(t('数値を '+count+' 個入力してください','Expected '+count+' numeric value(s)'))
+ if(!value)throw new Error(t('数値を {0} 個入力してください','Expected {0} numeric value(s)',count!))
  return send('direct',{name:path,value},t('送信しました','Sent'))
 }
 

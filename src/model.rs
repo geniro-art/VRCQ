@@ -168,10 +168,13 @@ pub struct Active {
     pub sidestep: Option<Sidestep>,
 }
 impl Config {
+    /// Keep in sync with `Locale` in ui/types.d.ts.
+    pub const LANGUAGES: [&str; 6] = ["ja", "en", "ko", "zh", "es", "pt"];
+
     // A different release can have additional or legacy fields. Preserve them
     // when the standalone installer changes only the display language.
     pub fn set_language(root: &Path, language: &str) -> Res<()> {
-        if !matches!(language, "ja" | "en") {
+        if !Self::LANGUAGES.contains(&language) {
             return Err("Unknown language".into());
         }
         let path = root.join("settings.json");
@@ -254,7 +257,7 @@ impl Config {
         for e in &self.library {
             e.manifest.check()?;
         }
-        if !matches!(self.locale.as_str(), "" | "en" | "ja") {
+        if !self.locale.is_empty() && !Self::LANGUAGES.contains(&self.locale.as_str()) {
             return Err("Unknown language".into());
         }
         if self.port != 0 && self.port < 1024 {

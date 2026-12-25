@@ -23,7 +23,7 @@ function updatePanel(){
   }
   const reason=updateProgress||updateError||(target&&shotBusy()?'shooting':'')
   const message=reason?status[reason]||t('更新できませんでした。','Update failed.'):
-    target?t(`${target} に更新できます`,`${target} is available`):
+    target?t('{0} に更新できます','{0} is available',target):
     updateInfo?t('最新版です','Up to date'):''
   const apply=updateInfo?.portable?t('インストールして再起動','Install and restart'):t('更新して再起動','Update and restart')
   const note=updateInfo?.portable?t('スタートメニューに新版を追加します。現在のフォルダーは残ります。','Installs to the Start menu and keeps the current folder.'):

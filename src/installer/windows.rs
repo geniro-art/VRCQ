@@ -87,6 +87,7 @@ fn install(
     proxy: &EventLoopProxy<Message>,
 ) -> Result<bool> {
     package.check(bytes)?;
+    let language = catalog::language(&package.version, language);
     if let Some(folder) = chosen {
         folder::prepare(Path::new(folder))?;
     }
@@ -236,7 +237,7 @@ impl Setup {
                 self.work(move |_| Message::Picked(folder::pick(owner, &start)));
             }
             (Request::Install { version, language }, Phase::Ready)
-                if matches!(language.as_str(), "ja" | "en") =>
+                if Config::LANGUAGES.contains(&language.as_str()) =>
             {
                 if let Some(package) = self.packages.iter().find(|p| p.version == version) {
                     self.prepare(package.clone(), language);

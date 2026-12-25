@@ -11,6 +11,10 @@ fn main() {
         print!("{}", document());
         return;
     }
+    if mode.as_deref() == Some("installer") {
+        print!("{}", web::installer().unwrap());
+        return;
+    }
     // A stopped development server can leave its profile behind when a PID is reused.
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)

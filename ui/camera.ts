@@ -11,7 +11,7 @@ function cameraSignature(){
  return [Object.keys(state.camera||{}),state.cameraOpen,s.id,s.phase,s.busy,s.recording,s.photo_seconds!=null]
 }
 
-type CameraLabel = [key:string, ja:string, en:string]
+type CameraLabel = [key:string, ja:string, en:Phrase]
 function cameraControls(keys:CameraLabel[]){
  const locked=cameraOffline()||shooting()
  let mode='',buttons='',ranges=''
@@ -107,7 +107,7 @@ function capturePanel(){
 
 let photoDelay=0
 function photoTime(seconds:number){
- return seconds+t('秒',' s')
+ return t('{0}秒','{0} s',seconds)
 }
 function photoPanel(){
  const controls=state.camera

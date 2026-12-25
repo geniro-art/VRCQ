@@ -9,6 +9,7 @@ use std::{
     net::{Ipv4Addr, UdpSocket},
     time::Duration,
 };
+pub use template::installer;
 use tiny_http::{Header, Method, Request, Response, Server};
 use vrcq::{model::Kind, query::Access, runtime::Runtime};
 

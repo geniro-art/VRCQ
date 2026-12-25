@@ -7,7 +7,7 @@ const esc=(x:unknown)=>String(x??'').replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt
 const PREFIX='/avatar/parameters/'
 let lang:Locale, tab='deck', state:UiState, snapshot:UiState, seq=0, signature='', toastTimer:number, busy=false, refreshQueued=false
 let frozen=false, pressed:{b:HTMLButtonElement;op:string;data:object}|null=null
-const t=(ja:string,en:string)=>lang==='ja'?ja:en
+const t=(ja:string,en:Phrase,...values:(string|number)[])=>translate(lang,ja,en,phrases[en],values)
 const bridge=window.vrcqPreview??window.ipc!
 const pending=new Map<number,{resolve:(value:unknown)=>void;reject:(error:Error)=>void}>()
 function rpc(op:'state',data?:object):Promise<UiState>
@@ -152,7 +152,7 @@ const setting=(key:SettingKey,value=!state.config[key])=>optimistic('config',key
 const btn=(a:string,text:string,cls='',extra='')=>`<button type="button" data-action="${a}" class="${cls}" ${extra}>${text}</button>`
 const section=(title:string,extra='')=>`<div class="section"><h2>${title}</h2>${extra}</div>`
 const pill=(txt:string,on=false)=>`<span class="badge ${on?'on':''}">${esc(txt)}</span>`
-const choice=(v:string|number,txt:string,selected:unknown)=>`<option value="${esc(v)}" ${v===selected?'selected':''}>${esc(txt)}</option>`
+const choice=(v:string|number,txt:string,selected:unknown,symbol='')=>`<option value="${esc(v)}" ${v===selected?'selected':''}>${symbol}${esc(txt)}</option>`
 const toggle=(action:string,title:string,on:boolean,symbol:SymbolName|''='',extra='')=>`<div class="setting">
  ${symbol?icon(symbol,24):''}
  <h3 class="grow">${title}</h3>${extra}

@@ -1,12 +1,14 @@
 <div align="center">
 
+<img src="docs/images/icon.svg" width="128" height="128" alt="">
+
 # VRCQ
 
 **Software that extends VRChat itself.**
 
 Unofficial tool. Not affiliated with or endorsed by VRChat Inc.
 
-**English** | [日本語](README.ja.md)
+**English** | [日本語](README.ja.md) | [한국어](README.ko.md) | [简体中文](README.zh.md) | [Español](README.es.md) | [Português](README.pt.md)
 
 </div>
 
@@ -18,7 +20,7 @@ Run the installer and open VRCQ from Start. In VRChat, turn on **Options → OSC
 
 ## Screenshots
 
-| Avatar | Camera | Expression Menu | Gimmicks |
+| Avatar | Camera | Expression Menu (needs [VRCQ for Unity](https://geniro-art.github.io/vrcq-for-unity/)) | Gimmicks |
 | --- | --- | --- | --- |
 | ![Avatar controls](docs/images/avatar-en.png) | ![Camera controls](docs/images/camera-en.png) | ![Expression Menu](docs/images/expressions-en.png) | ![Gimmick controls](docs/images/deck-en.png) |
 | Move, use your hands, change height and send chat messages. | Shoot and adjust the VRChat camera from your desktop. | Open the Expression Menu as a list. | Use supported avatar gimmicks with buttons, keys and the mouse. |

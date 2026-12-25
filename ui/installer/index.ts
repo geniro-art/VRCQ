@@ -7,15 +7,21 @@
   const steps = document.querySelectorAll('#steps li')
   const status = document.querySelector('#status')!
   const mark = document.querySelector('#mark')!
-  const edge = document.querySelector<SVGUseElement>('#edge')!
+  const edge = document.querySelector<SVGPathElement>('#edge')!
   const amount = document.querySelector('#amount')!
   const licenses = document.querySelector<HTMLButtonElement>('#licenses')!
   const notices = document.querySelector('#notices')!.textContent!
   const dialog = document.querySelector('dialog')!
   const text = (selector:string, value:string) => { document.querySelector(selector)!.textContent = value }
   const send = (request:object) => window.ipc?.postMessage(JSON.stringify(request))
-  language.value = navigator.language.startsWith('ja') ? 'ja' : 'en'
-  const t = (jp:string, en:string) => language.value === 'ja' ? jp : en
+  for (const [code, name] of Object.entries(languages)) {
+    const option = new Option(name, code)
+    option.lang = code
+    language.add(option)
+  }
+  language.value = systemLocale()
+  const t = (ja:string, en:keyof typeof installerPhrases, ...values:string[]) =>
+    translate(language.value as Locale, ja, en, installerPhrases[en], values)
   let catalog: InstallerCatalog | undefined
   let target = ''
   let folder = ''
@@ -177,10 +183,10 @@
     status.classList.toggle('warn', !!error || (stage === 'ready' && (older() || !catalog?.versions.length)))
     status.textContent = hint()
     install.disabled = !done && (stage !== 'ready' || !target)
-    let action = t(tag ? tag + ' をインストール' : 'インストール', ('Install ' + tag).trim())
-    if (tag && target === catalog?.installed) action = t(tag + ' を再インストール','Reinstall ' + tag)
-    if (older()) action = confirmed ? t('確認して ' + tag + ' をインストール','Confirm downgrade to ' + tag) :
-      t(tag + ' に戻す', 'Downgrade to ' + tag)
+    let action = tag ? t('{0} をインストール','Install {0}',tag) : t('インストール','Install')
+    if (tag && target === catalog?.installed) action = t('{0} を再インストール','Reinstall {0}',tag)
+    if (older()) action = confirmed ? t('確認して {0} をインストール','Confirm downgrade to {0}',tag) :
+      t('{0} に戻す','Downgrade to {0}',tag)
     text('#install span', done ? t('VRCQ を開く','Open VRCQ') : active ? t('処理中…','Working…') : action)
   }
 
@@ -201,7 +207,7 @@
     send({action:'list'})
   }
   function saved(locale:string) {
-    if (locale === 'ja' || locale === 'en') language.value = locale
+    if (isLocale(locale)) language.value = locale
   }
   window.catalog = data => {
     if (target && !data.versions.includes(target)) target = ''

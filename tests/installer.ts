@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict'
+import {execFileSync} from 'node:child_process'
 import fs from 'node:fs'
 import {gzipSync} from 'node:zlib'
 import {chromium} from 'playwright'
 
 const mit = fs.readFileSync('LICENSE','utf8')
 const notices = 'Third-party notices\n<b>表示テスト</b>\n' + 'Copyright\n'.repeat(500)
-const html = fs.readFileSync('ui/installer/index.html', 'utf8')
-  .replace('/*CODE*/', () => fs.readFileSync('ui/dist/installer/index.js', 'utf8'))
+const [bin,dir = process.env.VRCQ_SCREENSHOTS === '1' ? 'build/work/screenshots/installer' : ''] = process.argv.slice(2)
+const html = execFileSync(bin, ['installer'], {encoding:'utf8'})
   .replace('/*LICENSES*/', gzipSync(JSON.stringify([mit, notices])).toString('base64'))
-const dir = process.argv[2] || (process.env.VRCQ_SCREENSHOTS === '1' ? 'build/work/screenshots/installer' : '')
 if (dir) fs.mkdirSync(dir, {recursive:true})
 const browser = await chromium.launch({executablePath:process.env.CHROME})
 try {
@@ -45,11 +45,12 @@ try {
   const opensBelow = async (field:typeof versions) => {
     const {bottom,first,last} = await field.evaluate(el => {
       const items = el.querySelectorAll('option')
-      return {
-        bottom:el.getBoundingClientRect().bottom,
-        first:items[0].getBoundingClientRect().top,
-        last:items[items.length-1].getBoundingClientRect().bottom
-      }
+      const first = items[0].getBoundingClientRect().top
+      // A long list scrolls inside the picker.
+      items[items.length-1].scrollIntoView({block:'nearest'})
+      const last = items[items.length-1].getBoundingClientRect().bottom
+      items[0].scrollIntoView({block:'nearest'})
+      return {bottom:el.getBoundingClientRect().bottom,first,last}
     })
     assert.ok(first > bottom && last <= page.viewportSize()!.height)
   }
@@ -204,6 +205,23 @@ try {
   await existing.evaluate(data => window.catalog(data), {...list,language:'en'})
   assert.equal(await existing.locator('#language').inputValue(),'ja')
   await existing.close()
+
+  for (const [locale,code,install] of [['ko-KR','ko','v0.0.4 설치'],['zh-TW','zh','安装 v0.0.4'],['es-MX','es','Instalar v0.0.4'],['pt-BR','pt','Instalar v0.0.4'],['fr-FR','en','Install v0.0.4']]) {
+    const local = await open(locale)
+    assert.equal(await local.locator('#language').inputValue(),code)
+    assert.equal(await local.locator('html').getAttribute('lang'),code)
+    await local.evaluate(data => window.catalog(data), next)
+    assert.equal(await local.locator('#install').innerText(),install)
+    await local.setViewportSize({width:430,height:540})
+    for (const stage of ['ready','used','write','download']) {
+      if (stage === 'download') await local.locator('#install').click()
+      else if (stage !== 'ready') await local.evaluate(code => window.failed(code), stage)
+      assert.ok(await local.evaluate(() => document.body.scrollHeight <= innerHeight && document.body.scrollWidth <= innerWidth), code+' '+stage)
+      if (dir) await local.screenshot({path:dir+'/'+code+'-'+stage+'.png'})
+    }
+    assert.equal(JSON.parse((await local.locator('body').getAttribute('data-request'))!).language,code)
+    await local.close()
+  }
 
   const removal = {folder:standard,version:'0.0.5',language:'ja',start:false}
   const remove = await open('en-US')

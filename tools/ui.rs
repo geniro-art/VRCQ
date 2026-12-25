@@ -1,11 +1,15 @@
 //! Shared WebView template. The desktop embeds it at build time, while the
 //! development server reads it on demand and tracks stylesheet edits separately.
+#[path = "../src/logo.rs"]
+pub mod logo;
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use std::{fs, io};
 
-// Concatenated into one script: `core` comes first because the others may use
-// its constants while loading, and `app` comes last because it starts polling.
+// Concatenated into one script: the translations and `core` come first because the
+// others may use their constants while loading, and `app` comes last because it starts polling.
 pub const SCRIPTS: &[&str] = &[
+    "languages",
+    "phrases",
     "core",
     "icons",
     "appearance",
@@ -35,7 +39,7 @@ pub fn page() -> io::Result<String> {
         scripts.push_str(&fs::read_to_string(format!("ui/dist/{name}.js"))?);
         scripts.push('\n');
     }
-    Ok(fs::read_to_string("ui/index.html")?
+    Ok(logo::fill(&fs::read_to_string("ui/index.html")?)
         .replace("/*VERSION*/", env!("CARGO_PKG_VERSION"))
         .replace(
             "/*VRCHAT_ICON*/",
@@ -43,4 +47,14 @@ pub fn page() -> io::Result<String> {
         )
         .replace("/*OSC_GUIDE*/", &fs::read_to_string("ui/osc-guide.svg")?)
         .replace("/*CODE*/", &scripts))
+}
+
+/// The installer page, without the third-party notices.
+pub fn installer() -> io::Result<String> {
+    let mut scripts = String::new();
+    for name in ["languages", "installer/phrases", "installer/index"] {
+        scripts.push_str(&fs::read_to_string(format!("ui/dist/{name}.js"))?);
+        scripts.push('\n');
+    }
+    Ok(logo::fill(&fs::read_to_string("ui/installer/index.html")?).replace("/*CODE*/", &scripts))
 }

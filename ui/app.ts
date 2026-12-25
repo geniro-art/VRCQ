@@ -50,7 +50,7 @@ function view(page:string){
 }
 function render(force=false){
  const s=state, c=s.config
- lang=c.locale||(navigator.language.startsWith('ja')?'ja':'en')
+ lang=c.locale||systemLocale()
  applyAppearance()
  paintTitlebar()
  paintConnection()
@@ -58,7 +58,7 @@ function render(force=false){
  const errs=s.errors.filter(Boolean)
  if(s.mcpError)errs.push(s.mcpError)
  if(isCamera(tab)&&s.timeline?.error)errs.push(s.timeline.error)
- if(c.osc&&!s.simulation&&s.receive&&s.receive!==9001+2*s.sourceProfile&&!s.windowSlot)errs.push(t('受信ポート '+(9001+2*s.sourceProfile)+' は使用中です。','Receive port '+(9001+2*s.sourceProfile)+' is in use.'))
+ if(c.osc&&!s.simulation&&s.receive&&s.receive!==9001+2*s.sourceProfile&&!s.windowSlot)errs.push(t('受信ポート {0} は使用中です。','Receive port {0} is in use.',9001+2*s.sourceProfile))
  if(s.conflicts.length)errs.push(t('重複した操作を除外しました。','Skipped duplicate addresses. ')+s.conflicts.join(', '))
  const alert=$('#alert'), message=errs.join(' ')
  alert.hidden=!message
@@ -72,7 +72,7 @@ function render(force=false){
  if(force||key!==signature){
    // A focused form field must never hide a recording started from MCP.
    // Without a connection there is nothing left to edit outside Settings.
-   const editing=(linked()||isSettings(tab))&&tab!=='expressions'&&!isCamera(tab)&&$('main :is(input:not([data-slider]),select,textarea):focus')
+   const editing=(linked()||isSettings(tab))&&tab!=='expressions'&&!isCamera(tab)&&$('main :is(input:not([data-slider]),select,textarea):focus-within')
    if(!force&&(pressed||dialog().open||editing))return
    releaseCompass()
    stopTyping()
@@ -168,11 +168,6 @@ async function act(b:HTMLButtonElement){
      return optimistic('startupModes',i,mode,'startup',{target:i,mode})
    return
  }
- case 'lang':{
-   const locale=i==='auto'?'':i
-   if(locale!==c.locale)return send('settings',{locale})
-   return
- }
  case 'toggle':{
    const key=state.active[index].control.address.slice(PREFIX.length)
    const value=state.params[key]!==true
@@ -219,6 +214,8 @@ document.addEventListener('change',e=>{
    commitAccent(b)?.catch(fail)
    return
  }
+ if(b.id==='languageSelect'){b.blur();send('settings',{locale:b.value}).catch(error=>{render(true);fail(error)});return}
+ if(b.id==='themeSelect'){chooseAppearance('theme',b.value as Appearance['theme'])?.catch(fail);return}
  if(isCamera(tab))cameraChange(b).catch(fail)
  if(b.dataset.mode!==undefined){b.blur();send('mode',{index:+b.dataset.mode,value:b.value}).catch(fail)}
  avatarChange(b)
