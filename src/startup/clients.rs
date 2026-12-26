@@ -59,9 +59,8 @@ fn running(id: u16) -> Option<u32> {
     clients().pids.get(&id).copied()
 }
 
-pub fn selected(pid: u32, targets: &[u16]) -> bool {
-    let state = clients();
-    targets.iter().any(|id| state.pids.get(id) == Some(&pid))
+pub fn selected(pid: u32, id: u16) -> bool {
+    running(id) == Some(pid)
 }
 
 pub fn status() -> (Vec<u16>, Vec<u16>) {

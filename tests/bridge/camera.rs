@@ -164,6 +164,34 @@ fn preview_preferences_persist_without_sending_osc() {
     assert_eq!(r.state()["tx"], initial);
 }
 
+#[test]
+fn sidebar_preferences_persist() {
+    let mut r = Rig::new();
+    let set = |width| json!({"op":"sidebar","value":{"collapsed":true,"width":width,"folded":["settings"]}});
+    r.ok(set(210));
+    let unknown = json!({"op":"sidebar","value":{"width":210,"folded":["other"]}});
+    assert!(r.rt.engine.dispatch(&unknown).is_err());
+    for invalid in [set(139), set(321)] {
+        assert!(r.rt.engine.dispatch(&invalid).is_err());
+    }
+    let saved = Config::load(&r.path.0).unwrap().sidebar;
+    assert_eq!((saved.collapsed, saved.width), (true, 210));
+    assert_eq!(saved.folded, ["settings"]);
+}
+
+#[test]
+fn status_presets_persist() {
+    let mut r = Rig::new();
+    let set = |status: &str, message: std::string::String| json!({"op":"statusPresets","value":[{"status":status,"message":message}]});
+    r.ok(set("busy", "撮影中".into()));
+    for invalid in [set("offline", "x".into()), set("busy", "x".repeat(33))] {
+        assert!(r.rt.engine.dispatch(&invalid).is_err());
+    }
+    let saved = Config::load(&r.path.0).unwrap().status_presets;
+    assert_eq!(saved.len(), 1);
+    assert_eq!(saved[0].message, "撮影中");
+}
+
 fn flight_rig(already_flying: bool) -> (Rig, Value) {
     let mut r = Rig::new();
     let port = r.peer.local_addr().unwrap().port();

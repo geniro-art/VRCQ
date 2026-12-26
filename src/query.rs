@@ -18,7 +18,10 @@ const SEARCH: Duration = Duration::from_secs(5);
 const LOADING: Duration = Duration::from_secs(2);
 const IDLE_CHECK: Duration = Duration::from_secs(15);
 const RESYNC: Duration = Duration::from_secs(60);
-const MAX_TREE: u64 = 2 * 1024 * 1024;
+// Every fragment appears twice in the tree, as a key and in its full path.
+const MAX_TREE: u64 = 16 * 1024 * 1024;
+const TREE_TIMEOUT: Duration = Duration::from_secs(5);
+const HOST_TIMEOUT: Duration = Duration::from_millis(900);
 
 #[derive(Debug, Default, PartialEq)]
 pub struct Access {
@@ -258,14 +261,23 @@ fn http_client() -> ureq::Agent {
     ureq::Agent::config_builder()
         .proxy(None)
         .max_redirects(0)
-        .timeout_global(Some(Duration::from_millis(900)))
+        .timeout_global(Some(HOST_TIMEOUT))
         .build()
         .into()
 }
 
-fn get(client: &ureq::Agent, port: u16, path: &str, limit: u64) -> Result<Value, String> {
+fn get(
+    client: &ureq::Agent,
+    port: u16,
+    path: &str,
+    limit: u64,
+    timeout: Duration,
+) -> Result<Value, String> {
     let mut response = client
         .get(format!("http://127.0.0.1:{port}{path}"))
+        .config()
+        .timeout_global(Some(timeout))
+        .build()
         .call()
         .map_err(|e| e.to_string())?;
     if !response.status().is_success() {
@@ -288,7 +300,7 @@ fn snapshot(
     control: &Control,
 ) -> Result<Option<Update>, Failure> {
     control.requests.fetch_add(1, Relaxed);
-    let host = get(client, port, "/?HOST_INFO", 64 * 1024)?;
+    let host = get(client, port, "/?HOST_INFO", 64 * 1024, HOST_TIMEOUT)?;
     if !host["NAME"]
         .as_str()
         .is_some_and(|s| s.starts_with("VRChat-Client-"))
@@ -301,7 +313,7 @@ fn snapshot(
     }
     control.requests.fetch_add(1, Relaxed);
     control.trees.fetch_add(1, Relaxed);
-    let root = get(client, port, "/", MAX_TREE)?;
+    let root = get(client, port, "/", MAX_TREE, TREE_TIMEOUT)?;
     let avatar_node = &root["CONTENTS"]["avatar"]["CONTENTS"];
     if !avatar_node.is_object() {
         return Err(Failure::Loading);
@@ -492,6 +504,51 @@ mod tests {
         assert_eq!(access.manifest.len(), 1);
         assert!(!params.contains_key(product) && !param(product));
         assert!(!params.contains_key(part));
+    }
+
+    #[test]
+    #[ignore = "needs loopback TCP sockets"]
+    fn read_a_tree_filled_to_the_parameter_limit() {
+        let mock = Server::http((LOCAL, 0)).unwrap();
+        let port = mock.server_addr().to_ip().unwrap().port();
+        let names: Vec<_> = (0..MAX_MANIFEST_PARTS)
+            .map(|i| {
+                format!(
+                    "{MANIFEST_PREFIX}{i:04}_{MAX_MANIFEST_PARTS:04}_{}",
+                    "a".repeat(208)
+                )
+            })
+            .collect();
+        let nodes: serde_json::Map<_, _> = names
+            .iter()
+            .map(|n| {
+                let node = json!({"FULL_PATH":format!("{PREFIX}{n}"),"ACCESS":3,"TYPE":"T",
+                    "DESCRIPTION":"", "VALUE":[false]});
+                (n.clone(), node)
+            })
+            .collect();
+        let responder = thread::spawn(move || {
+            for body in [
+                json!({"NAME":"VRChat-Client-123","OSC_PORT":19000}),
+                json!({"CONTENTS":{"avatar":{"CONTENTS":{"parameters":{"CONTENTS":nodes}}}}}),
+            ] {
+                let request = mock.recv_timeout(Duration::from_secs(3)).unwrap().unwrap();
+                // A busy game may take longer than the short service check.
+                if request.url() == "/" {
+                    thread::sleep(Duration::from_millis(1200));
+                }
+                request
+                    .respond(Response::from_string(body.to_string()))
+                    .unwrap();
+            }
+        });
+        let update = snapshot(&http_client(), port, 19001, None, &Control::default());
+        let Ok(Some(Update::Connected { access, params, .. })) = update else {
+            panic!("the full tree was not read");
+        };
+        assert!(params.is_empty());
+        assert_eq!(access.manifest, names.into_iter().collect());
+        responder.join().unwrap();
     }
 
     #[test]

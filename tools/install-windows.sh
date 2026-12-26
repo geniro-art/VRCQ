@@ -22,7 +22,7 @@ if ((Test-Path -LiteralPath $link) -and $shortcut.TargetPath -ne $exe) {
 if ((Test-Path -LiteralPath $exe) -and [Diagnostics.FileVersionInfo]::GetVersionInfo($exe).ProductName -ne "VRCQ") {
     throw "Another app already uses $exe"
 }
-foreach ($name in "Manifests", "docs", "examples\Studio") {
+foreach ($name in "Manifests", "examples\Studio") {
     [void][IO.Directory]::CreateDirectory((Join-Path $dir $name))
 }
 # Stage on the destination drive. Never stop an open app or partially overwrite it.
@@ -41,7 +41,7 @@ try {
 } finally {
     if ([IO.File]::Exists($stage)) { [IO.File]::Delete($stage) }
 }
-foreach ($name in "Start.txt", "LICENSE.txt", "ThirdPartyNotices.txt", "docs\MCP.md", "docs\Studio.md") {
+foreach ($name in "Start.txt", "LICENSE.txt", "ThirdPartyNotices.txt") {
     [IO.File]::Copy((Join-Path $source $name), (Join-Path $dir $name), $true)
 }
 # Install only examples listed by the current build. Keep local edits.

@@ -20,18 +20,38 @@ Run the installer and open VRCQ from Start. In VRChat, turn on **Options → OSC
 
 ## Screenshots
 
-| Avatar | Camera | Expression Menu (needs [VRCQ for Unity](https://geniro-art.github.io/vrcq-for-unity/)) | Gimmicks |
-| --- | --- | --- | --- |
-| ![Avatar controls](docs/images/avatar-en.png) | ![Camera controls](docs/images/camera-en.png) | ![Expression Menu](docs/images/expressions-en.png) | ![Gimmick controls](docs/images/deck-en.png) |
-| Move, use your hands, change height and send chat messages. | Shoot and adjust the VRChat camera from your desktop. | Open the Expression Menu as a list. | Use supported avatar gimmicks with buttons, keys and the mouse. |
+| **Avatar controls** | **Camera** |
+| --- | --- |
+| ![Avatar controls](docs/en/themes/dark/images/ui/avatar.webp) | ![Camera](docs/en/themes/dark/images/ui/camera.webp) |
+| Move, use your hands, change height and send chat messages. | Shoot and adjust the VRChat camera from your desktop. |
+| **Expression** | **Gimmicks** |
+| ![Expression](docs/en/themes/dark/images/ui/expressions.webp) | ![Gimmicks](docs/en/themes/dark/images/ui/deck.webp) |
+| Open the Expression Menu as a list. Needs [VRCQ for Unity](https://geniro-art.github.io/vrcq-for-unity/). | Use supported avatar gimmicks with buttons, keys and the mouse. |
+| **Wardrobe** | **Friends** |
+| ![Wardrobe](docs/en/themes/dark/images/ui/wardrobe.webp) | ![Friends](docs/en/themes/dark/images/ui/friends.webp) |
+| Change into your own or favorite avatars. | See who is online, answer invites and join. |
 
 ## Features
 
-| Tab | What it does |
+| Page | What it does |
 | --- | --- |
 | Gimmicks | Use the gimmicks of any avatar that ships a VRCQ manifest |
-| Avatar | Control movement, hands, height, chat and trackers |
-| Expression Menu | Use the Expression Menu from your desktop. Requires an avatar built with [VRCQ for Unity](https://geniro-art.github.io/vrcq-for-unity/) |
-| Camera | Preview, adjust and shoot with the VRChat camera |
+| Controls | Control movement, hands, height, chat and trackers |
+| Wardrobe \* | Change into your own or favorite avatars |
+| Expression | Use the Expression Menu from your desktop. Requires an avatar built with [VRCQ for Unity](https://geniro-art.github.io/vrcq-for-unity/) |
 | Parameters | View and change the avatar's OSC parameters |
-| Settings | Change language, key bindings, appearance, auto start and connections |
+| Camera | Preview, adjust and shoot with the VRChat camera |
+| User \* | Change your status, status message and bio |
+| Friends \* | See friends online, answer invites and invite others |
+| Worlds \* | Open an instance of a recent or favorite world |
+| Settings | Change language, key bindings, appearance and auto start |
+| Connect | Connect to the game, sign in to VRChat and reload updated avatars |
+| Profiles | Switch between VRChat launch profiles at the bottom left. Each keeps its own settings |
+
+\* Requires signing in to VRChat on the Connect page.
+
+## Guide
+
+**[Read the guide](docs/en/index.md)**
+
+Everything from first steps to the manifest and MCP specifications.

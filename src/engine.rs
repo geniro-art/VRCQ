@@ -54,7 +54,6 @@ pub struct Engine {
     receive: u16,
     target: u16,
     source: u16,
-    mirrors: Vec<u16>,
     avatar: String,
     avatar_epoch: u64,
     avatar_since: Instant,
@@ -124,7 +123,6 @@ impl Engine {
             receive: 0,
             target: 9000,
             source: 0,
-            mirrors: Vec::new(),
             avatar: String::new(),
             avatar_epoch: 0,
             avatar_since: Instant::now(),
@@ -179,12 +177,9 @@ impl Engine {
     pub fn launch_profiles(&self) -> &[LaunchProfile] {
         &self.config.launch_profiles
     }
-    pub fn destinations(&self) -> &[u16] {
-        if self.config.osc {
-            &self.config.osc_targets
-        } else {
-            &[]
-        }
+    /// The one VRChat profile this window controls, connected or not.
+    pub fn active_profile(&self) -> u16 {
+        self.config.active_profile
     }
     pub fn source_profile(&self) -> u16 {
         self.source
@@ -268,6 +263,18 @@ impl Engine {
     }
     pub(crate) fn avatar_since(&self) -> Instant {
         self.avatar_since
+    }
+    /// VRChat confirms the change with its own message, or ignores an avatar
+    /// that is neither yours, a favorite nor recently used.
+    pub(crate) fn wear(&mut self, id: &str) -> Res<()> {
+        if !crate::model::avatar_id(id) || self.reload_target().is_none() {
+            return Err("VRChat is not connected".into());
+        }
+        if self.avatar != id {
+            self.release(false);
+            self.send("/avatar/change", vec![Arg::String(id.into())])?;
+        }
+        Ok(())
     }
     pub(crate) fn reload_avatar(&mut self, expected: &str) -> Res<()> {
         if self.reload_target().is_none_or(|(id, _)| id != expected) {

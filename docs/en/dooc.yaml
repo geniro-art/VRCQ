@@ -1,0 +1,180 @@
+system:
+  default_lang: eng
+  languages: [eng]
+  accent_color: "#BA5B00"
+  files:
+    default_layout: false
+document:
+  title: VRCQ Guide
+  url: index.md
+  icon: images/icon.svg
+  sidebar:
+    title: {eng: VRCQ Guide}
+  children:
+    - document:
+        title: Getting started
+        url: start.md
+        icon: icons/start.svg
+        children:
+          - document:
+              title: Install and update
+              url: install.md
+              icon: icons/install.svg
+          - document:
+              title: Connect to VRChat
+              url: connect.md
+              icon: icons/connect.svg
+    - document:
+        title: Finding your way around
+        url: use.md
+        icon: icons/use.svg
+        children:
+          - document:
+              title: Gimmicks
+              url: gimmicks.md
+              icon: icons/gimmicks.svg
+          - document:
+              title: Keys and mouse
+              url: keys.md
+              icon: icons/keys.svg
+          - document:
+              title: Avatar
+              url: avatar.md
+              icon: icons/avatar.svg
+          - document:
+              title: Expression Menu
+              url: expressions.md
+              icon: icons/expressions.svg
+          - document:
+              title: Camera
+              url: camera.md
+              icon: icons/camera.svg
+          - document:
+              title: Shot plans
+              url: shots.md
+              icon: icons/shots.svg
+          - document:
+              title: Parameters
+              url: parameters.md
+              icon: icons/parameters.svg
+    - document:
+        title: Link your VRChat account
+        url: account.md
+        icon: icons/account.svg
+        children:
+          - document:
+              title: Wardrobe
+              url: wardrobe.md
+              icon: icons/wardrobe.svg
+          - document:
+              title: Friends
+              url: friends.md
+              icon: icons/friends.svg
+          - document:
+              title: Worlds
+              url: worlds.md
+              icon: icons/worlds.svg
+          - document:
+              title: Hot reload
+              url: hot-reload.md
+              icon: icons/hot-reload.svg
+    - document:
+        title: Settings
+        url: settings.md
+        icon: icons/settings.svg
+        children:
+          - document:
+              title: Appearance
+              url: appearance.md
+              icon: icons/appearance.svg
+          - document:
+              title: Automatic startup
+              url: autostart.md
+              icon: icons/autostart.svg
+          - document:
+              title: Several VRChat windows
+              url: profiles.md
+              icon: icons/profiles.svg
+    - document:
+        title: Troubleshooting
+        url: troubleshooting.md
+        icon: icons/troubleshooting.svg
+    - document:
+        title: Privacy and safety
+        url: privacy.md
+        icon: icons/privacy.svg
+    - document:
+        title: For creators
+        url: creators.md
+        icon: icons/creators.svg
+        children:
+          - document:
+              title: Write a manifest
+              url: Manifest.md
+              icon: icons/Manifest.svg
+          - document:
+              title: Manifest specification
+              url: manifest-spec.md
+              icon: icons/manifest-spec.svg
+          - document:
+              title: VRCQ for Unity
+              url: unity.md
+              icon: icons/unity.svg
+          - document:
+              title: Embed in an avatar
+              url: embed.md
+              icon: icons/embed.svg
+    - document:
+        title: Control with MCP
+        url: MCP.md
+        icon: icons/MCP.svg
+        children:
+          - document:
+              title: MCP tools
+              url: mcp-tools.md
+              icon: icons/mcp-tools.svg
+          - document:
+              title: State stream and HTTP
+              url: mcp-stream.md
+              icon: icons/mcp-stream.svg
+          - document:
+              title: Shot plan JSON
+              url: Studio.md
+              icon: icons/Studio.svg
+          - document:
+              title: New motions
+              url: animation.md
+              icon: icons/animation.svg
+    - document:
+        title: Reference
+        url: reference.md
+        icon: icons/reference.svg
+        children:
+          - document:
+              title: How it works
+              url: architecture.md
+              icon: icons/architecture.svg
+          - document:
+              title: OSC and OSCQuery
+              url: osc.md
+              icon: icons/osc.svg
+          - document:
+              title: Files and storage
+              url: files.md
+              icon: icons/files.svg
+          - document:
+              title: Limits
+              url: limits.md
+              icon: icons/limits.svg
+          - document:
+              title: Updates and signatures
+              url: updates.md
+              icon: icons/updates.svg
+    - document:
+        title: Development
+        url: development.md
+        icon: icons/development.svg
+    - document:
+        title: Glossary
+        url: glossary.md
+        icon: icons/glossary.svg

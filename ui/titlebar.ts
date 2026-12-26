@@ -26,7 +26,8 @@ $('#top-edge').onpointerdown=e=>{
  if(e.button===0&&e.isPrimary)rpc('window',{action:(e.target as HTMLElement).dataset.resize}).catch(fail)
 }
 // Older WebView2 runtimes pass title-bar clicks through instead of handling app-region.
-$('#titlebar').onmousedown=e=>{
- if(e.target instanceof Element&&e.target.closest('button,#top-edge'))return
+for(const bar of [$('#titlebar'),$('#sidebar-head')])bar.onmousedown=e=>{
+ if(!state?.window)return
+ if(e.target instanceof Element&&e.target.closest('button'))return
  if(e.button===0)rpc('window',{action:e.detail===2?'maximize':'drag'}).catch(fail)
 }

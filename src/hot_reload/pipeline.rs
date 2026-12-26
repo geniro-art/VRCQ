@@ -1,4 +1,5 @@
-//! VRChat Pipeline only wakes the metadata check. No message can select an avatar.
+//! VRChat Pipeline only wakes checks. No message can select an avatar or supply
+//! list contents, so a missed or malformed event costs nothing but time.
 use super::api::{USER_AGENT, valid_cookie};
 use crate::model::avatar_id;
 use serde_json::Value;
@@ -27,7 +28,16 @@ enum Event {
     Connecting(Stop),
     Ready,
     Avatar(Option<String>),
+    Friends,
+    Notifications,
     Limited(u64),
+}
+
+/// Lists that changed on the server since the last look.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(crate) struct Feed {
+    pub friends: bool,
+    pub notifications: bool,
 }
 
 #[derive(Default)]
@@ -37,6 +47,7 @@ pub(super) struct Pipeline {
     online: Option<Instant>,
     retry: Option<Instant>,
     failures: u32,
+    pub feed: Feed,
 }
 
 impl Pipeline {
@@ -91,7 +102,16 @@ impl Pipeline {
         for _ in 0..8 {
             match self.events.as_ref().unwrap().try_recv() {
                 Ok(Event::Connecting(handle)) => self.stop = Some(handle),
-                Ok(Event::Ready) => self.online = Some(now),
+                Ok(Event::Ready) => {
+                    self.online = Some(now);
+                    // Anything may have happened while nobody was listening.
+                    self.feed = Feed {
+                        friends: true,
+                        notifications: true,
+                    };
+                }
+                Ok(Event::Friends) => self.feed.friends = true,
+                Ok(Event::Notifications) => self.feed.notifications = true,
                 Ok(Event::Avatar(id)) => refresh |= id.as_deref().is_none_or(|id| id == worn),
                 Ok(Event::Limited(seconds)) => {
                     self.failed(now, seconds.clamp(120, 86400));
@@ -163,7 +183,7 @@ fn receive(stream: TcpStream, url: &str, tx: &SyncSender<Event>) -> Option<()> {
     while let Ok(msg) = socket.read() {
         match msg {
             Message::Text(text) => {
-                if let Some(event) = avatar_event(&text) {
+                if let Some(event) = avatar_event(&text).or_else(|| feed_event(&text)) {
                     tx.send(event).ok()?;
                 }
             }
@@ -175,6 +195,21 @@ fn receive(stream: TcpStream, url: &str, tx: &SyncSender<Event>) -> Option<()> {
         }
     }
     Some(())
+}
+
+fn feed_event(text: &str) -> Option<Event> {
+    #[derive(serde::Deserialize)]
+    struct Kind<'a> {
+        r#type: &'a str,
+    }
+    let kind = serde_json::from_str::<Kind>(text).ok()?.r#type;
+    if kind.starts_with("friend-") {
+        Some(Event::Friends)
+    } else if kind.contains("notification") {
+        Some(Event::Notifications)
+    } else {
+        None
+    }
 }
 
 fn avatar_event(text: &str) -> Option<Event> {
@@ -230,6 +265,30 @@ impl Pipeline {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn feed_events_only_name_the_list_that_changed() {
+        let kind = |text: &str| match feed_event(text) {
+            Some(Event::Friends) => "friends",
+            Some(Event::Notifications) => "notifications",
+            _ => "",
+        };
+        for (event, list) in [
+            ("friend-location", "friends"),
+            ("friend-add", "friends"),
+            ("notification", "notifications"),
+            ("notification-v2", "notifications"),
+            ("hide-notification", "notifications"),
+            ("user-location", ""),
+            ("content-refresh", ""),
+        ] {
+            assert_eq!(
+                kind(&format!(r#"{{"type":"{event}","content":"{{}}"}}"#)),
+                list
+            );
+        }
+        assert_eq!(kind("not json"), "");
+    }
 
     #[test]
     fn reconnect_backoff_and_server_limit_are_preserved() {

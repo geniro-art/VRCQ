@@ -46,8 +46,9 @@ function deck(){
    if(!groups.has(source))groups.set(source,[])
    groups.get(source)!.push(i)
  })
- const notice=`<small id="cameraPause" role="status" ${state.gimmicksPausedByCamera?'':'hidden'}>${t('VRChatのカメラ使用中は専用ギミックを一時停止します。','Gimmicks are paused while the in-game camera is open.')}</small>`
- return notice+[...groups].map(([source,indices])=>{
+ const paused=t('VRChatのカメラ使用中は専用ギミックを一時停止します。','Gimmicks are paused while the in-game camera is open.')
+ const notice=`<span class="camera-pause" role="img" title="${paused}" aria-label="${paused}" ${state.gimmicksPausedByCamera?'':'hidden'}>${icon('pause',16)}</span>`
+ return [...groups].map(([source,indices])=>{
    const first=active[indices[0]]
    const title=first.profile
    const single=indices.length===1&&first.control.label===title
@@ -56,7 +57,7 @@ function deck(){
    const id='profile'+indices[0]
    const heading=showTitle?`<div class="profile-head">
      <h2 class="grow">${btn('profile',esc(title),'ghost',`title="${esc(source)}" data-profile="${esc(source)}" aria-controls="${id}" aria-expanded="${!folded}"`)}</h2>
-     <div class="row">${profileSwitch(title)}</div></div>`:''
+     <div class="row">${notice}${profileSwitch(title)}</div></div>`:''
    const cards=indices.map(i=>{
      const a=active[i]
      const redundant=!!showTitle&&a.control.label===title&&(single||!!a.bindings)
@@ -92,8 +93,7 @@ function modifierOn(bindings:NonNullable<ActiveControl['bindings']>,value:Scalar
  return value===bindings.modifier.value||bindings.pulses.some(p=>p.modified!=null&&p.modified===value)
 }
 function paintControls(){
- const notice=$('#cameraPause')
- if(notice)notice.hidden=!state.gimmicksPausedByCamera
+ document.querySelectorAll<HTMLElement>('.camera-pause').forEach(el=>el.hidden=!state.gimmicksPausedByCamera)
  document.querySelectorAll<HTMLButtonElement>('[data-action="profileSwitch"]').forEach(b=>{
    const on=profileOn(b.dataset.profile!)
    b.textContent=on?'ON':'OFF'

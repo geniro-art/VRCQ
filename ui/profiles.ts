@@ -1,19 +1,5 @@
-// VRChat launch profiles. Each one has its own pair of OSC ports.
-function profileSettings(){
- const profiles=state.config.launchProfiles
- const open=t('別ウィンドウで開く','Open in new window')
- const add=btn('launchEdit',icon('add',15)+t('追加','Add'),'ghost',profiles.length>=32?'disabled':'')
- return section(t('VRChat 起動プロフィール','VRChat launch profiles'),add)+
-   '<div class="panel launch-list">'+profiles.map(p=>{
-     const tx=9000+2*p.id
-     const ports='OSC '+(p.id===0&&state.config.port?state.config.port:tx)+' / '+(tx+1)
-     return '<div class="entry" data-launch="'+p.id+'"><span class="profile-number">#'+p.id+'</span>'+
-       '<h3 class="grow">'+esc(p.name||'VRChat')+'</h3><small>'+ (p.desktop?t('デスクトップ','Desktop')+' · ':'')+ports+'</small>'+
-       (state.window?btn('newWindow:'+p.id,icon('external',15),'ghost','title="'+open+'" aria-label="'+open+' #'+p.id+'"'):'')+
-       btn('launchEdit:'+p.id,t('編集','Edit'),'ghost')+'</div>'
-   }).join('')+'</div>'
-}
-
+// VRChat launch profiles. Each has its own OSC ports, account and settings.
+// The menu on the VRChat mark lists, adds and edits them.
 let editedProfile:number|undefined
 function editLaunchProfile(id?:number){
  editedProfile=id
@@ -46,7 +32,8 @@ async function saveLaunchProfile(remove=false){
    if(!remove&&profiles.some(p=>p.id!==editedProfile&&p.id===id))throw Error(t('この番号は登録済みです','This profile number is already in use'))
    const next=remove?profiles.filter(p=>p.id!==editedProfile):editedProfile==null?
      [...profiles,profile]:profiles.map(p=>p.id===editedProfile?profile:p)
-   await rpc('settings',{launchProfiles:next})
+   // A new profile is the one to set up next.
+   await rpc('settings',{launchProfiles:next,...(!remove&&editedProfile==null&&{activeProfile:id})})
    dialog().close()
    await poll()
  }catch(error){

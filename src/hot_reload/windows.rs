@@ -64,36 +64,48 @@ fn dpapi(data: &[u8], op: Operation) -> Option<Vec<u8>> {
     }
 }
 
-pub(super) fn save(root: &Path, auth: &str) -> bool {
+pub(super) fn save(root: &Path, profile: u16, auth: &str) -> bool {
     valid_cookie(auth)
         && dpapi(auth.as_bytes(), Operation::Protect)
-            .is_some_and(|protected| session::write(root, &protected).is_ok())
+            .is_some_and(|protected| session::write(root, profile, &protected).is_ok())
 }
 
-pub(super) fn load(root: &Path) -> Option<String> {
-    restore(root, || read_legacy(root), forget_legacy)
+pub(super) fn load(root: &Path, profile: u16) -> Option<String> {
+    // A locked file keeps the old session for the next start.
+    let _ = session::adopt(root, profile);
+    restore(root, profile, || read_legacy(root), forget_legacy)
+}
+
+/// The profiles with a saved session.
+pub(super) fn saved(root: &Path) -> Vec<u16> {
+    session::profiles(root).unwrap_or_default()
 }
 
 fn restore(
     root: &Path,
+    profile: u16,
     legacy: impl FnOnce() -> Option<String>,
     remove_legacy: impl FnOnce() -> bool,
 ) -> Option<String> {
-    if let Some(protected) = session::read(root).ok()? {
+    if let Some(protected) = session::read(root, profile).ok()? {
         let auth = String::from_utf8(dpapi(&protected, Operation::Unprotect)?).ok()?;
         return valid_cookie(&auth).then_some(auth);
     }
+    // The old session belonged to one profile only.
+    if session::used(root) {
+        return None;
+    }
     // Only migrate on first use. Keep the old entry if the SQLite commit fails.
     let auth = legacy()?;
-    if save(root, &auth) {
+    if save(root, profile, &auth) {
         remove_legacy();
     }
     Some(auth)
 }
 
-pub(super) fn forget(root: &Path) -> bool {
+pub(super) fn forget(root: &Path, profile: u16) -> bool {
     // Remove any leftover migration source first so it cannot be restored later.
-    (!legacy_profile(root) || forget_legacy()) && session::clear(root).is_ok()
+    (!legacy_profile(root) || forget_legacy()) && session::clear(root, profile).is_ok()
 }
 
 const TARGET: PCWSTR = w!("VRCQ/VRChatCloud");
@@ -163,9 +175,10 @@ mod tests {
         let mut removed = false;
         let migrated = restore(
             &dir,
+            0,
             || Some(AUTH.into()),
             || {
-                assert!(session::read(&dir).unwrap().is_some());
+                assert!(session::read(&dir, 0).unwrap().is_some());
                 removed = true;
                 true
             },
@@ -175,11 +188,11 @@ mod tests {
         let bytes = fs::read(dir.join("cloud.sqlite3")).unwrap();
         assert!(bytes.starts_with(b"SQLite format 3\0"));
         assert!(!bytes.windows(AUTH.len()).any(|w| w == AUTH.as_bytes()));
-        let reload = || restore(&dir, || panic!("unexpected legacy read"), || panic!());
+        let reload = || restore(&dir, 0, || panic!("unexpected legacy read"), || panic!());
         assert_eq!(reload().as_deref(), Some(AUTH));
-        assert!(!save(&dir, "invalid;cookie"));
+        assert!(!save(&dir, 0, "invalid;cookie"));
         assert_eq!(reload().as_deref(), Some(AUTH));
-        session::write(&dir, b"invalid DPAPI blob").unwrap();
+        session::write(&dir, 0, b"invalid DPAPI blob").unwrap();
         assert!(reload().is_none());
         fs::remove_dir_all(dir).unwrap();
     }
@@ -191,11 +204,11 @@ mod tests {
         let db = rusqlite::Connection::open(dir.join("cloud.sqlite3")).unwrap();
         db.execute_batch("BEGIN IMMEDIATE").unwrap();
         let legacy = || Some(AUTH.into());
-        assert_eq!(restore(&dir, legacy, || panic!()).as_deref(), Some(AUTH));
+        assert_eq!(restore(&dir, 0, legacy, || panic!()).as_deref(), Some(AUTH));
         drop(db);
-        assert_eq!(session::read(&dir).unwrap(), None);
-        assert_eq!(restore(&dir, legacy, || true).as_deref(), Some(AUTH));
-        assert!(session::read(&dir).unwrap().is_some());
+        assert_eq!(session::read(&dir, 0).unwrap(), None);
+        assert_eq!(restore(&dir, 0, legacy, || true).as_deref(), Some(AUTH));
+        assert!(session::read(&dir, 0).unwrap().is_some());
         fs::remove_dir_all(dir).unwrap();
     }
 }

@@ -41,7 +41,6 @@ function advanced(){
    </div>
    ${toggle('mcp','MCP',c.mcp,'',mcpEndpoint(c.mcpPort))}
  </div>
- ${profileSettings()}
  ${manualLibrary()}
  ${section(t('通信モニター','Monitor'),`<div class="row">${btn('freeze',frozen?t('再開','Resume'):t('固定','Freeze'))}${btn('clear',t('消去','Clear'))}</div>`)}
  <div class="panel"><div id="stat" class="mono"></div><div id="log"></div></div>`
@@ -76,16 +75,13 @@ function settings(){
    ${toggle('pauseGimmicksWithCamera',t('VRChatのカメラ使用中は専用ギミックを一時停止','Pause gimmicks while the in-game camera is open'),config.pauseGimmicksWithCamera,'pause')}
    ${toggle('streamOutput',t('ストリーム出力','Stream output'),streamOutput(),'camera')}
  </div>
- <div class="general-links">
-   <section>
-     ${section(t('自動起動','Automatic startup'))}
-     <div class="panel">
-       ${startupRow('unity',t('Unity と同時に起動','Launch with Unity'))}
-       ${startupRow('vrchat',t('VRChat と同時に起動','Launch with VRChat'))}
-     </div>
-   </section>
-   ${vrchatLink()}
- </div>
+ <section>
+   ${section(t('自動起動','Automatic startup'))}
+   <div class="panel">
+     ${startupRow('unity',t('Unity と同時に起動','Launch with Unity'))}
+     ${startupRow('vrchat',t('VRChat と同時に起動','Launch with VRChat'))}
+   </div>
+ </section>
  ${state.installed?`<div class="panel"><div class="setting">
    ${icon('trash',24)}<h3 class="grow">${t('VRCQ をアンインストール','Uninstall VRCQ')}</h3>
    ${btn('uninstall',t('アンインストール','Uninstall'),'danger','id="uninstall" aria-haspopup="dialog"')}

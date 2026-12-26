@@ -7,5 +7,5 @@
     "rootDir": ".",
     "noEmit": true
   },
-  "include": ["tests/*.ts", "ui/*.d.ts", "ui/installer/*.d.ts"]
+  "include": ["tests/*.ts", "tools/*.ts", "ui/*.d.ts", "ui/installer/*.d.ts"]
 }

@@ -170,21 +170,16 @@ fn ipc(app: &mut Runtime, port: u16, running: &mut Vec<u16>, message: Value) -> 
             } else {
                 app.request(&message)
             };
-            let connected: Vec<_> = app
-                .engine
-                .destinations()
-                .iter()
-                .copied()
-                .filter(|id| running.contains(id))
-                .collect();
+            let connected = Some(app.engine.active_profile())
+                .filter(|id| app.engine.wants_osc() && running.contains(id));
             if message["op"] == "state" {
                 reply["data"]["runningProfiles"] = json!(running);
-                reply["data"]["connectedProfiles"] = json!(connected);
-                if let Some(id) = connected.first() {
+                reply["data"]["connectedProfiles"] = json!(Vec::from_iter(connected));
+                if let Some(id) = connected {
                     reply["data"]["sourceProfile"] = json!(id);
                 }
             } else if matches!(message["op"].as_str(), Some("settings" | "launchVrchat"))
-                && !connected.is_empty()
+                && connected.is_some()
                 && app.request(&json!({"op":"state"}))["data"]["connected"] != true
             {
                 demo_avatar(app, port);

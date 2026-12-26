@@ -35,6 +35,33 @@ fn embedded_menu_and_presets_follow_the_live_avatar_without_local_exports() {
     r.menu_file(menu_fixture());
     r.ok(json!({"op":"refresh"}));
     assert_eq!(r.state()["unity"], json!(["Lantern"]));
+    // An avatar with more artwork than the former limit of 256 fragments.
+    let mut large = doc.clone();
+    let noise: Vec<_> = (0..4u32)
+        .map(|n| {
+            let mut x = n + 1;
+            let shapes = (0..3000)
+                .map(|_| {
+                    x = x.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                    format!("h{}", x >> 8)
+                })
+                .collect::<std::string::String>();
+            use base64::{Engine as _, engine::general_purpose::STANDARD};
+            STANDARD.encode(format!(
+                "<svg xmlns='http://www.w3.org/2000/svg'><path d='M0 0{}'/></svg>",
+                &shapes[..20_000]
+            ))
+        })
+        .collect();
+    large["expressions"]["icons"]
+        .as_array_mut()
+        .unwrap()
+        .extend(noise.into_iter().map(|s| json!(s)));
+    let large = manifest_parts(large);
+    assert!(large.len() > 256, "{}", large.len());
+    discover(&mut r, AV, large);
+    assert_eq!(r.menu()["levels"][0][0]["label"], "表情");
+    assert_eq!(r.state()["unity"], json!(["Lantern"]));
     let mut updated = doc.clone();
     updated["expressions"]["menus"][0][0]["label"] = json!("変更");
     updated["manifests"] = json!([]);

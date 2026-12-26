@@ -49,8 +49,8 @@ impl Worker {
                     rt.tick();
                     let e = &mut rt.engine;
                     let delay = if e.needs_keys() {
-                        let foreground =
-                            focus.game() && startup::clients::selected(focus.pid, e.destinations());
+                        let foreground = focus.game()
+                            && startup::clients::selected(focus.pid, e.active_profile());
                         e.sample(foreground, |k| unsafe { GetAsyncKeyState(k as i32) < 0 });
                         8
                     } else if e.wants_osc() {
@@ -80,8 +80,8 @@ impl Worker {
                                 }
                             }
                         }
-                        let appearance =
-                            (op == "appearance" && done).then(|| rt.engine.appearance());
+                        let appearance = (matches!(op, "appearance" | "settings") && done)
+                            .then(|| rt.engine.appearance());
                         let _ = proxy.send_event(UiEvent::Reply {
                             id,
                             result,

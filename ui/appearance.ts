@@ -151,6 +151,7 @@ function appearancePanel(){
  const themes:[Appearance['theme'],string,SymbolName][]=[
    ['system',t('システム','System'),'contrast'],['light',t('ライト','Light'),'sun'],['dark',t('ダーク','Dark'),'moon']
  ]
+ const panels:[string,SymbolName][]=[['deck','bolt'],['friends','heart'],['wardrobe','shirt'],['worlds','globe'],['parameters','sliders'],['user','user']]
  return `<section id="appearance" class="panel">
    <div class="setting">
      <h3 id="look-theme">${t('テーマ','Theme')}</h3>
@@ -159,15 +160,32 @@ function appearancePanel(){
    ${row('palette',t('配色','Palette'),swatches)}
    ${accentControls()}
    ${row('style',t('スタイル','Style'),[
-     ['default',t('標準','Default')],['sharp',t('シャープ','Sharp')],['round',t('ラウンド','Round')]
+     ['default',t('標準','Default'),icon('cornerDefault')],['sharp',t('シャープ','Sharp'),icon('cornerSharp')],['round',t('ラウンド','Round'),icon('cornerRound')]
    ])}
    ${row('effects',t('効果','Effects'),[
-     ['none',t('なし','None')],['liquid-glass','Liquid Glass',icon('droplet')],['glass','Glass'],
-     ['mica','Mica'],['transparent',t('透明','Transparent')],['wave','Wave'],['crt','CRT']
+     ['none',t('なし','None'),icon('none')],['liquid-glass','Liquid Glass',icon('droplet')],['glass','Glass',icon('glass')],
+     ['mica','Mica',icon('layers')],['transparent',t('透明','Transparent'),icon('clear')],['wave','Wave',icon('wave')],['crt','CRT',icon('screen')]
    ])}
+ </section>
+ <section>
+   ${section(t('横に並べるパネル','Side panels'))}
+   <div class="panel"><div class="setting"><div id="sidePanels" class="choices" role="group" aria-label="${t('横に並べるパネル','Side panels')}">
+     ${panels.map(([page,symbol])=>btn('sidePanel:'+page,icon(symbol,16)+pageNames()[page]+'<span class="order"></span>')).join('')}
+   </div></div></div>
  </section>`
 }
+/** Panels open in the order they were switched on. */
+function toggleSidePanel(page:string){
+ const {panels}=state.config
+ const value=panels.includes(page)?panels.filter(name=>name!==page):[...panels,page]
+ return optimistic('config','panels',value,'panels',{value})
+}
 function paintAppearance(){
+ for(const button of document.querySelectorAll<HTMLElement>('#sidePanels button')){
+   const place=state.config.panels.indexOf(button.dataset.action!.split(':')[1])
+   button.setAttribute('aria-pressed',String(place>=0))
+   button.querySelector('.order')!.textContent=place<0?'':String(place+1)
+ }
  for(const group of document.querySelectorAll<HTMLElement>('#appearance [data-layer]')){
    const chosen=state.config.appearance[group.dataset.layer as LookKey]??''
    for(const button of group.querySelectorAll('button'))button.setAttribute('aria-pressed',String(button.value===chosen))

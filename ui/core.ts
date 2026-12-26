@@ -46,7 +46,7 @@ async function send(op:string,data:object={},message=''){
 // Keep the last snapshot intact so a rejected change can be undone without
 // reverting other controls. Clicks always use the currently displayed value.
 type EditGroup = '' | 'config' | 'camera' | 'params' | 'eyeHeight' | 'startupModes' | 'appearance' | 'profiles'
-type EditValue = Scalar | StartupMode | LookChoice
+type EditValue = Scalar | StartupMode | LookChoice | Preferences['sidebar'] | Preferences['statusPresets'] | Preferences['panels']
 interface Edit {
   group: EditGroup
   key: string
@@ -71,6 +71,8 @@ function displayState(readId=0){
     }
     if(group==='appearance'){
       state.config={...state.config,appearance:{...state.config.appearance,[key]:value}}
+    }else if(typeof value==='object'){
+      state.config={...state.config,[key]:value}
     }else if(typeof value==='string'){
       state.startupModes={...state.startupModes,[key]:value}
     }else if(group==='camera'){
@@ -148,11 +150,20 @@ function showIssue(message:string){
 }
 const dialogActions=(left:string,save:string)=>`<div class="between">${left||'<span></span>'}
  <div class="row">${btn('cancel',t('キャンセル','Cancel'),'ghost')}<button id="${save}" class="primary">${t('保存','Save')}</button></div></div>`
+const accountLinked=()=>!!state.hotReload.linked
 const setting=(key:SettingKey,value=!state.config[key])=>optimistic('config',key,value,'settings',{[key]:value})
 const btn=(a:string,text:string,cls='',extra='')=>`<button type="button" data-action="${a}" class="${cls}" ${extra}>${text}</button>`
 const section=(title:string,extra='')=>`<div class="section"><h2>${title}</h2>${extra}</div>`
 const pill=(txt:string,on=false)=>`<span class="badge ${on?'on':''}">${esc(txt)}</span>`
 const choice=(v:string|number,txt:string,selected:unknown,symbol='')=>`<option value="${esc(v)}" ${v===selected?'selected':''}>${symbol}${esc(txt)}</option>`
+/** Every option side by side, one of them pressed. */
+const picker=(name:string,title:string,options:readonly (readonly [string,string])[],value:string)=>
+ `<div class="choices picker" data-picker="${name}" role="group" aria-label="${title}">${options.map(([key,label])=>
+   btn('pick:'+name+':'+key,label,'',`aria-pressed="${key===value}"`)).join('')}</div>`
+function pressPick(name:string,value:string){
+ document.querySelectorAll(`[data-picker="${name}"] button`).forEach(b=>
+   b.setAttribute('aria-pressed',String((b as HTMLElement).dataset.action==='pick:'+name+':'+value)))
+}
 const toggle=(action:string,title:string,on:boolean,symbol:SymbolName|''='',extra='')=>`<div class="setting">
  ${symbol?icon(symbol,24):''}
  <h3 class="grow">${title}</h3>${extra}

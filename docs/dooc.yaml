@@ -1,0 +1,184 @@
+system:
+  default_lang: jpn
+  languages: [jpn]
+  accent_color: "#BA5B00"
+  files:
+    default_layout: false
+document:
+  title: VRCQ ガイド
+  url: index.md
+  icon: images/icon.svg
+  sidebar:
+    title: {jpn: VRCQ ガイド}
+  children:
+    - document:
+        title: はじめての VRCQ
+        url: start.md
+        icon: icons/start.svg
+        children:
+          - document:
+              title: インストールと更新
+              url: install.md
+              icon: icons/install.svg
+          - document:
+              title: VRChat とつなぐ
+              url: connect.md
+              icon: icons/connect.svg
+    - document:
+        title: 画面の見かた
+        url: use.md
+        icon: icons/use.svg
+        children:
+          - document:
+              title: 専用ギミック
+              url: gimmicks.md
+              icon: icons/gimmicks.svg
+          - document:
+              title: キーとマウス
+              url: keys.md
+              icon: icons/keys.svg
+          - document:
+              title: アバター
+              url: avatar.md
+              icon: icons/avatar.svg
+          - document:
+              title: Expression Menu
+              url: expressions.md
+              icon: icons/expressions.svg
+          - document:
+              title: カメラ
+              url: camera.md
+              icon: icons/camera.svg
+          - document:
+              title: 撮影計画
+              url: shots.md
+              icon: icons/shots.svg
+          - document:
+              title: パラメータ
+              url: parameters.md
+              icon: icons/parameters.svg
+    - document:
+        title: VRChat と連携する
+        url: account.md
+        icon: icons/account.svg
+        children:
+          - document:
+              title: 着替え
+              url: wardrobe.md
+              icon: icons/wardrobe.svg
+          - document:
+              title: フレンド
+              url: friends.md
+              icon: icons/friends.svg
+          - document:
+              title: ワールド
+              url: worlds.md
+              icon: icons/worlds.svg
+          - document:
+              title: ホットリロード
+              url: hot-reload.md
+              icon: icons/hot-reload.svg
+    - document:
+        title: 設定
+        url: settings.md
+        icon: icons/settings.svg
+        children:
+          - document:
+              title: 外観
+              url: appearance.md
+              icon: icons/appearance.svg
+          - document:
+              title: 自動起動
+              url: autostart.md
+              icon: icons/autostart.svg
+          - document:
+              title: 複数の VRChat
+              url: profiles.md
+              icon: icons/profiles.svg
+    - document:
+        title: 困ったとき
+        url: troubleshooting.md
+        icon: icons/troubleshooting.svg
+    - document:
+        title: プライバシーと安全
+        url: privacy.md
+        icon: icons/privacy.svg
+    - document:
+        title: ギミックを作る人へ
+        url: creators.md
+        icon: icons/creators.svg
+        children:
+          - document:
+              title: 設定ファイルの書き方
+              url: Manifest.md
+              icon: icons/Manifest.svg
+          - document:
+              title: 設定ファイルの仕様
+              url: manifest-spec.md
+              icon: icons/manifest-spec.svg
+          - document:
+              title: VRCQ for Unity
+              url: unity.md
+              icon: icons/unity.svg
+          - document:
+              title: アバターに組み込む
+              url: embed.md
+              icon: icons/embed.svg
+    - document:
+        title: MCP で操作する
+        url: MCP.md
+        icon: icons/MCP.svg
+        children:
+          - document:
+              title: MCP ツール一覧
+              url: mcp-tools.md
+              icon: icons/mcp-tools.svg
+          - document:
+              title: 状態ストリームと HTTP
+              url: mcp-stream.md
+              icon: icons/mcp-stream.svg
+          - document:
+              title: 撮影計画の JSON
+              url: Studio.md
+              icon: icons/Studio.svg
+          - document:
+              title: 新しいモーション
+              url: animation.md
+              icon: icons/animation.svg
+    - document:
+        title: 仕様
+        url: reference.md
+        icon: icons/reference.svg
+        children:
+          - document:
+              title: しくみ
+              url: architecture.md
+              icon: icons/architecture.svg
+          - document:
+              title: OSC と OSCQuery
+              url: osc.md
+              icon: icons/osc.svg
+          - document:
+              title: ファイルと保存場所
+              url: files.md
+              icon: icons/files.svg
+          - document:
+              title: 上限の一覧
+              url: limits.md
+              icon: icons/limits.svg
+          - document:
+              title: 更新と署名
+              url: updates.md
+              icon: icons/updates.svg
+    - document:
+        title: 開発
+        url: development.md
+        icon: icons/development.svg
+    - document:
+        title: 用語集
+        url: glossary.md
+        icon: icons/glossary.svg
+    - document:
+        title: English
+        url: en/dooc.yaml
+        icon: icons/worlds.svg

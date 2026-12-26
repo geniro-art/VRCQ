@@ -1,9 +1,8 @@
-// The title bar and the offline view reflect the same saved set of destinations.
-let pendingLinks:number[]|null=null
+// The one VRChat client this window controls, at the bottom of the sidebar and
+// in the offline view. Starting another one switches the window to it.
+let pendingLink:{id:number;osc:boolean}|null=null
 const launching=new Set<number>()
-function requestedLinks(){
- return pendingLinks??(state.config.osc?state.config.oscTargets:[])
-}
+const requestedLink=()=>pendingLink??{id:state.config.activeProfile,osc:state.config.osc}
 function clientRunning(id:number){
  return (state.runningProfiles??state.connectedProfiles).includes(id)||state.connectedProfiles.includes(id)
 }
@@ -21,117 +20,131 @@ function linkLabel(p:LaunchProfile){
  return (p.name?p.name+' · ':'')+'VRChat #'+p.id
 }
 function paintLinks(group:HTMLElement){
- const {launchProfiles:profiles}=state.config
- const many=profiles.length>1, wanted=requestedLinks()
- const key=JSON.stringify([lang,profiles])
- const view=JSON.stringify([key,wanted,state.connectedProfiles,state.runningProfiles,state.startingProfiles,state.loadingProfiles,[...launching]])
+ const {id:active,osc}=requestedLink(),side=group.id==='connection'
+ const p=state.config.launchProfiles.find(p=>p.id===active)!
+ const connected=osc&&state.connectedProfiles.includes(active)
+ const up=clientRunning(active),step=clientPhase(active)
+ const view=JSON.stringify([lang,p,osc,connected,up,step])
  if(group.dataset.view===view)return
  group.dataset.view=view
+ const key=JSON.stringify([lang,p])
  if(group.dataset.key!==key){
    group.dataset.key=key
-   group.classList.toggle('multiple',many)
-   const rail=$('#link').innerHTML
-   if(group.id!=='connection'){
-     group.innerHTML='<div class="brand">'+$('#caption').innerHTML+'</div>'+
-       (many?'<span class="trunk"></span>':btn('connection',rail,'chain','role="switch"'))+'<div class="destinations"></div>'
-   }
-   const image=$('#vrcImage').innerHTML
-   group.querySelector('.destinations')!.innerHTML=profiles.map(p=>
-     '<div class="branch" data-client="'+p.id+'">'+
-     (many&&group.id!=='connection'?btn('route:'+p.id,rail,'chain','role="switch"'):'')+
-     btn('client:'+p.id,image+(p.name?'<span>'+esc(p.name)+'</span>':''),'client-icon')+'</div>'
-   ).join('')
+   const chain=btn('connection',$('#chain').innerHTML,'chain','role="switch"')
+   const mark=btn('linkMenu',$('#vrcImage').innerHTML+(side||p.name?`<span>${esc(p.name||'VRChat')}</span>`:'')+icon('down',14),'client-icon','popovertarget="linkMenu" aria-haspopup="menu"')
+   const focused=group.contains(document.activeElement)?(document.activeElement as HTMLElement).dataset.action:undefined
+   if(side)group.querySelector('.destinations')!.innerHTML=mark+chain
+   else group.innerHTML=`<div class="brand">${$('#caption').innerHTML}</div>${chain}<div class="destinations">${mark}</div>`
+   if(focused)group.querySelector<HTMLElement>(`[data-action="${focused}"]`)?.focus()
  }
- const all=group.querySelector<HTMLButtonElement>(':scope > .chain')
- const full=wanted.length===profiles.length
- const active=wanted.some(id=>state.connectedProfiles.includes(id))
- const phase=!wanted.length?'off':active?'connected':'waiting'
- group.dataset.status=phase
- if(all){
-   all.dataset.status=phase
-   all.setAttribute('aria-label',many?t('すべての接続','All connections'):t('VRChat に接続','Connect to VRChat'))
-   all.setAttribute('aria-checked',String(full))
-   all.classList.toggle('partial',!full&&wanted.length>0)
+ const status=!osc?'off':connected?'connected':'waiting'
+ group.dataset.status=status
+ const chain=group.querySelector<HTMLButtonElement>('.chain')!
+ chain.dataset.status=status
+ chain.title=osc?t('切断','Disconnect'):t('接続','Connect')
+ chain.setAttribute('aria-label',t('VRChat に接続','Connect to VRChat'))
+ chain.setAttribute('aria-checked',String(osc))
+ if(side){
+   const el=$('#connectionStatus'),text=gameStatus()
+   if(el.textContent!==text)el.textContent=text
  }
- if(group.id==='connection'){
-   const status=$('#connectionStatus')
-   const busy=wanted.map(clientPhase).find(Boolean)
-   const text=many?state.connectedProfiles.length+' / '+profiles.length:
-     phase==='off'?t('オフ','Off'):busy?phaseLabel(busy):active?t('接続中','Connected'):t('接続待ち','Waiting for VRChat')
-   if(status.textContent!==text)status.textContent=text
+ const mark=group.querySelector<HTMLButtonElement>('.client-icon')!
+ mark.classList.toggle('inactive',!up)
+ if((mark.dataset.phase??'')!==step){
+   const image=mark.querySelector('i')!
+   image.querySelector('svg')?.remove()
+   if(step)image.insertAdjacentHTML('beforeend',$('#vrcLoading').innerHTML)
+   mark.dataset.phase=step
  }
- group.querySelectorAll<HTMLElement>('.branch').forEach((branch,i)=>{
-   const p=profiles[i], on=wanted.includes(p.id)
-   const up=clientRunning(p.id), step=clientPhase(p.id)
-   const connected=on&&state.connectedProfiles.includes(p.id)
-   const status=!on?'off':connected?'connected':'waiting'
-   branch.dataset.status=status
-   const label=linkLabel(p)
-   const link=branch.querySelector<HTMLButtonElement>('.chain')
-   if(link){
-     link.dataset.status=status
-     link.setAttribute('aria-checked',String(on))
-     link.setAttribute('aria-label',t('{0} に接続','{0} connection',label))
-     link.title=label
-   }
-   const mark=branch.querySelector<HTMLButtonElement>('.client-icon')!
-   mark.classList.toggle('inactive',!up)
-   mark.disabled=step==='starting'&&!up
-   if((mark.dataset.phase??'')!==step){
-     const image=mark.querySelector('i')!
-     image.querySelector('svg')?.remove()
-     if(step)image.insertAdjacentHTML('beforeend',$('#vrcLoading').innerHTML)
-     mark.dataset.phase=step
-   }
-   mark.title=(step?phaseLabel(step)+' · ':'')+(mark.disabled?label:
-     !up?t('起動','Launch')+' · '+label:(on?t('切断','Disconnect'):t('接続','Connect'))+' · '+label)
-   mark.setAttribute('aria-label',mark.title)
-   if(up)mark.setAttribute('aria-pressed',String(on))
-   else mark.removeAttribute('aria-pressed')
- })
+ mark.title=(step?phaseLabel(step)+' · ':'')+linkLabel(p)
+ mark.setAttribute('aria-label',mark.title)
 }
-function paintConnection(){
- const group=$('#connection')
- if(!state.window&&$('#titlebar').contains(group))$('header').prepend(group)
- paintLinks(group)
- if($('#welcome'))paintLinks($('#welcome'))
+function gameStatus(){
+ const {id,osc}=requestedLink(),busy=osc&&clientPhase(id)
+ return !osc?t('オフ','Off'):busy?phaseLabel(busy):state.connectedProfiles.includes(id)?t('接続中','Connected'):t('接続待ち','Waiting for VRChat')
 }
-document.querySelector<HTMLElement>('#connection .destinations')!.onwheel=e=>{
- const strip=e.currentTarget as HTMLElement
- if(!e.deltaY||strip.scrollWidth<=strip.clientWidth)return
+
+/** The game on the connection page. Its one button starts, connects or disconnects it. */
+function gameLink(){
+ const {id,osc}=requestedLink(),step=clientPhase(id),up=clientRunning(id)
+ const [symbol,name]:[SymbolName,string]=!up&&!step?['play',t('起動','Launch')]:osc?['unlink',t('切断','Disconnect')]:['link',t('接続','Connect')]
+ return linkRow($('#vrcImage').innerHTML,t('ゲーム','Game'),gameStatus(),linkTool('client:'+id,symbol,name,!up&&step&&osc?'disabled':''))
+}
+const linkRow=(image:string,name:string,status:string,tools:string)=>
+ `<div class="setting link-row"><i>${image}</i><div class="grow"><h3>${name}</h3><small>${status}</small></div>${tools}</div>`
+const linkTool=(action:string,symbol:SymbolName,name:string,extra='')=>btn(action,icon(symbol,17),'tool',`title="${name}" aria-label="${name}" ${extra}`)
+
+// Both VRChat marks open the same menu. It only handles profiles.
+function linkMenu(){
+ const {id}=requestedLink(),profiles=state.config.launchProfiles
+ const edit=t('編集','Edit'),open=t('別ウィンドウで開く','Open in new window')
+ const tool=(action:string,symbol:SymbolName,name:string)=>btn(action,icon(symbol,15),'tool',`role="menuitem" title="${name}" aria-label="${name}"`)
+ return `<div role="group" aria-label="${t('VRChat 起動プロフィール','VRChat launch profiles')}">${profiles.map(p=>
+   `<div class="profile-row">${btn('useProfile:'+p.id,`${p.id===id?icon('check',15):'<i></i>'}<span class="grow">${esc(p.name||'VRChat')}</span><small>#${p.id}</small>`,'',
+     `role="menuitemradio" aria-checked="${p.id===id}"`)}${
+     state.window?tool('newWindow:'+p.id,'external',open+' #'+p.id):''}${tool('launchEdit:'+p.id,'edit',edit+' #'+p.id)}</div>`).join('')}${
+   btn('launchEdit',icon('add',15)+t('プロフィールを追加','Add profile'),'',`role="menuitem" ${profiles.length>=32?'disabled':''}`)}</div>`
+}
+function paintLinkMenu(){
+ const menu=$('#linkMenu')
+ if(!menu.matches(':popover-open'))return
+ const html=linkMenu()
+ if(menu.dataset.version===html)return
+ const focused=menu.contains(document.activeElement)?(document.activeElement as HTMLElement).dataset.action:undefined
+ fill(menu,html)
+ if(focused)menu.querySelector<HTMLElement>(`[data-action="${focused}"]`)?.focus()
+}
+/** The browser opens the menu after this click. */
+function placeLinkMenu(b:HTMLElement){
+ const box=b.getBoundingClientRect(),menu=$('#linkMenu'),side=!!b.closest('#connection')
+ const width=Math.min(250,innerWidth-16),left=side?box.left+6:box.left+box.width/2-width/2
+ fill(menu,linkMenu())
+ menu.style.width=width+'px'
+ menu.style.left=Math.max(8,Math.min(left,innerWidth-width-8))+'px'
+ menu.style.top=side?'auto':box.bottom+6+'px'
+ menu.style.bottom=side?innerHeight-box.top+6+'px':'auto'
+}
+$('#linkMenu').addEventListener('click',e=>{
+ if((e.target as Element).closest('button'))$('#linkMenu').hidePopover()
+})
+$('#linkMenu').onkeydown=e=>{
+ if(e.key!=='ArrowDown'&&e.key!=='ArrowUp')return
  e.preventDefault()
- strip.scrollLeft+=e.deltaY
+ const items=[...$('#linkMenu').querySelectorAll<HTMLButtonElement>('button:enabled')]
+ const at=items.indexOf(document.activeElement as HTMLButtonElement)
+ items[(at+(e.key==='ArrowDown'?1:at<0?0:-1)+items.length)%items.length]?.focus()
 }
-async function selectLinks(next:number[]){
- pendingLinks=next
+addEventListener('resize',()=>{if($('#linkMenu').matches(':popover-open'))$('#linkMenu').hidePopover()})
+function paintConnection(){
+ paintLinks($('#connection'))
+ if($('#welcome'))paintLinks($('#welcome'))
+ paintLinkMenu()
+}
+async function selectLink(id:number,osc:boolean){
+ const next=pendingLink={id,osc}
  paintConnection()
  try{
-   await rpc('settings',next.length?{osc:true,oscTargets:next}:{osc:false})
+   await rpc('settings',{osc,activeProfile:id})
    await poll()
  }finally{
-   if(pendingLinks===next){
-     pendingLinks=null
+   if(pendingLink===next){
+     pendingLink=null
      paintConnection()
    }
  }
 }
-function toggleLink(id?:number){
- const wanted=requestedLinks()
- if(id===undefined){
-   const ids=state.config.launchProfiles.map(p=>p.id)
-   return selectLinks(wanted.length===ids.length?[]:ids)
- }
- return selectLinks(wanted.includes(id)?wanted.filter(v=>v!==id):[...wanted,id])
+function toggleLink(){
+ const {id,osc}=requestedLink()
+ return selectLink(id,!osc)
 }
 async function clientClick(id:number){
- if(clientRunning(id))return toggleLink(id)
- if(launching.has(id))return
+ const current=requestedLink()
+ if(clientRunning(id)||clientPhase(id))return selectLink(id,id===current.id?!current.osc:true)
  launching.add(id)
  paintConnection()
  try{
    await rpc('launchVrchat',{profile:id})
-   if(!requestedLinks().includes(id))await toggleLink(id)
-   else await poll()
+   await selectLink(id,true)
  }catch(e){
    if(errorText(e)==='VRChat launcher not found')throw Error(t('VRChat の launch.exe が見つかりません','VRChat launch.exe was not found'))
    throw e

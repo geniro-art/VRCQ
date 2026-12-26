@@ -190,17 +190,17 @@ fn saved_session_survives_restart_until_unlinked_or_expired() {
     assert_eq!(hot.session.as_deref(), Some("dummy-session"));
     assert!(hot.watch.is_none() && hot.job.is_none());
     hot.account(&unlink, &e).unwrap();
-    assert!(windows::load(&dir).is_none());
+    assert!(windows::load(&dir, 0).is_none());
     hot.transient = true;
     hot.accept(approved(), &mut e, Instant::now());
     assert_eq!(hot.state(&e)["transient"], true);
-    assert!(windows::load(&dir).is_none());
+    assert!(windows::load(&dir, 0).is_none());
     hot.account(&unlink, &e).unwrap();
     hot.accept(approved(), &mut e, Instant::now());
-    assert!(windows::load(&dir).is_some());
+    assert!(windows::load(&dir, 0).is_some());
     hot.accept(Err(Error::Session), &mut e, Instant::now());
     assert_eq!(hot.state(&e)["status"], "expired");
-    assert!(windows::load(&dir).is_none());
+    assert!(windows::load(&dir, 0).is_none());
     fs::remove_dir_all(dir).unwrap();
 }
 
@@ -467,4 +467,29 @@ fn idle_hour_and_pipeline_outage_use_different_check_intervals() {
             .is_none()
     );
     assert!(hot.advance(&mut e, end + POLL).is_some());
+}
+
+#[test]
+fn each_profile_has_its_own_session() {
+    let mut hot = HotReload::default();
+    hot.switch(0, || Some("saved-a".into()));
+    assert_eq!(hot.linked_profiles(), [0]);
+    hot.switch(2, || None);
+    assert!(hot.session.is_none());
+    // A sign-in that was still open belongs to the profile left behind.
+    hot.signing_in = true;
+    hot.sign_in(SignIn::Cookie("for-b".into()));
+    hot.switch(0, || Some("saved-a".into()));
+    assert!(!hot.signing_in && hot.candidate.is_none() && !hot.transient);
+    hot.switch(2, || None);
+    hot.session = Some("unsaved-b".into());
+    hot.transient = true;
+    hot.error = Some(Error::Limited(60));
+    hot.retry_after = Some(Instant::now());
+    hot.switch(0, || Some("saved-a".into()));
+    assert_eq!(hot.session.as_deref(), Some("saved-a"));
+    assert!(!hot.transient && hot.limited().is_some());
+    hot.switch(2, || panic!("kept in memory"));
+    assert_eq!(hot.session.as_deref(), Some("unsaved-b"));
+    assert!(hot.transient);
 }

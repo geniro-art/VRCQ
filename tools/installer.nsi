@@ -80,9 +80,10 @@ Section "VRCQ"
   File "${SOURCE}/Start.txt"
   File "${SOURCE}/LICENSE.txt"
   File "${SOURCE}/ThirdPartyNotices.txt"
-  SetOutPath "$INSTDIR\docs"
-  File "${SOURCE}/docs/MCP.md"
-  File "${SOURCE}/docs/Studio.md"
+  ; Versions up to 0.0.10 installed these pages. The guide replaces them.
+  Delete "$INSTDIR\docs\MCP.md"
+  Delete "$INSTDIR\docs\Studio.md"
+  RMDir "$INSTDIR\docs"
   SetOverwrite off
   ; Product manifests go here. VRCQ ships none.
   CreateDirectory "$INSTDIR\Manifests"
@@ -192,9 +193,6 @@ Section "Uninstall"
   Delete "$INSTDIR\Start.txt"
   Delete "$INSTDIR\LICENSE.txt"
   Delete "$INSTDIR\ThirdPartyNotices.txt"
-  Delete "$INSTDIR\docs\MCP.md"
-  Delete "$INSTDIR\docs\Studio.md"
-  RMDir "$INSTDIR\docs"
   Delete "$INSTDIR\Uninstall.exe"
   ; Keep added profiles, examples and per-user settings.
   RMDir "$INSTDIR\Manifests"

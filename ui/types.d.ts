@@ -52,11 +52,14 @@ interface Preferences {
   focusKey: string
   input: boolean
   osc: boolean
-  oscTargets: number[]
+  activeProfile: number
+  panels: string[]
   launchProfiles: LaunchProfile[]
   streamOutput: boolean
   pauseGimmicksWithCamera: boolean
   cameraPreview: {edge:number;fps:number}
+  statusPresets: {status:string;message:string}[]
+  sidebar: {collapsed:boolean;width:number;folded:string[]}
   mcp: boolean
   hotReload: boolean
   appearance: Appearance
@@ -109,6 +112,69 @@ interface ExpressionMenu {
   levels:ExpressionItem[][]
   icons?:Record<number,string>
 }
+interface CloudAvatar {
+  id:string
+  name:string|null
+  author:string|null
+  public:boolean
+  image:string|null
+  platforms:string[]
+  rating:string|null
+}
+interface CloudFriend {
+  id:string
+  name:string|null
+  status:string|null
+  message:string|null
+  image:string|null
+  // Empty for private worlds. Then place says why.
+  location:string
+  place:string
+}
+interface CloudNotification {
+  id:string
+  type:string|null
+  user:string|null
+  name:string|null
+  message:string|null
+  at:string|null
+  location:string|null
+  world:string|null
+}
+interface CloudWorld {
+  id:string
+  name:string|null
+  author:string|null
+  image:string|null
+  occupants:number|null
+  capacity:number|null
+}
+interface CloudLists {
+  // null until the first reply from VRChat
+  mine?:CloudAvatar[]|null
+  favorites?:CloudAvatar[]|null
+  me?:{id:string;name:string;status:string;message:string|null;location:string;bio?:string|null;pronouns?:string|null;image?:string|null
+    avatarName?:string|null;trust?:string;plus?:boolean;adult?:boolean;languages?:string[]
+    joined?:string|null;login?:string|null;platform?:string|null
+    friends?:number|null;online?:number|null;active?:number|null
+    badges?:string[];pastNames?:string[];links?:string[];history?:string[]}|null
+  friends?:CloudFriend[]|null
+  notifications?:CloudNotification[]|null
+  recent?:CloudWorld[]|null
+  saved?:CloudWorld[]|null
+}
+interface CloudState {
+  count:number
+  revision:number
+  page?:string
+  error?:string|null
+  acting?:boolean
+  loading?:boolean
+  outcome?:{number:number;action:string;error:string|null}|null
+  // Absent when the panel already shows this revision.
+  lists?:CloudLists
+  worlds?:Record<string,string>
+}
 interface UiState {
   config: Preferences
   generation: number
@@ -144,7 +210,8 @@ interface UiState {
   camera?: Record<string, CameraControl>
   timeline: Timeline
   window?: {pinned: boolean; maximized: boolean; backdrop?: boolean; focusBlocked?: boolean}
-  hotReload: {status: string; signingIn?: boolean; qrWait?: number; code?: string | null; qr?: {size: number; path: string} | null; version?: number; linked?: boolean; transient?: boolean}
+  cloud?: CloudState | null
+  hotReload: {status: string; profiles?: number[]; signingIn?: boolean; qrWait?: number; code?: string | null; qr?: {size: number; path: string} | null; version?: number; linked?: boolean; transient?: boolean}
   simulation: boolean
   startupModes: Record<'unity'|'vrchat', StartupMode>
   unity: string[]

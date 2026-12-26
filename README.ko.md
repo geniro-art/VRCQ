@@ -20,18 +20,38 @@ VRChat Inc.와 관계없는 비공식 도구입니다.
 
 ## 스크린샷
 
-| 아바타 | 카메라 | Expression Menu ([VRCQ for Unity](https://geniro-art.github.io/vrcq-for-unity/) 필요) | 기믹 |
-| --- | --- | --- | --- |
-| ![아바타](docs/images/avatar-en.png) | ![카메라](docs/images/camera-en.png) | ![Expression Menu](docs/images/expressions-en.png) | ![기믹](docs/images/deck-en.png) |
-| 이동, 손 조작, 키 변경, 채팅 전송을 할 수 있습니다. | 데스크톱에서 VRChat 카메라를 조작하고 촬영합니다. | Expression Menu를 목록으로 엽니다. | 지원 아바타의 기믹을 버튼, 키, 마우스로 조작합니다. |
+| **조작** | **카메라** |
+| --- | --- |
+| ![조작](docs/en/themes/dark/images/ui/avatar.webp) | ![카메라](docs/en/themes/dark/images/ui/camera.webp) |
+| 이동, 손 조작, 키 변경, 채팅 전송을 할 수 있습니다. | VRChat 카메라를 데스크톱에서 조작하고 촬영할 수 있습니다. |
+| **Expression** | **기믹** |
+| ![Expression](docs/en/themes/dark/images/ui/expressions.webp) | ![기믹](docs/en/themes/dark/images/ui/deck.webp) |
+| Expression Menu를 목록으로 엽니다. [VRCQ for Unity](https://geniro-art.github.io/vrcq-for-unity/)가 필요합니다. | 지원 아바타의 기믹을 버튼, 키, 마우스로 조작할 수 있습니다. |
+| **옷장** | **친구** |
+| ![옷장](docs/en/themes/dark/images/ui/wardrobe.webp) | ![친구](docs/en/themes/dark/images/ui/friends.webp) |
+| 내 아바타나 즐겨찾기로 갈아입을 수 있습니다. | 온라인 친구를 보고 초대에 답하거나 참가할 수 있습니다. |
 
 ## 기능
 
-| 탭 | 내용 |
+| 페이지 | 내용 |
 | --- | --- |
-| 기믹 | VRCQ 매니페스트가 포함된 아바타의 기믹을 조작 |
-| 아바타 | 이동, 손, 키, 채팅, 트래커를 조작 |
-| Expression Menu | Expression Menu를 데스크톱에서 조작. [VRCQ for Unity](https://geniro-art.github.io/vrcq-for-unity/)로 빌드한 아바타가 필요 |
-| 카메라 | VRChat 카메라 미리보기, 조정, 촬영 |
-| 파라미터 | 아바타의 OSC 파라미터를 표시하고 변경 |
-| 설정 | 언어, 키 할당, 모양, 자동 실행, 연결을 변경 |
+| 기믹 | VRCQ 매니페스트가 있는 아바타의 기믹을 조작 |
+| 조작 | 이동, 손, 키, 채팅, 트래커를 조작 |
+| 옷장 \* | 내 아바타나 즐겨찾기로 변경 |
+| Expression | Expression Menu를 데스크톱에서 조작. [VRCQ for Unity](https://geniro-art.github.io/vrcq-for-unity/)로 빌드한 아바타가 필요 |
+| 파라미터 | 아바타의 OSC 파라미터를 표시·변경 |
+| 카메라 | VRChat 카메라 영상 표시, 조정, 촬영 |
+| 사용자 \* | 상태, 상태 메시지, 소개를 변경 |
+| 친구 \* | 온라인 친구 표시, 초대에 답장, 초대 보내기 |
+| 월드 \* | 최근 월드나 즐겨찾기의 인스턴스를 생성 |
+| 설정 | 언어, 키 할당, 모양, 자동 시작을 변경 |
+| 연결 | 게임 연결, VRChat 로그인, 업데이트한 아바타 다시 불러오기 |
+| 프로필 | 왼쪽 아래에서 VRChat 실행 프로필을 전환. 설정은 프로필마다 저장 |
+
+\* ‘연결’에서 VRChat 로그인이 필요합니다.
+
+## 가이드
+
+**[가이드 읽기 (영어)](docs/en/index.md)**
+
+시작 방법부터 매니페스트와 MCP 사양까지 설명합니다.

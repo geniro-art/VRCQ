@@ -18,7 +18,7 @@ pub const PREFIX: &str = "/avatar/parameters/";
 pub(crate) const MANIFEST_PREFIX: &str = "VRCQ_M1_";
 /// Profiles a product adds by itself, independent of the avatar's own manifest.
 pub(crate) const PRODUCT_PREFIX: &str = "VRCQ_P1_";
-pub(crate) const MAX_MANIFEST_PARTS: usize = 256;
+pub(crate) const MAX_MANIFEST_PARTS: usize = 8192;
 pub const MAX_FILE: u64 = 512 * 1024;
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -45,6 +45,35 @@ impl Default for CameraPreview {
     fn default() -> Self {
         Self { edge: 640, fps: 10 }
     }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct Sidebar {
+    pub collapsed: bool,
+    pub width: u16,
+    /// Branches the user closed. They stay as left when pages change.
+    pub folded: Vec<String>,
+}
+impl Default for Sidebar {
+    fn default() -> Self {
+        Self {
+            collapsed: false,
+            width: 168,
+            folded: vec![],
+        }
+    }
+}
+
+/// A status color and message the user keeps to switch to later.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StatusPreset {
+    pub status: String,
+    pub message: String,
+}
+impl StatusPreset {
+    pub const COLORS: [&str; 4] = ["join me", "active", "ask me", "busy"];
 }
 
 /// Local launch preferences only. Neither names nor imported manifests can
@@ -87,14 +116,26 @@ pub struct Config {
     pub osc: bool,
     #[serde(rename = "launchProfiles")]
     pub launch_profiles: Vec<LaunchProfile>,
-    #[serde(rename = "oscTargets")]
-    pub osc_targets: Vec<u16>,
+    /// A window controls one VRChat client at a time.
+    #[serde(rename = "activeProfile")]
+    pub active_profile: u16,
+    /// Settings of the other profiles. The fields here belong to the active one.
+    #[serde(rename = "profileSettings", skip_serializing_if = "BTreeMap::is_empty")]
+    profile_settings: BTreeMap<u16, serde_json::Map<String, Value>>,
+    // Older settings could control several clients at once.
+    #[serde(rename = "oscTargets", skip_serializing)]
+    legacy_targets: Option<Vec<u16>>,
     #[serde(rename = "streamOutput")]
     pub stream_output: bool,
     #[serde(rename = "pauseGimmicksWithCamera")]
     pub pause_gimmicks_with_camera: bool,
     #[serde(rename = "cameraPreview")]
     pub camera_preview: CameraPreview,
+    pub sidebar: Sidebar,
+    /// Pages a wide window shows beside the open one, in order.
+    pub panels: Vec<String>,
+    #[serde(rename = "statusPresets")]
+    pub status_presets: Vec<StatusPreset>,
     #[serde(rename = "hotReload")]
     pub hot_reload: bool,
     pub mcp: bool,
@@ -131,10 +172,15 @@ impl Default for Config {
             key_overrides: BTreeMap::new(),
             osc: true,
             launch_profiles: vec![LaunchProfile::default()],
-            osc_targets: vec![0],
+            active_profile: 0,
+            profile_settings: BTreeMap::new(),
+            legacy_targets: None,
             stream_output: true,
             pause_gimmicks_with_camera: true,
             camera_preview: CameraPreview::default(),
+            sidebar: Sidebar::default(),
+            panels: Self::PANELS.map(String::from).to_vec(),
+            status_presets: vec![],
             hot_reload: false,
             mcp: false,
             mcp_port: 9231,
@@ -168,6 +214,15 @@ pub struct Active {
     pub sidestep: Option<Sidestep>,
 }
 impl Config {
+    /// Keep in sync with `sidePages` in ui/app.ts.
+    const PANELS: [&str; 6] = [
+        "deck",
+        "friends",
+        "wardrobe",
+        "worlds",
+        "parameters",
+        "user",
+    ];
     /// Keep in sync with `Locale` in ui/types.d.ts.
     pub const LANGUAGES: [&str; 6] = ["ja", "en", "ko", "zh", "es", "pt"];
 
@@ -204,6 +259,9 @@ impl Config {
                 ThemeMode::Light
             };
         }
+        if let Some(first) = s.legacy_targets.take().and_then(|ids| ids.first().copied()) {
+            s.active_profile = first;
+        }
         s.check()?;
         Ok(s)
     }
@@ -221,8 +279,16 @@ impl Config {
         {
             return Err("Invalid or duplicate VRChat profile".into());
         }
-        if self.osc_targets.is_empty() || self.osc_targets.iter().any(|id| !ids.remove(id)) {
-            return Err("Unknown or duplicate VRChat destination".into());
+        if !ids.contains(&self.active_profile) {
+            return Err("Unknown VRChat profile".into());
+        }
+        let mut panels = HashSet::new();
+        if self
+            .panels
+            .iter()
+            .any(|name| !Self::PANELS.contains(&name.as_str()) || !panels.insert(name))
+        {
+            return Err("Unknown or duplicate panel".into());
         }
         if self.port != 0
             && self.launch_profiles.iter().any(|p| {
@@ -236,6 +302,24 @@ impl Config {
             || !matches!(self.camera_preview.fps, 5 | 10 | 15 | 30)
         {
             return Err("Unsupported preview size or frame rate".into());
+        }
+        if !(140..=320).contains(&self.sidebar.width)
+            || self.sidebar.folded.len() > 2
+            || self
+                .sidebar
+                .folded
+                .iter()
+                .any(|name| !matches!(name.as_str(), "avatars" | "settings"))
+        {
+            return Err("Unsupported sidebar layout".into());
+        }
+        if self.status_presets.len() > 24
+            || self.status_presets.iter().any(|preset| {
+                !StatusPreset::COLORS.contains(&preset.status.as_str())
+                    || preset.message.chars().count() > 32
+            })
+        {
+            return Err("Invalid status preset".into());
         }
         let accent = &self.appearance.accent;
         let valid_hex = accent
@@ -268,6 +352,78 @@ impl Config {
         }
         Ok(())
     }
+    /// Everything a profile keeps for itself. The rest exists once per window:
+    /// language, sidebar, ports, MCP, the window shortcut and automatic startup.
+    const OWN: [&str; 11] = [
+        "library",
+        "keyOverrides",
+        "streamOutput",
+        "pauseGimmicksWithCamera",
+        "cameraPreview",
+        "panels",
+        "statusPresets",
+        "hotReload",
+        "input",
+        "presets",
+        "appearance",
+    ];
+
+    /// Stores the settings of the profile in use and brings back those of `id`.
+    /// A profile used for the first time starts from the current settings.
+    pub fn activate(&mut self, id: u16) -> Res<()> {
+        if id == self.active_profile {
+            return Ok(());
+        }
+        let mut others = std::mem::take(&mut self.profile_settings);
+        let Value::Object(mut all) = serde_json::to_value(&*self).map_err(|e| e.to_string())?
+        else {
+            return Err("Invalid settings".into());
+        };
+        let own = Self::OWN
+            .iter()
+            .filter_map(|key| Some(((*key).to_owned(), all.get(*key)?.clone())))
+            .collect();
+        others.insert(self.active_profile, own);
+        if let Some(saved) = others.remove(&id) {
+            // A field missing here had its default value.
+            for key in Self::OWN {
+                all.remove(key);
+            }
+            all.extend(saved);
+        }
+        *self = serde_json::from_value(Value::Object(all)).map_err(|e| e.to_string())?;
+        self.active_profile = id;
+        self.profile_settings = others;
+        Ok(())
+    }
+
+    /// Replaces the launch profiles. One that only changed its number keeps its
+    /// settings, and those of a removed one are dropped.
+    pub fn set_profiles(&mut self, next: Vec<LaunchProfile>) -> Res<()> {
+        let gone = |a: &[LaunchProfile], b: &[LaunchProfile]| -> Vec<u16> {
+            let missing = |p: &&LaunchProfile| !b.iter().any(|q| q.id == p.id);
+            a.iter().filter(missing).map(|p| p.id).collect()
+        };
+        let removed = gone(&self.launch_profiles, &next);
+        let added = gone(&next, &self.launch_profiles);
+        let renumbered = self.launch_profiles.len() == next.len();
+        self.launch_profiles = next;
+        if let ([old], [new], true) = (&removed[..], &added[..], renumbered) {
+            if self.active_profile == *old {
+                self.active_profile = *new;
+            } else if let Some(own) = self.profile_settings.remove(old) {
+                self.profile_settings.insert(*new, own);
+            }
+        } else if removed.contains(&self.active_profile)
+            && let Some(first) = self.launch_profiles.first().map(|p| p.id)
+        {
+            self.activate(first)?;
+            self.osc = false;
+        }
+        self.profile_settings.retain(|id, _| !removed.contains(id));
+        Ok(())
+    }
+
     pub fn save(&self, root: &Path) -> Res<()> {
         self.check()?;
         write_json(root, "settings.json", self, MAX_FILE * 4)

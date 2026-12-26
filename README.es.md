@@ -20,18 +20,38 @@ Ejecuta el instalador y abre VRCQ desde el menú Inicio. En VRChat, activa **Opt
 
 ## Capturas de pantalla
 
-| Avatar | Cámara | Expression Menu (requiere [VRCQ for Unity](https://geniro-art.github.io/vrcq-for-unity/)) | Gimmicks |
-| --- | --- | --- | --- |
-| ![Avatar](docs/images/avatar-en.png) | ![Cámara](docs/images/camera-en.png) | ![Expression Menu](docs/images/expressions-en.png) | ![Gimmicks](docs/images/deck-en.png) |
-| Muévete, usa las manos, cambia la altura y envía mensajes de chat. | Ajusta la cámara de VRChat y toma fotos desde el escritorio. | Abre el Expression Menu como una lista. | Usa los gimmicks de avatares compatibles con botones, teclas y ratón. |
+| **Controles** | **Cámara** |
+| --- | --- |
+| ![Controles](docs/en/themes/dark/images/ui/avatar.webp) | ![Cámara](docs/en/themes/dark/images/ui/camera.webp) |
+| Muévete, usa las manos, cambia la altura y envía mensajes de chat. | Ajusta la cámara de VRChat y dispara desde el escritorio. |
+| **Expression** | **Gimmicks** |
+| ![Expression](docs/en/themes/dark/images/ui/expressions.webp) | ![Gimmicks](docs/en/themes/dark/images/ui/deck.webp) |
+| Abre el Expression Menu como una lista. Necesita [VRCQ for Unity](https://geniro-art.github.io/vrcq-for-unity/). | Usa los gimmicks de avatares compatibles con botones, teclas y ratón. |
+| **Vestuario** | **Amigos** |
+| ![Vestuario](docs/en/themes/dark/images/ui/wardrobe.webp) | ![Amigos](docs/en/themes/dark/images/ui/friends.webp) |
+| Cámbiate a tus avatares o a tus favoritos. | Mira quién está en línea, responde invitaciones y únete. |
 
 ## Funciones
 
-| Pestaña | Qué hace |
+| Página | Qué hace |
 | --- | --- |
-| Gimmicks | Usa los gimmicks de cualquier avatar que incluya un manifiesto de VRCQ |
-| Avatar | Controla el movimiento, las manos, la altura, el chat y los trackers |
-| Expression Menu | Usa el Expression Menu desde el escritorio. Requiere un avatar compilado con [VRCQ for Unity](https://geniro-art.github.io/vrcq-for-unity/) |
-| Cámara | Previsualiza y ajusta la cámara de VRChat y toma fotos |
+| Gimmicks | Usa los gimmicks de avatares que incluyen un manifiesto de VRCQ |
+| Controles | Controla el movimiento, las manos, la altura, el chat y los trackers |
+| Vestuario \* | Cámbiate a tus avatares o a tus favoritos |
+| Expression | Usa el Expression Menu desde el escritorio. Requiere un avatar compilado con [VRCQ for Unity](https://geniro-art.github.io/vrcq-for-unity/) |
 | Parámetros | Consulta y cambia los parámetros OSC del avatar |
-| Ajustes | Cambia el idioma, las teclas, la apariencia, el inicio automático y las conexiones |
+| Cámara | Previsualiza, ajusta y dispara con la cámara de VRChat |
+| Usuario \* | Cambia tu estado, tu mensaje de estado y tu biografía |
+| Amigos \* | Mira los amigos en línea, responde invitaciones e invita |
+| Mundos \* | Abre una instancia de un mundo reciente o favorito |
+| Ajustes | Cambia el idioma, las teclas, la apariencia y el inicio automático |
+| Conectar | Conecta con el juego, inicia sesión en VRChat y recarga avatares actualizados |
+| Perfiles | Cambia de perfil de inicio de VRChat abajo a la izquierda. Cada uno guarda sus ajustes |
+
+\* Requiere iniciar sesión en VRChat en la página Conectar.
+
+## Guía
+
+**[Leer la guía (en inglés)](docs/en/index.md)**
+
+Desde los primeros pasos hasta las especificaciones del manifiesto y de MCP.

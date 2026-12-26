@@ -13,7 +13,7 @@ assert.doesNotMatch(html,/X-VRCQ-Ready|connect-src 'self'|\/\*(?:STYLES|VERSION|
 if(dir)fs.mkdirSync(dir,{recursive:true})
 async function main(){
  const browser=await chromium.launch({executablePath:process.env.CHROME})
- const p=await browser.newPage({locale:'ja-JP',viewport:{width:840,height:612}})
+ const p=await browser.newPage({locale:'ja-JP',viewport:{width:1008,height:612}})
  const server=spawn(bin,[],{stdio:['pipe','pipe','inherit']})
  const socket=udp.createSocket('udp4')
  type DesktopReply={data:UiState;error?:string}
@@ -34,7 +34,14 @@ async function main(){
  let cloud:UiState['hotReload']|undefined
  let remember:boolean|undefined
  let clients:Partial<UiState>={}
- await p.exposeFunction('exchange',async (v:{op:string;action:string;version?:string;remember?:boolean;qr?:boolean})=>{
+ let account:CloudState|undefined
+ const cloudCalls:Record<string,unknown>[]=[]
+ await p.exposeFunction('exchange',async (v:{op:string;action:string;version?:string;remember?:boolean;qr?:boolean;cloud?:string;keys?:string[]})=>{
+   if(account&&['cloudAction','wearAvatar','cloudRefresh'].includes(v.op)){
+     cloudCalls.push(v)
+     return {data:null}
+   }
+   if(account&&v.op==='cloudImages')return {data:Object.fromEntries((v.keys??[]).map(key=>[key,'data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 4 3%22><path fill=%22%2367a%22 d=%22M0 0h4v3H0z%22/></svg>']))}
    if(cloud&&v.op==='linkCloud'){
      remember=v.remember
      if(v.qr){
@@ -68,35 +75,291 @@ async function main(){
    if(v.op==='state')Object.assign(reply.data,{window:frame},clients)
    if(v.op==='state'&&cloud)reply.data.hotReload=cloud.linked&&reply.data.config.hotReload
      ? {...cloud,status:'watching',version:42}:cloud
+   if(v.op==='state'&&account)reply.data.cloud=v.cloud?{...account,page:v.cloud}:{count:account.count,revision:account.revision}
    return reply
  })
  await p.addInitScript(()=>{window.ipc={postMessage:msg=>{const req=JSON.parse(msg);window.exchange(req).then(r=>window.receive(req.id,r))}}})
  await p.goto('about:blank')
  await p.setContent(html)
  const snap=(key:string)=>dir?p.screenshot({path:dir+'/'+key+'.png'}):undefined
+ // The compact layouts are measured with the list collapsed by hand.
+ const collapse=(on:boolean)=>p.evaluate(async on=>{
+   if(typeof state==='undefined'||!state||state.config.sidebar.collapsed===on)return
+   await rpc('sidebar',{value:{...state.config.sidebar,collapsed:on}})
+   await poll()
+ },on)
+ const resize=p.setViewportSize.bind(p)
+ p.setViewportSize=async size=>{
+   await resize(size)
+   await collapse(size.width<760)
+   await p.waitForFunction(on=>!state||$('header').hasAttribute('data-collapsed')===on,size.width<760)
+ }
  const b=(a:string)=>p.locator('[data-action="'+a+'"]').first()
  const click=(a:string)=>b(a).click()
  const getState=async()=> (await call({op:'state'})).data
+ const topPages=()=>p.locator('nav [data-action^="go:"]').allTextContents()
  const checkWidth=async (page:string)=>{
-   assert.equal(await p.locator('#titlebar #connection > .chain').count(),1)
+   // Every row is on screen, one below the other.
+   assert.ok(await p.locator('nav [data-action^="go:"]').evaluateAll(rows=>rows.every((row,i)=>{
+     const box=row.getBoundingClientRect()
+     return box.right<=$('header').getBoundingClientRect().right&&box.bottom<=innerHeight&&(!i||box.top>=rows[i-1].getBoundingClientRect().bottom-1)
+   })),page+' sidebar rows')
+   assert.ok(await p.evaluate(()=>$('nav').scrollHeight<=$('nav').clientHeight+1&&$('nav').getBoundingClientRect().bottom<=$('#connection').getBoundingClientRect().top+1),page+' sidebar rows above the connection')
+   assert.equal(await p.locator('header > #connection .chain').count(),1)
    assert.equal(await p.locator('[data-action="pause"],[data-action="refresh"]').count(),0)
    assert.ok(await p.evaluate(()=>$('main').scrollWidth<=$('main').clientWidth+1),page+' horizontal overflow')
    assert.ok(await p.evaluate(()=>document.body.scrollWidth<=innerWidth&&[...document.querySelectorAll('header button')].every(b=>b.scrollHeight<=b.clientHeight+1)),page+' header overflow')
  }
  // Pages that need VRChat show only the connection view, under the same navigation.
  const checkOffline=async()=>{
-   const tabs=await p.locator('header nav button').allTextContents()
-   assert.equal(tabs.length,6)
+   const tabs=await topPages()
+   assert.equal(tabs.length,15)
    for(const page of ['avatar','expressions','camera','parameters','deck']){
      await click('go:'+page)
      assert.equal(await b('go:'+page).getAttribute('aria-current'),'page')
      assert.deepEqual(await p.locator('#content > *').evaluateAll(nodes=>nodes.map(el=>el.id)),['welcome'],page)
      assert.ok(await p.locator('#welcome img').isVisible())
-     assert.deepEqual(await p.locator('header nav button').allTextContents(),tabs)
+     assert.deepEqual(await topPages(),tabs)
      await checkWidth('offline '+page)
      await checkHeight('offline '+page)
      await snap('Offline-'+page)
    }
+ }
+ // The desktop answers these from VRChat. Here they are fixed lists.
+ // Dragging, folding and the narrow overlay. The width is saved.
+ const checkSidebar=async()=>{
+   const size=p.viewportSize()!,bar=p.locator('header'),edge=p.locator('#sidebar-edge')
+   const width=async()=>Math.round((await bar.boundingBox())!.width)
+   assert.equal(await width(),168)
+   const drag=async(to:number)=>{
+     const box=(await edge.boundingBox())!
+     await p.mouse.move(box.x+3,box.y+200)
+     await p.mouse.down()
+     await p.mouse.move(to,box.y+200,{steps:4})
+     await p.mouse.up()
+   }
+   await drag(230)
+   await p.waitForFunction(()=>snapshot.config.sidebar.width>220&&snapshot.config.sidebar.width<240)
+   await edge.focus()
+   const before=await width()
+   await edge.press('ArrowLeft')
+   await p.waitForFunction(n=>snapshot.config.sidebar.width===n,before-12)
+   await drag(20)
+   await p.waitForFunction(()=>snapshot.config.sidebar.collapsed)
+   assert.equal(await width(),48)
+   assert.ok(await edge.isHidden())
+   await p.mouse.move(600,300)
+   const label=b('go:camera').locator('.nav-label')
+   assert.equal(await label.evaluate(el=>getComputedStyle(el).opacity),'0')
+   await b('go:camera').hover()
+   assert.equal(await label.evaluate(el=>getComputedStyle(el).opacity),'1')
+   assert.ok(await label.evaluate(el=>{
+     const name=el.getBoundingClientRect(),row=el.parentElement!.getBoundingClientRect()
+     return name.left>=48&&Math.abs(name.top+name.height/2-row.top-row.height/2)<2&&document.querySelector('nav')!.scrollWidth<=48
+   }))
+   await snap('SidebarIcons')
+   // The VRCQ icon itself expands the list again.
+   const icon=(await p.locator('#caption').boundingBox())!
+   assert.ok(await b('sidebar').locator('svg').isHidden())
+   await p.mouse.click(icon.x+icon.width/2,icon.y+icon.height/2)
+   await p.waitForFunction(()=>!snapshot.config.sidebar.collapsed)
+   await edge.dblclick()
+   await p.waitForFunction(()=>snapshot.config.sidebar.width===168)
+   // Branches change only by their arrow, whatever page opens.
+   await click('branch:settings')
+   await p.waitForFunction(()=>snapshot.config.sidebar.folded.join()==='settings')
+   assert.equal(await b('go:advanced').count(),0)
+   await click('go:settings')
+   assert.equal(await b('go:advanced').count(),0)
+   assert.equal(await b('go:settings').getAttribute('aria-current'),'page')
+   assert.ok(await b('go:wardrobe').isVisible())
+   await click('branch:avatars')
+   await p.waitForFunction(()=>snapshot.config.sidebar.folded.length===2)
+   await click('go:avatars')
+   assert.equal(await p.locator('.nav-pages').count(),0)
+   assert.equal(await b('branch:avatars').getAttribute('aria-expanded'),'false')
+   await snap('SidebarFolded')
+   await click('branch:avatars')
+   await click('branch:settings')
+   await p.waitForFunction(()=>!snapshot.config.sidebar.folded.length)
+   await click('go:camera')
+   assert.equal(await p.locator('.nav-pages').count(),2)
+   await click('go:deck')
+   // The window's size never opens or closes the list.
+   for(const collapsed of [false,true]){
+     await collapse(collapsed)
+     for(const width of [568,1008]){
+       await resize({width,height:512})
+       await p.waitForTimeout(100)
+       assert.equal(await bar.evaluate(el=>el.hasAttribute('data-collapsed')),collapsed)
+     }
+   }
+   await p.setViewportSize(size)
+   await click('go:avatars')
+   assert.deepEqual(await p.locator('nav [aria-current]').allTextContents(),['アバター','専用ギミック'])
+ }
+ const cloudPages=async()=>{
+   for(const page of ['user','friends','worlds','wardrobe']){
+     await click('go:'+page)
+     await p.locator('.empty [data-action="go:vrchat"]').waitFor()
+   }
+   const location='wrld_a:1~hidden(usr_f)~region(jp)'
+   const avatar=(n:number,over={}):CloudAvatar=>({id:'avtr_00000000-0000-4000-8000-00000000000'+n,name:'Avatar '+n,author:'Me',public:false,image:'file_'+n+'/1',platforms:['standalonewindows','android'],rating:'Good',...over})
+   cloud={status:'linked',linked:true}
+   account={count:2,revision:1,error:null,acting:false,loading:false,outcome:null,worlds:{wrld_a:'<b>Home</b>'},lists:{
+     mine:[avatar(1),avatar(2)],favorites:[avatar(2),avatar(3,{public:true}),avatar(4,{name:'Gone'})],
+     me:{id:'usr_me',name:'Me',status:'active',message:'hello',location:'',bio:'<b>Hi</b>',pronouns:null,image:'file_7/1',avatarName:'Avatar 1',trust:'known',plus:true,languages:['jpn','ase'],joined:'2020-01-02',login:'2026-12-26T10:00:00Z',platform:'standalonewindows',friends:120,online:8,active:3,badges:['Early <b>'],pastNames:['Old'],links:['https://example.test/me'],history:['前のメッセージ']},
+     friends:[{id:'usr_p',name:'Private',status:'ask me',message:'',image:null,location:'',place:'private'},
+       {id:'usr_w',name:'Website',status:'active',message:null,image:null,location:'',place:'offline'},
+       {id:'usr_f',name:'<img src=x>',status:'join me',message:'Welcome',image:'file_5/1',location,place:'wrld_a'}],
+     notifications:[{id:'not_1',type:'friendRequest',user:'usr_n',name:'New',message:null,at:null,location:null,world:null},
+       {id:'not_2',type:'invite',user:'usr_f',name:'Friend',message:'Come',at:null,location,world:'Home'}],
+     recent:[{id:'wrld_a',name:'Home',author:'Someone',image:'file_6/1',occupants:12,capacity:40}],saved:[]}}
+   await click('go:friends')
+   await p.locator('#friends .person').first().waitFor()
+   assert.equal(await p.locator('nav .count').textContent(),'2')
+   assert.deepEqual(await p.locator('#friends b').allTextContents(),['<img src=x>','Private','Website'])
+   assert.ok((await p.locator('#friends small').first().textContent())?.startsWith('<b>Home</b> · フレンド+'))
+   assert.equal(await p.locator('#friends .person').last().locator('button').count(),1)
+   await p.locator('#friends img').first().waitFor()
+   await checkWidth('friends')
+   await snap('Friends')
+   await click('cloud:accept')
+   assert.deepEqual([cloudCalls.at(-1)?.action,cloudCalls.at(-1)?.target],['accept','not_1'])
+   await p.locator('#friends [data-action="cloud:join"]').click()
+   assert.equal(cloudCalls.at(-1)?.location,location)
+   account={...account,outcome:{number:1,action:'join',error:null}}
+   await p.waitForFunction(()=>!$('#toast').hidden&&$('#toast').textContent!.includes('ゲーム内で承認'))
+   await click('go:user')
+   await p.locator('#profile img').waitFor()
+   const bio=p.locator('#profile-bio'),message=p.locator('#profile-message')
+   assert.equal(await bio.inputValue(),'<b>Hi</b>')
+   assert.equal(await p.locator('#friends,#notifications').count(),0)
+   assert.ok(await b('profileSave').isDisabled())
+   await checkWidth('user')
+   await snap('User')
+   const details=await p.locator('#userInfo').innerText()
+   for(const text of ['ゲーム外','Avatar 1','120 人 · ゲーム内 8','2020','PC','Early <b>','Old','https://example.test/me','usr_me'])assert.ok(details.includes(text),text)
+   assert.deepEqual((await p.locator('.user-tags .badge').allTextContents()).slice(0,3),['Known User','VRC+','日本語'])
+   const sentBefore=cloudCalls.length
+   await click('messageUse')
+   assert.equal(await message.inputValue(),'前のメッセージ')
+   assert.equal(cloudCalls.length,sentBefore)
+   // Edited fields survive new data, another page and a failed save.
+   await message.fill('撮影中')
+   await bio.fill('一行目\n二行目')
+   account={...account,revision:2,lists:{...account.lists,me:{...account.lists!.me!,message:'changed',pronouns:'they'}}}
+   await p.waitForFunction(()=>state.cloud?.revision===2)
+   await click('go:friends')
+   await click('go:user')
+   assert.equal(await message.inputValue(),'撮影中')
+   assert.equal(await bio.inputValue(),'一行目\n二行目')
+   assert.equal(await p.locator('#profile-pronouns').inputValue(),'they')
+   await click('pick:status:busy')
+   assert.equal(await b('pick:status:busy').getAttribute('aria-pressed'),'true')
+   await click('profileSave')
+   const {action,status:sent,message:said,bio:about,pronouns}=cloudCalls.at(-1)!
+   assert.deepEqual([action,sent,said,about,pronouns],['profile','busy','撮影中','一行目\n二行目',undefined])
+   account={...account,outcome:{number:2,action:'profile',error:'limited'}}
+   await p.waitForFunction(()=>$('#toast').textContent==='通信制限中')
+   assert.equal(await message.inputValue(),'撮影中')
+   assert.ok(await b('profileSave').isEnabled())
+   account={...account,revision:3,outcome:{number:3,action:'profile',error:null},lists:{...account.lists,me:{...account.lists!.me!,status:'busy',message:'撮影中',bio:'一行目\n二行目'}}}
+   await p.waitForFunction(()=>$('[data-action=profileSave]').matches(':disabled'))
+   // A color and message can be kept and sent again with one press.
+   await click('presetAdd')
+   await p.waitForFunction(()=>snapshot.config.statusPresets.length===1)
+   assert.ok(await b('presetAdd').isDisabled())
+   await click('pick:status:join me')
+   await message.fill('<b>おいで</b>')
+   await click('presetAdd')
+   await p.waitForFunction(()=>snapshot.config.statusPresets.length===2)
+   assert.equal(await b('presetUse:0').getAttribute('aria-pressed'),'true')
+   assert.equal(await b('presetUse:1').textContent(),'<b>おいで</b>')
+   await snap('StatusPresets')
+   await checkWidth('status presets')
+   await click('presetUse:1')
+   assert.deepEqual([cloudCalls.at(-1)?.status,cloudCalls.at(-1)?.message,cloudCalls.at(-1)?.bio],['join me','<b>おいで</b>',undefined])
+   await click('presetRemove:1')
+   await p.waitForFunction(()=>snapshot.config.statusPresets.length===1)
+   await message.fill('x')
+   await click('profileReset')
+   // Text typed for one profile's account never reaches another account.
+   await message.fill('for this account')
+   const {config}=await getState()
+   clients={config:{...config,activeProfile:4,launchProfiles:[...config.launchProfiles,{id:4,name:'',desktop:true}]}} as unknown as Partial<UiState>
+   await p.waitForFunction(()=>snapshot.config.activeProfile===4&&!Object.keys(profileDraft).length)
+   clients={}
+   await p.waitForFunction(()=>snapshot.config.activeProfile===0)
+   assert.equal(await message.inputValue(),'撮影中')
+   await click('go:worlds')
+   await p.locator('#worlds .tile').click()
+   assert.equal(await p.locator('dialog :is(select,p:not(#issue))').count(),0)
+   await click('pick:access:private+')
+   await click('pick:region:eu')
+   await snap('OpenWorld')
+   await p.locator('dialog button.primary').click()
+   await p.locator('dialog').waitFor({state:'hidden'})
+   const {world,access,region}=cloudCalls.at(-1)!
+   assert.deepEqual([world,access,region],['wrld_a','private+','eu'])
+   await checkWidth('worlds')
+   await snap('Worlds')
+   await click('cloudList:worlds:saved')
+   assert.equal(await p.locator('#worlds .tile').count(),0)
+   assert.equal(await p.locator('.list-note').count(),1)
+   await click('go:avatar')
+   await click('go:wardrobe')
+   assert.deepEqual(await p.locator('nav [aria-current]').allTextContents(),['アバター','着替え'])
+   await p.locator('#wardrobe .tile').first().waitFor()
+   await p.locator('#wardrobe img').first().waitFor()
+   await snap('Wardrobe')
+   await p.locator('#wardrobe .tile').last().click()
+   assert.equal(cloudCalls.at(-1)?.avatar,avatar(2).id)
+   await click('cloudList:wardrobe:favorites')
+   assert.deepEqual(await p.locator('#wardrobe .tile').evaluateAll(all=>all.map(b=>(b as HTMLButtonElement).disabled)),[false,false,true])
+   await p.locator('[data-filter=wardrobe]').fill('3')
+   assert.equal(await p.locator('#wardrobe .tile').count(),1)
+   await p.locator('[data-filter=wardrobe]').fill('')
+   const size=p.viewportSize()!
+   for(const width of [868,759,638,568]){
+     await p.setViewportSize({width,height:512})
+     for(const page of ['user','friends','worlds','avatar','wardrobe']){
+       await click('go:'+page)
+       await checkWidth(page+' '+width)
+       if(width===568)await snap('Small-'+page)
+     }
+   }
+   // A wide window keeps the open page's width and shows others beside it.
+   const sides=()=>p.locator('.side').evaluateAll(all=>all.map(el=>(el as HTMLElement).dataset.page))
+   await click('go:avatar')
+   for(const [width,count] of [[1467,0],[1468,1],[1868,2],[2560,3]]){
+     await p.setViewportSize({width,height:900})
+     await p.waitForFunction(n=>document.querySelectorAll('.side').length===n,count)
+     await checkWidth('wide '+width)
+     assert.ok(await p.evaluate(()=>$('main').clientWidth>=890),'open page at '+width)
+     assert.ok(await p.locator('.side').evaluateAll(all=>all.every(el=>el.scrollWidth<=el.clientWidth+1&&el.getBoundingClientRect().right<=innerWidth)))
+   }
+   const beside=await sides()
+   assert.deepEqual(beside,['deck','friends','wardrobe'])
+   await p.locator('.side #wardrobe .tile').first().waitFor()
+   await p.locator('.side #friends .person').first().waitFor()
+   await snap('Wide')
+   // Searching beside another page survives new data and moves with the page.
+   await p.locator('[data-filter=wardrobe]').fill('Avatar 2')
+   assert.equal(await p.locator('#wardrobe .tile').count(),1)
+   account={...account!,revision:4}
+   await p.waitForFunction(()=>state.cloud?.revision===4)
+   assert.equal(await p.evaluate(()=>(document.activeElement as HTMLElement).dataset.filter),'wardrobe')
+   await p.locator('.side [data-action="go:friends"]').click()
+   assert.equal(await p.locator('main #friends').count(),1)
+   assert.deepEqual(await sides(),['deck','wardrobe','worlds'])
+   assert.equal(await p.evaluate(()=>{const ids=[...document.querySelectorAll('[id]')].map(el=>el.id);return ids.length-new Set(ids).size}),0)
+   await p.locator('[data-filter=wardrobe]').fill('')
+   await p.setViewportSize(size)
+   await p.waitForFunction(()=>!document.querySelector('.side'))
+   await click('go:avatar')
+   cloud={status:'unlinked'}
+   await p.locator('.input-pad').waitFor()
  }
  const checkHeight=async (page:string)=>{
    assert.ok(await p.evaluate(()=>$('main').scrollHeight<=$('main').clientHeight+1),page+' vertical overflow')
@@ -115,9 +378,9 @@ async function main(){
  assert.ok(await welcome.locator('img').evaluate(e=>e.clientWidth>40))
  await checkWidth('OSC setup')
  await checkHeight('OSC setup')
- await p.setViewportSize({width:1080,height:541})
+ await p.setViewportSize({width:1248,height:541})
  await checkHeight('wide OSC setup')
- await p.setViewportSize({width:840,height:612})
+ await p.setViewportSize({width:1008,height:612})
  assert.equal(await b('osc').count(),0)
  const link=b('connection')
  const connection=p.locator('#connection')
@@ -127,16 +390,16 @@ async function main(){
  assert.equal(await connection.getAttribute('data-status'),'waiting')
  assert.equal(await p.locator('#connectionStatus').textContent(),'接続待ち')
  assert.equal(await p.locator('#connectionStatus').evaluate(el=>getComputedStyle(el).clipPath),'inset(50%)')
- assert.equal(await p.locator('header .status,header #connection').count(),0)
+ assert.equal(await p.locator('header .status,#titlebar #connection').count(),0)
  assert.equal((await link.textContent())?.trim(),'')
  assert.equal((await p.locator('#caption').textContent())?.trim(),'')
  assert.equal(await connection.locator('img').getAttribute('src'),'data:image/png;base64,'+fs.readFileSync('ui/vrchat.png').toString('base64'))
- assert.deepEqual(await connection.locator('svg,img').evaluateAll(els=>els.map(el=>[el.clientWidth,el.clientHeight])),[[20,20],[20,20],[20,20]])
+ assert.deepEqual(await p.locator('#caption svg,#connection .destinations :is(svg,img)').evaluateAll(els=>els.map(el=>el.clientWidth)),[20,20,14,20])
  assert.ok(await p.evaluate(()=>{
    const rect=(selector:string)=>$(selector).getBoundingClientRect()
-   const q=rect('#caption'),chain=rect('#link svg'),vrc=rect('#connection img')
-   return q.right<chain.left&&chain.left-q.right===vrc.left-chain.right&&q.top===vrc.top
-     &&vrc.right<innerWidth/2&&rect('[data-action="window:pin"]').left>innerWidth/2
+   const bar=rect('header'),chain=rect('#connection .chain svg'),vrc=rect('#connection img')
+   return vrc.right<chain.left&&vrc.top===chain.top&&chain.right<bar.right&&bar.bottom-vrc.bottom<20
+     &&bar.top===0&&rect('#caption').right<rect('[data-action="sidebar"]').left&&rect('[data-action="sidebar"]').right<bar.right&&rect('#titlebar').left===bar.right&&rect('[data-action="window:pin"]').left>innerWidth/2
  }))
  // The VRChat mark shows the game starting, then its avatar loading.
  const mark=connection.locator('.client-icon')
@@ -149,16 +412,38 @@ async function main(){
    assert.ok((await mark.getAttribute('title'))!.startsWith(title))
    assert.equal(await p.locator('#connectionStatus').textContent(),title)
    assert.equal(await mark.locator('circle').count(),3)
-   assert.equal(await mark.isDisabled(),phase==='starting')
    assert.ok(await p.locator('#alert').isHidden())
    await snap('Vrc-'+phase)
  }
  clients={}
- await p.waitForFunction(()=>!document.querySelector('.client-icon svg'))
- assert.equal(await p.locator('header > nav:first-child').count(),1)
- assert.deepEqual(await p.locator('header nav button').allTextContents(),['専用ギミック','アバター','Expression Menu','カメラ','パラメータ','設定'])
+ // Both marks open one menu, only for profiles.
+ const menu=p.locator('#linkMenu')
+ for(const place of ['#connection','#welcome']){
+   await p.locator(place+' .client-icon').click()
+   assert.ok(await menu.isVisible())
+   assert.deepEqual(await menu.locator('button:not(.tool)').evaluateAll(all=>all.map(el=>(el as HTMLElement).dataset.action)),['useProfile:0','launchEdit'])
+   assert.ok(await menu.evaluate(el=>{const r=el.getBoundingClientRect();return r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight}))
+   await snap('LinkMenu'+place.slice(1))
+   await p.locator(place+' .client-icon').click()
+   assert.ok(await menu.isHidden())
+ }
+ // The connection page is right above that menu, apart from the settings.
+ await click('go:vrchat')
+ assert.equal(await b('go:vrchat').getAttribute('aria-current'),'page')
+ assert.equal(await b('go:settings').getAttribute('aria-current'),null)
+ assert.ok(await p.evaluate(()=>{
+   const row=$('#connect button').getBoundingClientRect(),below=$('#connection .client-icon').getBoundingClientRect()
+   return row.bottom<=below.top&&below.top-row.bottom<8
+ }))
+ assert.deepEqual(await p.locator('#vrchatLink .link-row h3').allTextContents(),['ゲーム','クラウド'])
+ await click('go:deck')
+ await p.waitForFunction(()=>!document.querySelector('.client-icon i svg'))
+ assert.equal(await p.locator('#stage > header > nav').count(),1)
+ assert.deepEqual(await topPages(),['アバター','専用ギミック','操作','着替え','Expression','パラメータ','カメラ','ユーザー','フレンド','ワールド','設定','一般','外観','詳細設定','接続'])
+ assert.ok(await p.locator('.nav-label').evaluateAll(all=>all.every(el=>el.scrollWidth<=el.clientWidth)),'Page names fit the sidebar')
+ await checkSidebar()
  assert.ok(!(await p.locator('header').textContent()??"").includes('VRCQ'))
- assert.equal(await p.locator('.subnav').count(),0)
+ assert.equal(await p.locator('.nav-pages').count(),2)
  assert.equal(await b('go:deck').getAttribute('aria-current'),'page')
  assert.equal(await b('go:library').count(),0)
  assert.equal(await p.locator('.profile').count(),0)
@@ -240,7 +525,7 @@ async function main(){
    const icon=await p.locator('#caption svg').evaluate(svg=>{
      const [outline,inset,q]=svg.querySelectorAll('path')
      return {edge:getComputedStyle(outline).fill,background:getComputedStyle(inset).fill,
-       letter:getComputedStyle(q).stroke,accent:getComputedStyle($('nav [aria-current]')).color,ink:getComputedStyle($('#caption')).color}
+       letter:getComputedStyle(q).stroke,accent:getComputedStyle($('nav [aria-current] svg')).color,ink:getComputedStyle($('#caption')).color}
    })
    assert.equal(icon.edge,icon.accent)
    assert.equal(icon.letter,icon.ink)
@@ -259,22 +544,23 @@ async function main(){
  assert.notEqual(await p.evaluate(()=>getComputedStyle(document.documentElement).backgroundColor),light)
  assert.equal(await p.locator('#themeSelect').inputValue(),'dark')
  await click('appearance:palette:neon')
+ assert.ok(await p.locator('.choices button').evaluateAll(all=>all.every(b=>b.querySelector('svg,.swatch')?.getClientRects().length&&b.scrollWidth<=b.clientWidth+1)))
  await click('appearance:style:round')
  await click('appearance:effects:liquid-glass')
  await p.waitForFunction(()=>snapshot.config.appearance.effects==='liquid-glass')
  assert.deepEqual((await getState()).config.appearance,{theme:'dark',palette:'neon',accent:'',style:'round',effects:'liquid-glass'})
  const checkBackdrop=async()=>{
-   assert.ok(await p.locator('#titlebar,header,.panel,.subnav,#take').evaluateAll(nodes=>nodes.some(el=>el.matches('.panel'))&&nodes.every(el=>{
+   assert.ok(await p.locator('#titlebar,header,.panel,#take').evaluateAll(nodes=>nodes.some(el=>el.matches('.panel'))&&nodes.every(el=>{
      const css=getComputedStyle(el),clear='rgba(0, 0, 0, 0)'
      return css.backgroundColor===clear&&css.backgroundImage==='none'&&css.backdropFilter==='none'&&css.boxShadow==='none'
-       &&(!el.matches('.panel,.subnav,#take')||(css.borderTopWidth==='1px'&&css.borderTopColor!==clear))
+       &&(!el.matches('.panel,#take')||(css.borderTopWidth==='1px'&&css.borderTopColor!==clear))
    })),'The window backdrop must show through the header, tabs and outlined cards')
  }
  await checkBackdrop()
  assert.equal(await p.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()),'#43a5ff')
  frame.backdrop=true
  await p.waitForFunction(()=>document.documentElement.hasAttribute('data-backdrop'))
- await p.setViewportSize({width:590,height:893})
+ await p.setViewportSize({width:638,height:893})
  await click('appearance:effects:glass')
  await p.waitForFunction(()=>snapshot.config.appearance.effects==='glass')
  await checkBackdrop()
@@ -284,7 +570,7 @@ async function main(){
      &&document.body.getBoundingClientRect().height===innerHeight&&$('main').getBoundingClientRect().bottom===innerHeight
  }),'Glass must continue through the title bar, tabs and resized page')
  await snap('GlassTall')
- await p.setViewportSize({width:840,height:612})
+ await p.setViewportSize({width:1008,height:612})
  frame.backdrop=false
  await click('appearance:effects:liquid-glass')
  await p.waitForFunction(()=>!document.documentElement.hasAttribute('data-backdrop'))
@@ -310,9 +596,9 @@ async function main(){
  await pressAccent('#ffffff')
  assert.equal(await picker.inputValue(),'#ffffff')
  await pressAccent('gaming')
- const hue=()=>p.evaluate(()=>getComputedStyle($('nav [aria-current]')).color)
+ const hue=()=>p.evaluate(()=>getComputedStyle($('nav [aria-current] svg')).color)
  const firstHue=await hue()
- await p.waitForFunction(color=>getComputedStyle($('nav [aria-current]')).color!==color,firstHue)
+ await p.waitForFunction(color=>getComputedStyle($('nav [aria-current] svg')).color!==color,firstHue)
  await p.emulateMedia({reducedMotion:'reduce'})
  assert.equal(await p.evaluate(()=>getComputedStyle(document.documentElement).animationName),'none')
  await p.emulateMedia({reducedMotion:null})
@@ -365,7 +651,7 @@ async function main(){
  await click('go:appearance')
  await click('appearance:style:round')
  await snap('Appearance')
- await p.setViewportSize({width:590,height:512})
+ await p.setViewportSize({width:638,height:512})
  await checkWidth('small appearance')
  await checkHeight('small appearance')
  await checkEffectSizes()
@@ -439,22 +725,22 @@ async function main(){
  await p.waitForFunction(()=>document.querySelector('#issue')!.textContent!.includes('インストールされているアプリ'))
  assert.equal(uninstalls,2)
  await click('cancel')
- await p.setViewportSize({width:840,height:612})
+ await p.setViewportSize({width:1008,height:612})
  await snap('Uninstall')
  clients={}
  await b('uninstall').waitFor({state:'detached'})
- await p.setViewportSize({width:840,height:612})
+ await p.setViewportSize({width:1008,height:612})
  assert.equal(await language.inputValue(),'')
  await language.selectOption('en')
  await p.waitForFunction(()=>document.documentElement.lang==='en')
  assert.equal((await getState()).config.locale,'en')
  await click('go:deck')
- await p.setViewportSize({width:590,height:512})
+ await p.setViewportSize({width:638,height:512})
  await checkWidth('English OSC setup')
  await checkHeight('English OSC setup')
  assert.equal(await welcome.locator('.chain').getAttribute('aria-label'),'Connect to VRChat')
  await snap('WaitingEnglishSmall')
- await p.setViewportSize({width:840,height:612})
+ await p.setViewportSize({width:1008,height:612})
  await click('go:settings')
  assert.equal(await b('go:appearance').textContent(),'Appearance')
  assert.equal(await pin.getAttribute('aria-label'),'Always on top')
@@ -475,8 +761,8 @@ async function main(){
  for(const [code,label] of [['ko','설정'],['zh','设置'],['es','Ajustes'],['pt','Ajustes']]){
    await language.selectOption(code)
    await p.waitForFunction(code=>document.documentElement.lang===code,code)
-   assert.equal(await p.locator('nav [aria-current]').textContent(),label)
-   for(const width of [590,840]){
+   assert.equal(await p.locator('nav [aria-current]').first().textContent(),label)
+   for(const width of [638,1008]){
      await p.setViewportSize({width,height:612})
      await checkWidth('settings '+code+' '+width)
    }
@@ -530,14 +816,14 @@ async function main(){
  assert.equal(await b('mcp').getAttribute('aria-checked'),'false')
  assert.ok(await p.locator('#mcpPort').isHidden())
  assert.equal(await p.locator('#mcpUrl').textContent(),'http://127.0.0.1:9231/mcp')
- await p.setViewportSize({width:590,height:512})
+ await p.setViewportSize({width:638,height:512})
  await click('mcpEdit')
  assert.ok(await p.locator('#mcpPort').isVisible())
  await checkWidth('MCP inline port editor')
  assert.ok(await p.evaluate(()=>$('#mcpEditor').closest('.setting')!.contains($('[data-action="mcp"]'))))
  await snap('McpEdit')
  await click('mcpCancel')
- await p.setViewportSize({width:840,height:612})
+ await p.setViewportSize({width:1008,height:612})
  assert.equal(await p.locator('.setting p').count(),0)
  await snap('Connections')
  await click('oscHelp')
@@ -571,11 +857,11 @@ async function main(){
  assert.equal(await connection.getAttribute('data-status'),'waiting')
  await click('go:deck')
  await welcome.waitFor()
- await p.setViewportSize({width:590,height:512})
+ await p.setViewportSize({width:638,height:512})
  await checkWidth('Japanese OSC setup')
  await checkHeight('Japanese OSC setup')
  await snap('WaitingJapaneseSmall')
- await p.setViewportSize({width:840,height:612})
+ await p.setViewportSize({width:1008,height:612})
  await snap('Waiting')
  assert.ok(!('mdns' in (await getState()).config))
  let rx=(await getState()).receive
@@ -603,7 +889,7 @@ async function main(){
  await click('keys')
  await p.waitForFunction(()=>!state.config.input)
  await click('go:deck')
- const captionLayout=()=>p.evaluate(()=>['#caption','#link','#connection img','[data-action="window:pin"]'].map(selector=>{
+ const captionLayout=()=>p.evaluate(()=>['#caption','#connection .chain','#connection img','[data-action="window:pin"]'].map(selector=>{
    const {x,y,width,height}=$(selector).getBoundingClientRect()
    return [x,y,width,height]
  }))
@@ -681,7 +967,7 @@ async function main(){
  assert.equal(await p.locator('.profile h2').textContent(),'Lantern')
  assert.equal(await p.locator('.card small').count(),0)
  await click('go:avatar')
- assert.equal(await p.locator('.subnav,[data-action="go:reload"]').count(),0)
+ assert.equal(await p.locator('[data-action="go:reload"]').count(),0)
  assert.equal(await b('go:avatar').getAttribute('aria-current'),'page')
  assert.equal(await p.locator('#params,#filter').count(),0)
  await click('go:parameters')
@@ -697,8 +983,12 @@ async function main(){
  assert.equal(await b('go:settings').getAttribute('aria-current'),'page')
  assert.equal(await b('go:general').getAttribute('aria-current'),'page')
  assert.equal(await b('go:reload').count(),0)
- const linkSection=p.locator('.general #vrchatLink')
- assert.equal(await linkSection.locator('h2').textContent(),'VRChat と連携')
+ assert.equal(await p.locator('#vrchatLink').count(),0)
+ await click('go:vrchat')
+ assert.equal(await p.locator('#vrchatLink').count(),1)
+ assert.equal(await p.locator('main [data-action^="launch"]').count(),0)
+ const linkSection=p.locator('.vrchat #vrchatLink')
+ assert.equal(await linkSection.locator('h2').textContent(),'接続')
  assert.equal(await linkSection.locator('[data-action=hotReload]').getAttribute('aria-label'),'ホットリロード')
  assert.ok(!(await p.locator('#content').textContent()??'').includes(worn))
  assert.equal(await b('hotReload').getAttribute('aria-checked'),'false')
@@ -710,28 +1000,35 @@ async function main(){
  cloud={status:'unlinked'}
  await p.waitForFunction(()=>state.hotReload.status==='unlinked')
  const rememberBox=linkSection.locator('#rememberCloud')
- assert.ok(await rememberBox.isChecked())
+ assert.ok(!(await rememberBox.isChecked()))
  assert.ok(await b('linkCloud').isEnabled())
  await snap('CloudLink')
+ // Nothing that happens to the account moves the rows.
+ const linkRows=()=>p.locator('#vrchatLink .setting').evaluateAll(all=>all.map(el=>{const {top,height}=el.getBoundingClientRect();return [top,height]}))
+ const still=await linkRows()
  cloud={status:'limited',qrWait:47}
  await p.waitForFunction(()=>state.hotReload.qrWait===47)
  assert.ok(await b('linkCloud:qr').isDisabled())
  assert.ok(await b('linkCloud').isEnabled())
  assert.ok((await linkSection.textContent())?.includes('約 47 分後'))
+ assert.deepEqual(await linkRows(),still)
  cloud={status:'unlinked'}
  await p.waitForFunction(()=>!state.hotReload.qrWait)
  await click('linkCloud:qr')
  await linkSection.locator('.link-qr').waitFor()
  assert.equal(await linkSection.locator('code').textContent(),'TEST-123')
  assert.equal(await b('openCloud').count(),0)
+ assert.deepEqual(await linkRows(),still)
  await checkWidth('QR code')
  await snap('CloudQr')
  await click('unlinkCloud')
+ await rememberBox.check()
  await click('linkCloud')
  await b('openCloud').waitFor()
  assert.equal(remember,true)
  assert.equal(await rememberBox.count(),0)
- assert.equal(await b('openCloud').textContent(),'ログイン画面を表示')
+ assert.equal(await b('openCloud').getAttribute('aria-label'),'ログイン画面を表示')
+ assert.deepEqual(await linkRows(),still)
  await checkWidth('sign-in')
  await snap('CloudSignIn')
  await click('unlinkCloud')
@@ -746,14 +1043,18 @@ async function main(){
  await click('hotReload')
  await p.waitForFunction(()=>state.config.hotReload&&state.hotReload.status==='watching')
  assert.ok((await linkSection.textContent())?.includes('通知待ち · v42'))
+ assert.deepEqual(await linkRows(),still)
  await snap('CloudWatching')
  await click('hotReload')
  await p.waitForFunction(()=>!state.config.hotReload&&state.hotReload.status==='linked')
  assert.ok(await b('unlinkCloud').isEnabled())
  await click('unlinkCloud')
  await b('linkCloud').waitFor()
+ await cloudPages()
  cloud=undefined
- await p.waitForFunction(()=>state.hotReload.status==='preview')
+ account=undefined
+ await p.waitForFunction(()=>state.hotReload.status==='preview'&&!state.cloud)
+ await click('go:vrchat')
  await click('reloadAvatar')
  await p.waitForTimeout(100)
  assert.ok(packets.at(-1)!.equals(Buffer.concat([str('/avatar/change'),str(',s'),str(worn)])))
@@ -992,7 +1293,7 @@ async function main(){
  await p.mouse.move(0,0)
  await p.locator('.blink input').blur()
  await snap('Tracking')
- await p.setViewportSize({width:670,height:760})
+ await p.setViewportSize({width:718,height:760})
  await p.locator('.input-options').evaluate(el=>el.scrollIntoView())
  await checkPad()
  assert.ok(await p.locator('.trackers .compass').evaluateAll(els=>els.every(el=>{
@@ -1000,7 +1301,7 @@ async function main(){
    return r.width>=56&&Math.abs(r.height-r.width)<1
  })))
  await snap('TrackingTall')
- await p.setViewportSize({width:840,height:612})
+ await p.setViewportSize({width:1008,height:612})
  const beforeNumber=packets.length
  await changeMode('axes','number')
  assert.ok(await p.locator('#input-trackers .orbit').first().isVisible())
@@ -1184,12 +1485,12 @@ async function main(){
  await p.waitForFunction(()=>!state.held.length)
  assert.equal(packets.at(-1)!.readInt32BE(packets.at(-1)!.length-4),0)
  await verify(1,3,1)
- await p.setViewportSize({width:590,height:512})
+ await p.setViewportSize({width:638,height:512})
  await checkWidth('Sample')
  await checkHeight('Sample')
  await checkRows()
  await snap('SmallSample')
- await p.setViewportSize({width:840,height:612})
+ await p.setViewportSize({width:1008,height:612})
  sendInt('Sample/Tool',0)
  await p.waitForFunction(()=>state.active.some(a=>a.bindings&&!a.armed))
  assert.equal(packets.at(-1)!.readInt32BE(packets.at(-1)!.length-4),0)
@@ -1210,7 +1511,7 @@ async function main(){
  assert.equal(await firePreview.locator('.keycap text').textContent(),'F7')
  await zoomKey.selectOption('')
  await snap('KeyBindings')
- await p.setViewportSize({width:590,height:512})
+ await p.setViewportSize({width:638,height:512})
  await snap('KeyBindingsSmall')
  assert.ok(await p.locator('dialog').evaluate(el=>el.scrollWidth<=el.clientWidth+1&&el.scrollHeight<=el.clientHeight+1))
  await p.locator('#saveKeys').click()
@@ -1232,7 +1533,7 @@ async function main(){
  await click('resetKeys')
  await p.locator('#saveKeys').click()
  await p.locator('dialog').waitFor({state:'hidden'})
- await p.setViewportSize({width:840,height:612})
+ await p.setViewportSize({width:1008,height:612})
  await checkHeight('settings')
  await click('go:appearance')
  await p.locator('#themeSelect').selectOption('light')
@@ -1241,11 +1542,11 @@ async function main(){
  sendInt('Sample/Tool',2)
  await click('go:deck')
  await p.waitForFunction(()=>state.active.some(a=>a.bindings&&a.armed))
- await p.setViewportSize({width:835,height:803})
+ await p.setViewportSize({width:1003,height:803})
  await checkRows()
  await checkHeight('sample light')
  await snap('SampleLight')
- await p.setViewportSize({width:840,height:612})
+ await p.setViewportSize({width:1008,height:612})
  await click('go:settings')
  await snap('Settings')
  await language.selectOption('en')
@@ -1256,11 +1557,11 @@ async function main(){
  await click('startup:unity:ui')
  await checkStartup('ui','off')
  await snap('SettingsEnglish')
- assert.deepEqual(await p.locator('header nav button').allTextContents(),['Gimmicks','Avatar','Expression Menu','Camera','Parameters','Settings'])
+ assert.deepEqual(await topPages(),['Avatar','Gimmicks','Controls','Wardrobe','Expression','Parameters','Camera','User','Friends','Worlds','Settings','General','Appearance','Advanced','Connect'])
  assert.equal(await link.getAttribute('aria-label'),'Connect to VRChat')
  assert.equal(await b('keys').getAttribute('aria-label'),'Mouse & key bindings')
  await checkWidth('English settings')
- for(const width of [821,820,741,740,590,520]){
+ for(const width of [869,868,760,759,638,568]){
    await p.setViewportSize({width,height:512})
    await checkWidth('connected '+width)
  }
@@ -1279,8 +1580,8 @@ async function main(){
  await changeAll('number')
  await checkPad()
  await snap('SmallTrackingNumeric')
- await click('go:settings')
- assert.equal(await linkSection.locator('h2').textContent(),'Link to VRChat')
+ await click('go:vrchat')
+ assert.equal(await linkSection.locator('h2').textContent(),'Connect')
  assert.equal(await b('hotReload').getAttribute('aria-label'),'Hot reload')
  await checkWidth('small hot reload')
  await snap('SmallHotReload')
@@ -1297,12 +1598,13 @@ async function main(){
  await b('openCloud').waitFor()
  await checkWidth('small sign-in')
  // Below 590 px the two settings columns stack and the page scrolls.
- await p.setViewportSize({width:590,height:512})
+ await p.setViewportSize({width:638,height:512})
  await checkHeight('small sign-in')
- await p.setViewportSize({width:520,height:512})
+ await p.setViewportSize({width:568,height:512})
  await snap('SmallCloudSignIn')
  await click('unlinkCloud')
  cloud=undefined
+ await click('go:settings')
  assert.equal(await b('go:advanced').textContent(),'Advanced')
  await click('go:advanced')
  await checkWidth('small advanced')
@@ -1310,10 +1612,10 @@ async function main(){
  await click('osc')
  await p.waitForFunction(()=>!state.config.osc)
  assert.equal((await getState()).receive,0)
- for(const page of ['settings','advanced','general','appearance','camera','avatar','parameters','deck']){
+ for(const page of ['vrchat','settings','advanced','general','appearance','camera','avatar','parameters','deck']){
    await click('go:'+page)
    await checkWidth(page)
-   if(page==='general')assert.ok(await b('reloadAvatar').isDisabled())
+   if(page==='vrchat')assert.ok(await b('reloadAvatar').isDisabled())
  }
  await checkOffline()
  await checkHeight('small deck')

@@ -67,13 +67,11 @@ impl Engine {
         }
         c.save(&self.root)?;
         self.release(false);
-        if self.config.osc_targets != c.osc_targets {
-            self.mirrors.clear();
-        }
         if self.config.port != c.port {
             self.stop();
         }
-        let reload = self.config.presets != c.presets;
+        let reload =
+            self.config.presets != c.presets || self.config.active_profile != c.active_profile;
         self.config = c;
         if reload {
             self.sync();
@@ -140,6 +138,20 @@ impl Engine {
                 if self.config.camera_preview != preview {
                     self.prefer(|config| config.camera_preview = preview)?;
                 }
+            }
+            "sidebar" => {
+                let sidebar = parse(value)?;
+                if self.config.sidebar != sidebar {
+                    self.prefer(|config| config.sidebar = sidebar)?;
+                }
+            }
+            "statusPresets" => {
+                let presets = parse(value)?;
+                self.prefer(|config| config.status_presets = presets)?;
+            }
+            "panels" => {
+                let panels = parse(value)?;
+                self.prefer(|config| config.panels = panels)?;
             }
             "refresh" => {
                 self.sync();
@@ -332,19 +344,13 @@ fn import(c: &mut Config, v: &Value) -> Res<()> {
 /// Apply only the settings present in the request.
 fn apply_settings(c: &mut Config, v: &Value) -> Res<()> {
     if let Some(profiles) = v.get("launchProfiles") {
-        c.launch_profiles = parse(profiles)?;
-        c.osc_targets
-            .retain(|id| c.launch_profiles.iter().any(|p| p.id == *id));
-        if c.osc_targets.is_empty()
-            && v.get("oscTargets").is_none()
-            && let Some(first) = c.launch_profiles.first()
-        {
-            c.osc_targets.push(first.id);
-            c.osc = false;
-        }
+        let osc = c.osc;
+        c.set_profiles(parse(profiles)?)?;
+        // Naming the next profile makes the switch deliberate.
+        c.osc |= osc && v.get("activeProfile").is_some();
     }
-    if let Some(ids) = v.get("oscTargets") {
-        c.osc_targets = parse(ids)?;
+    if let Some(id) = v.get("activeProfile") {
+        c.activate(parse(id)?)?;
     }
     for (key, setting) in [
         ("osc", &mut c.osc),

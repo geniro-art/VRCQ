@@ -29,7 +29,13 @@ pub const SCRIPTS: &[&str] = &[
     "profiles",
     "registration",
     "cloud",
+    "lists",
+    "wardrobe",
+    "user",
+    "friends",
+    "worlds",
     "settings",
+    "sidebar",
     "app",
 ];
 

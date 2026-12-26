@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8"><title>VRCQ BOOTH thumbnail</title>
+<style>
+/* 1280 px square. Screenshots and icons only; the words are names. */
+:root{--orange:#ff9826;--ink:#101316}
+*{box-sizing:border-box;margin:0}
+body{position:relative;width:1280px;height:1280px;overflow:hidden;background:var(--orange);color:var(--ink);
+  font-family:"Noto Sans JP","Noto Sans CJK JP",sans-serif;font-weight:800}
+header{position:absolute;left:56px;right:56px;top:40px;height:200px;display:flex;align-items:center;gap:30px}
+header svg{width:204px;height:204px;flex:none}
+header b{font-size:190px;line-height:1;font-weight:900;letter-spacing:-.035em}
+header div{margin-left:auto;display:grid;gap:14px;justify-items:end;font-size:46px;line-height:1}
+header div span{display:flex;align-items:center;gap:12px}
+header div svg{width:46px;height:46px}
+.window{position:absolute;overflow:hidden;border-radius:18px;border:6px solid var(--ink);background:var(--ink)}
+.window img{display:block;width:100%}
+#camera{left:660px;top:274px;width:564px;height:800px}
+#avatar{left:56px;top:274px;width:580px;height:536px}
+#expressions{left:56px;top:834px;width:580px;height:240px}
+footer{position:absolute;left:0;right:0;bottom:0;height:182px;background:var(--ink);color:var(--orange);
+  display:grid;grid-template-columns:repeat(5,auto);justify-content:space-between;align-items:center;padding:0 64px}
+footer span{display:grid;justify-items:center;gap:12px;font-size:32px;line-height:1;font-weight:700;color:#fff;white-space:nowrap}
+footer svg{width:72px;height:72px;color:var(--orange)}
+</style>
+<header><!--ICON--><b>VRCQ</b><div><span>VRChat</span><span data-icon="install">Install</span></div></header>
+<div class="window" id="avatar"><img src="avatar.png" alt=""></div>
+<div class="window" id="expressions"><img src="expressions.png" alt=""></div>
+<div class="window" id="camera"><img src="camera.png" alt=""></div>
+<footer>
+  <span data-icon="avatar">アバター</span><span data-icon="camera">カメラ</span><span data-icon="layers">メニュー</span><span data-icon="chat">チャット</span><span data-icon="keyboard">キー割り当て</span>
+</footer>
+</html>

@@ -5,8 +5,11 @@ declare const bridge: Bridge
 declare const busy: boolean
 declare const edits: Map<string, unknown>
 declare const preview: unknown
+declare const profileDraft: object
 declare function rpc(op:'state',data?:object):Promise<UiState>
 declare function rpc(op:'pause',data:{value:boolean}):Promise<unknown>
+declare function rpc(op:'appearance',data:{key:string;value:string}):Promise<unknown>
+declare function rpc(op:'sidebar',data:{value:object}):Promise<unknown>
 declare function poll(): Promise<void>
 declare function paintQuickActions(): void
 declare function paintHeightReset(): void
@@ -18,3 +21,4 @@ interface Window {
   beforeStyleEdit?: boolean
   newScript?: boolean
 }
+declare function go(tab: string): void

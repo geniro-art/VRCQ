@@ -1,7 +1,9 @@
-// The VRChat session behind hot reload, signed in on VRChat's own page.
-let rememberCloud=true
+// The VRChat session behind hot reload and the lists, signed in on VRChat's own page.
+// VRChat asks tools not to keep sessions, so storing one is the user's choice.
+let rememberCloud=false
 function vrchatLink(){
  const {avatar,connected,paused,config,hotReload:h}=state
+ const profile=config.launchProfiles.find(p=>p.id===config.activeProfile)
  const ready=avatar&&connected&&config.osc&&!paused
  const status:Record<string,string>={
    preview:t('プレビュー','Preview'),unlinked:t('未連携','Not linked'),idle:t('アバター待ち','Waiting for avatar'),
@@ -20,23 +22,22 @@ function vrchatLink(){
    paused?t('一時停止中','Paused'):status[h.status]
  const cancel=t('キャンセル','Cancel')
  const disabled=h.status==='preview'?'disabled':''
- const link=h.qr
-   ? `<svg class="link-qr" viewBox="-4 -4 ${h.qr.size+8} ${h.qr.size+8}" role="img" aria-label="${t('QR コード','QR code')}" shape-rendering="crispEdges"><path fill="#fff" d="M-4-4h${h.qr.size+8}v${h.qr.size+8}h-${h.qr.size+8}z"/><path d="${esc(h.qr.path)}"/></svg>
-       <span class="grow">${t('スマートフォンの VRChat アプリにログインし、カメラで読み取って承認してください。','Sign in to the VRChat mobile app, then scan with your phone’s camera and approve.')}<code>${esc(h.code??'')}</code></span>${btn('unlinkCloud',cancel,'ghost')}`
-   : h.signingIn
-   ? `<span class="grow">${btn('openCloud',t('ログイン画面を表示','Show sign-in window'),'primary')}</span>${btn('unlinkCloud',cancel,'ghost')}`
-   : h.linked?`<span class="grow">${detail||'—'}${h.version!=null?' · v'+esc(h.version):''}</span>${btn('unlinkCloud',t('連携解除','Unlink'),'ghost')}`
-   : h.status==='checking'?btn('unlinkCloud',cancel,'ghost')
-   : `<label class="row grow"><input id="rememberCloud" type="checkbox" ${rememberCloud?'checked':''} ${disabled}>${t('この PC に保存','Remember on this PC')}</label>
-       ${btn('linkCloud:qr',t('QR コード','QR code'),'',disabled||(h.qrWait?'disabled':''))}${btn('linkCloud',t('ログイン','Sign in'),'primary',disabled)}`
- const manual=btn('reloadAvatar',icon('sync')+t('再読み込み','Reload'),'',
-   `title="${t('着用中のアバターを再読み込み','Reload the current avatar')}" ${ready?'':'disabled'}`)
+ const tools=h.qr||h.status==='checking'?linkTool('unlinkCloud','cross',cancel)
+   : h.signingIn?linkTool('openCloud','external',t('ログイン画面を表示','Show sign-in window'))+linkTool('unlinkCloud','cross',cancel)
+   : h.linked?linkTool('unlinkCloud','logout',t('連携解除','Unlink'))
+   : `<label class="row"><input id="rememberCloud" type="checkbox" ${rememberCloud?'checked':''} ${disabled}>${t('この PC に保存','Remember on this PC')}</label>${
+     linkTool('linkCloud:qr','qr',t('QR コード','QR code'),disabled||(h.qrWait?'disabled':''))}${linkTool('linkCloud','external',t('ログイン','Sign in'),disabled)}`
+ // The code floats over the page, so that nothing below it moves.
+ const qr=h.qr?`<div class="qr-float"><svg class="link-qr" viewBox="-4 -4 ${h.qr.size+8} ${h.qr.size+8}" role="img" aria-label="${t('QR コード','QR code')}" shape-rendering="crispEdges"><path fill="#fff" d="M-4-4h${h.qr.size+8}v${h.qr.size+8}h-${h.qr.size+8}z"/><path d="${esc(h.qr.path)}"/></svg>
+   <span class="grow">${t('スマートフォンの VRChat アプリにログインし、カメラで読み取って承認してください。','Sign in to the VRChat mobile app, then scan with your phone’s camera and approve.')}<code>${esc(h.code??'')}</code></span></div>`:''
+ const wait=h.qrWait&&!h.linked&&!h.signingIn?t('QR コードは約 {0} 分後','QR code in about {0} min',h.qrWait):''
+ const about=[label||'—',h.linked&&detail!==label?detail:'',h.linked&&h.version!=null?'v'+esc(h.version):'',wait].filter(Boolean).join(' · ')
+ const manual=linkTool('reloadAvatar','sync',t('着用中のアバターを再読み込み','Reload the current avatar'),ready?'':'disabled')
  return `<section id="vrchatLink">
-   ${section(t('VRChat と連携','Link to VRChat'),pill(label||'—',!!h.linked))}
+   ${section(t('接続','Connect')+(profile&&config.launchProfiles.length>1?' · '+esc(linkLabel(profile)):''))}
    <div class="panel">
-     <div class="setting">${link}</div>
-     ${h.qrWait&&!h.linked&&!h.signingIn?`<p class="entry">${t('VRChat の回数制限のため、QR コードは約 {0} 分後に使えます。','VRChat is limiting QR codes. Try again in about {0} min.',h.qrWait)}</p>`:''}
-     ${h.signingIn?`<p class="entry">${t('パスワードは VRCQ に渡りません。','VRCQ does not receive your password.')}</p>`:''}
+     ${gameLink()}
+     <div class="cloud-link">${linkRow(icon('cloud',20),t('クラウド','Cloud'),about,tools)}${qr}</div>
      ${toggle('hotReload',t('ホットリロード','Hot reload'),config.hotReload,'',manual)}
    </div>
  </section>`

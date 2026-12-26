@@ -8,7 +8,7 @@ use time::{
     format_description::well_known::{Rfc2822, Rfc3339},
 };
 
-pub(super) const USER_AGENT: &str = concat!(
+pub(crate) const USER_AGENT: &str = concat!(
     "VRCQ/",
     env!("CARGO_PKG_VERSION"),
     " (https://github.com/geniro-art/VRCQ)"
@@ -116,8 +116,8 @@ pub(super) enum Reply {
     Avatar(Build),
 }
 
-#[derive(Debug, PartialEq)]
-pub(super) enum Error {
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum Error {
     Session,
     Limited(u64),
     Network,
@@ -127,9 +127,11 @@ pub(super) enum Error {
     Window,
     Expired,
     Unconfirmed,
+    /// The user is in no world that others could be invited to.
+    Nowhere,
 }
 
-pub(super) fn valid_cookie(value: &str) -> bool {
+pub(crate) fn valid_cookie(value: &str) -> bool {
     (1..=2048).contains(&value.len())
         && value
             .bytes()
@@ -180,26 +182,50 @@ fn device(data: &Value) -> Result<Device, Error> {
     })
 }
 
+pub(crate) const API: &str = "https://api.vrchat.cloud/api/1";
+
+/// Redirects are never followed, so a cookie cannot leave for another host.
+pub(crate) fn agent() -> ureq::Agent {
+    let builder = ureq::Agent::config_builder()
+        .user_agent(USER_AGENT)
+        .proxy(None)
+        .http_status_as_error(false)
+        .max_redirects(0)
+        .https_only(true)
+        .timeout_global(Some(Duration::from_secs(10)));
+    #[cfg(windows)]
+    let builder = {
+        use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
+        builder.tls_config(
+            TlsConfig::builder()
+                .provider(TlsProvider::NativeTls)
+                .root_certs(RootCerts::PlatformVerifier)
+                .build(),
+        )
+    };
+    builder.build().into()
+}
+
+/// Sorts an unsuccessful response into what the caller can do about it.
+pub(crate) fn check(response: &ureq::http::Response<ureq::Body>) -> Result<(), Error> {
+    match response.status().as_u16() {
+        200..=299 => Ok(()),
+        401 => Err(Error::Session),
+        403 | 404 => Err(Error::Unavailable),
+        429 => Err(Error::Limited(
+            response
+                .headers()
+                .get("Retry-After")
+                .and_then(|v| v.to_str().ok()?.parse().ok())
+                .unwrap_or(120),
+        )),
+        _ => Err(Error::Network),
+    }
+}
+
 impl Request {
     pub fn run(self) -> Result<Reply, Error> {
-        let builder = ureq::Agent::config_builder()
-            .user_agent(USER_AGENT)
-            .proxy(None)
-            .http_status_as_error(false)
-            .max_redirects(0)
-            .https_only(true)
-            .timeout_global(Some(Duration::from_secs(10)));
-        #[cfg(windows)]
-        let builder = {
-            use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
-            builder.tls_config(
-                TlsConfig::builder()
-                    .provider(TlsProvider::NativeTls)
-                    .root_certs(RootCerts::PlatformVerifier)
-                    .build(),
-            )
-        };
-        self.send(&builder.build().into(), "https://api.vrchat.cloud/api/1")
+        self.send(&agent(), API)
     }
 
     fn send(&self, client: &ureq::Agent, base: &str) -> Result<Reply, Error> {
@@ -222,20 +248,9 @@ impl Request {
         }
         .map_err(|_| Error::Network)?;
         match response.status().as_u16() {
-            200..=299 => (),
             401 if matches!(self, Self::Verify(_)) => return Ok(Reply::Pending),
-            401 => return Err(Error::Session),
             400 if matches!(self, Self::Approval(_)) => return Err(Error::Expired),
-            403 | 404 => return Err(Error::Unavailable),
-            429 => {
-                let seconds = response
-                    .headers()
-                    .get("Retry-After")
-                    .and_then(|v| v.to_str().ok()?.parse().ok())
-                    .unwrap_or(120);
-                return Err(Error::Limited(seconds));
-            }
-            _ => return Err(Error::Network),
+            _ => check(&response)?,
         }
         let bytes = response
             .body_mut()

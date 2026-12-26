@@ -6,7 +6,7 @@ impl Engine {
         if self.socket.is_some() {
             return Ok(());
         }
-        let id = self.config.osc_targets[0];
+        let id = self.config.active_profile;
         self.attach(id, self.listen_for(id)?)
     }
 
@@ -30,7 +30,6 @@ impl Engine {
 
     pub fn stop(&mut self) {
         self.disconnected();
-        self.mirrors.clear();
         self.socket = None;
         self.rx_buffer = Vec::new();
         self.receive = 0;
@@ -83,15 +82,6 @@ impl Engine {
         let socket = self.socket.as_ref().ok_or("OSC is off")?;
         wire::transmit(socket, port, addr, args.clone())?;
         self.tx += 1;
-        // Avatar reloads identify the primary avatar explicitly. Never change
-        // another profile's avatar just because the controls are linked.
-        if addr != "/avatar/change" {
-            for &other in &self.mirrors {
-                if wire::transmit(socket, other, addr, args.clone()).is_ok() {
-                    self.tx += 1;
-                }
-            }
-        }
         self.record("TX", addr, &args);
         // VRChat can echo a mode selected over OSC even with the in-game
         // camera UI closed. Don't let that echo take over the user's keys.
@@ -305,7 +295,7 @@ impl Engine {
         self.target = LaunchProfile::ports(self.source).0;
     }
 
-    pub(super) fn connected(&self) -> bool {
+    pub(crate) fn connected(&self) -> bool {
         self.online || self.last_rx.is_some_and(|t| t.elapsed().as_secs() < 8)
     }
 }

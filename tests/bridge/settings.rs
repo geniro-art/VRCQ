@@ -39,10 +39,10 @@ fn profile_links_isolate_input_and_release_all_before_switching() {
     let (b, second) = pairs.next().unwrap();
     let root = Dir::new();
     let mut app = Runtime::new(root.0.clone(), false).unwrap();
-    let settings = json!({"op":"settings","launchProfiles":[{"id":a,"name":"A"},{"id":b,"name":"B","desktop":true}],"oscTargets":[a,b]});
+    let settings = json!({"op":"settings","launchProfiles":[{"id":a,"name":"A"},{"id":b,"name":"B","desktop":true}],"activeProfile":a});
     assert!(app.request(&settings)["error"].is_null());
     let saved = Config::load(&root.0).unwrap();
-    assert_eq!(saved.osc_targets, [a, b]);
+    assert_eq!(saved.active_profile, a);
     let (tx, rx) = LaunchProfile::ports(b);
     assert_eq!(
         saved.launch_profiles[1].arguments(),
@@ -53,8 +53,8 @@ fn profile_links_isolate_input_and_release_all_before_switching() {
         ]
     );
     for invalid in [
-        json!({"oscTargets":[a,a]}),
-        json!({"oscTargets":[0]}),
+        json!({"activeProfile":[a]}),
+        json!({"activeProfile":0}),
         json!({"launchProfiles":[{"id":65535}]}),
         json!({"launchProfiles":[]}),
         json!({"launchProfiles":[{"id":0,"executable":"test"}]}),
@@ -71,10 +71,9 @@ fn profile_links_isolate_input_and_release_all_before_switching() {
         vec![String(AV.into())],
     )
     .unwrap();
-    transmit(&second, rx, "/avatar/change", vec![String(OTHER.into())]).unwrap();
     app.tick();
     let s = app.request(&json!({"op":"state"}));
-    assert_eq!(s["data"]["connectedProfiles"], json!([a, b]));
+    assert_eq!(s["data"]["connectedProfiles"], json!([a]));
     assert_eq!(s["data"]["avatar"], AV);
     let expect = |game: &UdpSocket, n| {
         let mut buf = [0; 256];
@@ -86,19 +85,76 @@ fn profile_links_isolate_input_and_release_all_before_switching() {
     let jump = json!({"op":"button","name":"Jump","value":true});
     assert!(app.request(&jump)["error"].is_null());
     expect(&first, 1);
-    expect(&second, 1);
-    app.request(&json!({"op":"settings","oscTargets":[b]}));
+    assert!(second.recv_from(&mut [0; 256]).is_err());
+    app.request(&json!({"op":"settings","activeProfile":b}));
     expect(&first, 0);
-    expect(&second, 0);
     assert_eq!(app.engine.source_profile(), b);
     assert_eq!(app.engine.receive_port(), rx);
-    assert_eq!(app.request(&json!({"op":"state"}))["data"]["avatar"], OTHER);
+    transmit(&second, rx, "/avatar/change", vec![String(OTHER.into())]).unwrap();
+    app.tick();
+    let s = app.request(&json!({"op":"state"}));
+    assert_eq!(s["data"]["avatar"], OTHER);
+    assert_eq!(s["data"]["connectedProfiles"], json!([b]));
     assert!(app.request(&jump)["error"].is_null());
     expect(&second, 1);
     app.request(&json!({"op":"settings","osc":false}));
     expect(&second, 0);
     assert!(first.recv_from(&mut [0; 256]).is_err());
     assert_eq!(app.engine.receive_port(), 0);
+}
+
+#[test]
+fn each_profile_keeps_its_own_settings() {
+    let root = Dir::new();
+    let mut app = Runtime::new(root.0.clone(), false).unwrap();
+    let mut ok = |v: Value| assert!(app.request(&v)["error"].is_null(), "{v}");
+    let load = || Config::load(&root.0).unwrap();
+    let theme = |name: &str| json!({"op":"appearance","key":"palette","value":name});
+    let presets = |list: Value| json!({"op":"statusPresets","value":list});
+    ok(theme("neon"));
+    ok(presets(json!([{"status":"busy","message":"A"}])));
+    ok(json!({"op":"settings","launchProfiles":[{"id":0},{"id":3}],"activeProfile":3}));
+    // The first use starts from the current settings.
+    assert_eq!(json!(load().appearance.palette), "neon");
+    ok(theme("mono"));
+    ok(presets(json!([])));
+    ok(json!({"op":"settings","input":true,"locale":"en"}));
+    ok(json!({"op":"settings","activeProfile":0}));
+    let zero = load();
+    assert_eq!(json!(zero.appearance.palette), "neon");
+    assert_eq!(zero.status_presets.len(), 1);
+    assert!(!zero.input);
+    // The language belongs to the window.
+    assert_eq!(zero.locale, "en");
+    // A new number keeps the settings. A removed profile leaves none behind.
+    ok(json!({"op":"settings","launchProfiles":[{"id":0},{"id":5}]}));
+    ok(json!({"op":"settings","activeProfile":5}));
+    assert_eq!(json!(load().appearance.palette), "mono");
+    assert!(load().input);
+    ok(json!({"op":"settings","launchProfiles":[{"id":0}]}));
+    assert_eq!(json!(load().appearance.palette), "neon");
+    let text = fs::read_to_string(root.0.join("settings.json")).unwrap();
+    assert!(!text.contains("profileSettings"));
+}
+
+#[test]
+fn several_old_destinations_become_one_and_panels_persist() {
+    let root = Dir::new();
+    let old = json!({"launchProfiles":[{"id":0},{"id":3}],"oscTargets":[3,0]});
+    fs::write(root.0.join("settings.json"), old.to_string()).unwrap();
+    assert_eq!(Config::load(&root.0).unwrap().active_profile, 3);
+    let mut app = Runtime::new(root.0.clone(), false).unwrap();
+    let mut panels = |v: Value| app.request(&json!({"op":"panels","value":v}))["error"].is_null();
+    assert!(panels(json!(["worlds", "deck"])));
+    assert!(!panels(json!(["deck", "deck"])));
+    assert!(!panels(json!(["camera"])));
+    let saved = Config::load(&root.0).unwrap();
+    assert_eq!(saved.panels, ["worlds", "deck"]);
+    assert_eq!(saved.active_profile, 3);
+    // Removing the profile in use disconnects instead of controlling another.
+    app.request(&json!({"op":"settings","launchProfiles":[{"id":0}]}));
+    let saved = Config::load(&root.0).unwrap();
+    assert_eq!((saved.active_profile, saved.osc), (0, false));
 }
 
 #[test]

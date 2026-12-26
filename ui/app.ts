@@ -1,16 +1,26 @@
 // Page routing, polling and the document-wide event handlers.
 
-// Every page but Settings needs VRChat. Until it answers, they all show the
+// User, Friends and Worlds need only the linked account. Every other page but VRChat
+// and Settings needs the running game. Until it answers, they all show the
 // connection view while the navigation stays the same.
 const linked=()=>state.config.osc&&state.connected
 const isSettings=(page:string)=>['general','appearance','advanced'].includes(page)
 
 function paint(){
+ paintPage(tab)
+ sidePages().forEach(paintPage)
+}
+function paintPage(tab:string){
  if(tab==='appearance')return paintAppearance()
  if(tab==='general'||tab==='advanced')paintSettings()
+ if(tab==='vrchat')return paintSettings()
  if(tab==='general')return paintGeneral()
  if(tab==='advanced')return paintMonitor()
+ if(tab==='user')return paintUser()
+ if(tab==='friends')return paintFriends()
+ if(tab==='worlds')return paintWorlds()
  if(!linked())return
+ if(tab==='wardrobe')return paintWardrobe()
  if(isCamera(tab))return paintCamera()
  if(tab==='expressions')return paintExpressions()
  if(tab==='deck')return paintControls()
@@ -24,29 +34,78 @@ function paint(){
  if(tab==='parameters')return showParams()
 }
 
-const navButton=(page:string,label:string,current:string)=>btn('go:'+page,label,'',page===current?'aria-current="page"':'')
-function navigation(page:string){
- $('nav').innerHTML=
-   navButton('deck',t('専用ギミック','Gimmicks'),page)+
-   navButton('avatar',t('アバター','Avatar'),page)+
-   navButton('expressions','Expression Menu',page)+
-   navButton('camera',t('カメラ','Camera'),page)+
-   navButton('parameters',t('パラメータ','Parameters'),page)+
-   navButton('settings',t('設定','Settings'),page)
+const pageNames=():Record<string,string>=>({
+ avatars:t('アバター','Avatar'),deck:t('専用ギミック','Gimmicks'),avatar:t('操作','Controls'),wardrobe:t('着替え','Wardrobe'),expressions:'Expression',camera:t('カメラ','Camera'),
+ parameters:t('パラメータ','Parameters'),user:t('ユーザー','User'),friends:t('フレンド','Friends'),worlds:t('ワールド','Worlds'),vrchat:t('接続','Connect'),settings:t('設定','Settings')
+})
+
+// A wide window shows more pages beside the open one, in the order chosen in Settings. The open
+// page keeps the width it has in a normal window.
+const MAIN_WIDTH=900,SIDE_WIDTH=400
+function sidePages(){
+ if(!state)return []
+ const available:Record<string,unknown>={
+   deck:linked()&&state.active.length,friends:accountLinked(),wardrobe:linked()&&accountLinked(),
+   worlds:accountLinked(),parameters:linked(),user:accountLinked()
+ }
+ return state.config.panels.filter(page=>page!==tab&&available[page])
+   .slice(0,Math.max(0,Math.floor((innerWidth-sidebarSpace()-MAIN_WIDTH)/SIDE_WIDTH)))
+}
+function sideView(page:string){
+ const name=pageNames()[page]
+ const body=page==='deck'?deck():page==='friends'?friendsView():page==='user'?userView():page==='worlds'?worldsView():page==='wardrobe'?wardrobeView():parametersView()
+ return `<h2>${btn('go:'+page,name+icon('chevron',14),'ghost')}</h2>${body}`
+}
+/** Rebuilds only what changed, so scrolling and typing in the others survive. */
+function renderSides(){
+ const root=$('#sides'),pages=sidePages()
+ const panes=new Map([...root.querySelectorAll<HTMLElement>('.side')].map(el=>[el.dataset.page!,el]))
+ for(const [page,el] of panes)if(!pages.includes(page)){
+   if(pressed&&el.contains(pressed.b))endPress()
+   el.remove()
+ }
+ pages.forEach((page,i)=>{
+   let el=panes.get(page)
+   if(!el){
+     el=document.createElement('aside')
+     el.className='side'
+     el.dataset.page=page
+   }
+   if(root.children[i]!==el)root.insertBefore(el,root.children[i]??null)
+   const key=JSON.stringify([lang,pageLayout(page),state.paused])
+   if(el.dataset.key===key||(el.dataset.key&&(pressed||el.querySelector(':is(input:not([data-slider]),select):focus'))))return
+   el.dataset.key=key
+   el.setAttribute('aria-label',pageNames()[page])
+   el.innerHTML=sideView(page)
+ })
 }
 
-function subnav(pages:Record<string,string>){
- return `<div class="subnav">${Object.entries(pages).map(([page,label])=>navButton(page,label,tab)).join('')}</div>`
-}
 function view(page:string){
  if(page==='settings'){
-   return subnav({general:t('一般','General'),appearance:t('外観','Appearance'),advanced:t('詳細設定','Advanced')})+
-     (tab==='advanced'?advanced():tab==='appearance'?appearancePanel():settings())
+   return tab==='advanced'?advanced():tab==='appearance'?appearancePanel():settings()
  }
+ if(page==='vrchat')return `<div class="general vrchat">${vrchatLink()}</div>`
+ if(page==='user')return accountLinked()?userView():linkPrompt()
+ if(page==='friends')return accountLinked()?friendsView():linkPrompt()
+ if(page==='worlds')return accountLinked()?worldsView():linkPrompt()
  if(!linked())return welcome
  if(page==='deck')return deck()
  if(page==='expressions')return expressionView()
- return page==='parameters'?parametersView():avatarView()
+ if(page==='parameters')return parametersView()
+ if(page==='wardrobe')return accountLinked()?wardrobeView():linkPrompt()
+ return avatarView()
+}
+// Preserve the switch under the pointer and any open port fields when a
+// setting changes. Only rebuild a page for changes to its structure.
+function pageLayout(page:string):unknown[]{
+ const s=state,c=s.config
+ if(isCloud(page))return [c.osc]
+ if(page==='expressions')return [c.osc,c.port,s.avatar]
+ if(page==='appearance')return [c.locale]
+ if(page==='general')return [c.locale,c.osc,shotBusy(),s.installed,s.packaged]
+ if(page==='vrchat')return [c.port,c.launchProfiles,requestedLink(),gameStatus(),clientRunning(c.activeProfile),s.hotReload,!!s.avatar,!!s.window]
+ if(page==='advanced')return [c.osc,c.port,c.mcpPort,c.library,s.receive,s.remote]
+ return [accountLinked(),c,s.generation,s.unity,s.presets,s.avatar,s.receive,s.remote,isCamera(page)&&cameraSignature()]
 }
 function render(force=false){
  const s=state, c=s.config
@@ -63,16 +122,14 @@ function render(force=false){
  const alert=$('#alert'), message=errs.join(' ')
  alert.hidden=!message
  if(alert.textContent!==message)alert.textContent=message
- // Preserve the switch under the pointer and any open port fields when a
- // setting changes. Only rebuild a page for changes to its structure.
- const layout=tab==='expressions'?[c.osc,c.port,s.avatar]:tab==='appearance'?[c.locale]:tab==='general'?[c.locale,c.osc,shotBusy(),s.hotReload,!!s.avatar,s.installed,s.packaged]:
-   tab==='advanced'?[c.osc,c.port,c.mcpPort,c.library,c.launchProfiles,s.receive,s.remote]:
-   [c,s.generation,s.unity,s.presets,s.avatar,s.receive,s.remote,isCamera(tab)&&cameraSignature()]
- const key=JSON.stringify([tab,lang,layout,s.connected,s.paused,s.hasExpressions])
+ const key=JSON.stringify([tab,lang,pageLayout(tab),isCloud(tab)&&accountLinked(),s.connected,s.paused,s.hasExpressions])
+ renderSidebar()
+ // First, so that a page moving to the middle never exists twice.
+ renderSides()
  if(force||key!==signature){
    // A focused form field must never hide a recording started from MCP.
    // Without a connection there is nothing left to edit outside Settings.
-   const editing=(linked()||isSettings(tab))&&tab!=='expressions'&&!isCamera(tab)&&$('main :is(input:not([data-slider]),select,textarea):focus-within')
+   const editing=(linked()||isSettings(tab)||tab==='vrchat'||isCloud(tab))&&tab!=='expressions'&&!isCamera(tab)&&$('main :is(input:not([data-slider]),select,textarea):focus-within')
    if(!force&&(pressed||dialog().open||editing))return
    releaseCompass()
    stopTyping()
@@ -81,13 +138,13 @@ function render(force=false){
    signature=key
    document.documentElement.lang=lang
    const page=isSettings(tab)?'settings':tab
-   navigation(page)
    if(page==='camera'&&linked())renderCamera()
    else $('#content').innerHTML=view(page)
    if($('#welcome'))paintLinks($('#welcome'))
    if(textBox()){textBox().value=chatDraft.text;input('sound').checked=chatDraft.sound}
    if(s.paused)document.querySelectorAll<HTMLInputElement|HTMLButtonElement>('[data-hold],#heightBar,#heightValue,.avatar-chat :is(input,textarea,button)').forEach(el=>el.disabled=true)
  }
+ paintCount()
  paint()
  document.querySelectorAll<HTMLInputElement>('input[type=range]').forEach(paintRange)
 }
@@ -96,13 +153,16 @@ async function poll(){
  busy=true
  try{
    const previous=tab==='expressions'?snapshot?.expressionMenu:undefined
-   const read=rpc('state',{monitor:tab==='advanced',camera:needsCameraState(tab),expressions:tab==='expressions',
+   const read=rpc('state',{monitor:tab==='advanced',camera:needsCameraState(tab),expressions:tab==='expressions',...cloudRequest(),
      knownExpressionIcons:previous?.icons?[snapshot.generation,previous.revision]:undefined})
    const readId=seq
    const next=await read
    if(snapshot?.avatar!==next.avatar)foldedProfiles.clear()
+   // Another profile has another account. Nothing typed for one may reach the other.
+   if(snapshot&&snapshot.config.activeProfile!==next.config.activeProfile)receiveCloud(null)
    snapshot=next
    if(snapshot.expressionMenu&&previous?.icons)snapshot.expressionMenu.icons??=previous.icons
+   receiveCloud(next.cloud)
    displayState(readId)
  }catch(e){fail(e)}finally{
    busy=false
@@ -114,10 +174,10 @@ function go(page:string){
  if(tab==='expressions'&&page!==tab)rpc('closeExpressions').catch(fail)
  $('#toast').hidden=true
  endPress()
- tab=page==='settings'?'general':page
+ tab=page==='settings'?'general':page==='avatars'?'deck':page
  frozen=false
  render(true)
- if(needsCameraState(tab)||tab==='expressions')poll()
+ if(needsCameraState(tab)||tab==='expressions'||isCloud(tab))poll()
  $('main').scrollTop=0
 }
 async function act(b:HTMLButtonElement){
@@ -126,11 +186,15 @@ async function act(b:HTMLButtonElement){
  switch(a){
  case 'window':return send(a,{action:i})
  case 'go':go(i);return
+ case 'sidebar':return toggleSidebar()
+ case 'branch':return toggleBranch(i)
  case 'update':return checkUpdate(i==='apply')
  case 'tracking':return toggleTracking(b)
  case 'inputMode':return setInputMode(i,mode,b)
  case 'connection':return toggleLink()
- case 'route':return toggleLink(index)
+ case 'useProfile':return selectLink(index,state.config.osc)
+ case 'sidePanel':return toggleSidePanel(i)
+ case 'linkMenu':return placeLinkMenu(b)
  case 'client':return clientClick(index)
  case 'launchEdit':return editLaunchProfile(i===undefined?undefined:index)
  case 'launchRemove':return saveLaunchProfile(true)
@@ -148,6 +212,18 @@ async function act(b:HTMLButtonElement){
  case 'linkCloud':return send(a,{remember:rememberCloud,qr:i==='qr'})
  case 'openCloud':case 'unlinkCloud':return send(a)
  case 'reloadAvatar':return send(a,{avatar:state.avatar},t('再読み込みを要求しました','Reload requested'))
+ case 'wear':return wear(b)
+ case 'profileSave':return saveProfile(b)
+ case 'presetAdd':return addPreset(b)
+ case 'messageUse':return useMessage(b)
+ case 'presetUse':return usePreset(index,b)
+ case 'presetRemove':return savePresets(c.statusPresets.filter((_,n)=>n!==index))
+ case 'profileReset':return resetProfile(b)
+ case 'cloud':return cloudAction(i,b)
+ case 'cloudList':return chooseList(i,mode)
+ case 'cloudRefresh':return refreshList(i,b)
+ case 'pick':return pick(i,mode)
+ case 'openWorld':return openWorld(b.dataset.id!)
  case 'mcpEdit':return editMcpPort(true)
  case 'mcpCancel':return editMcpPort(false)
  case 'mcpPort':{
@@ -228,6 +304,8 @@ document.addEventListener('focusout',e=>{
 })
 document.addEventListener('input',e=>{
  const b=e.target
+ if((b instanceof HTMLInputElement||b instanceof HTMLTextAreaElement||b instanceof HTMLSelectElement)&&b.dataset.profile)
+   return editProfile(b.dataset.profile as ProfileField,b.value)
  if(b instanceof HTMLTextAreaElement&&b.id==='text')return chatInput(b)
  if(!(b instanceof HTMLInputElement))return
  if(b.type==='range')paintRange(b)
@@ -246,6 +324,7 @@ document.addEventListener('input',e=>{
    $('#value'+b.dataset.slider).textContent=shortVal(+b.value)
    rpc('touch',{index:+b.dataset.slider,value:+b.value,generation:state.generation}).catch(fail)
  }
+ if(b.dataset.filter)return filterCloud(b.dataset.filter,b.value)
  avatarInput(b)
 })
 function startPress(b:HTMLButtonElement){
@@ -311,5 +390,15 @@ window.addEventListener('blur',()=>{
 })
 window.addEventListener('focus',()=>clearTimeout(pendingBlur))
 document.addEventListener('visibilitychange',()=>{if(document.hidden)releasePanel()})
+let resizing=0
+window.addEventListener('resize',()=>{
+ cancelAnimationFrame(resizing)
+ resizing=requestAnimationFrame(()=>{
+   if(!state)return
+   const before=$('#sides').childElementCount
+   render()
+   if($('#sides').childElementCount>before)poll()
+ })
+})
 poll()
 setInterval(()=>{if(!document.hidden)poll()},450)

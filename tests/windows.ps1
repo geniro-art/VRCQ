@@ -105,7 +105,7 @@ function Test-VrcqMcp {
 }
 # These controls need a live connection. Without one the page shows only the connection view.
 function Test-VrcqAvatarPage {
-    (Wait-VrcqElement 'Avatar' -Button).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+    (Wait-VrcqElement 'Controls' -Button).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
     [void](Wait-VrcqElement 'AFK' -Button)
     [void](Wait-VrcqElement 'Enable Safe Mode' -Button)
     [void](Wait-VrcqElement 'Avatar height')

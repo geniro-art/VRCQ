@@ -1,8 +1,8 @@
 //! Compare the current avatar's Windows build across Cloud snapshots.
 //! Only the OSC worker may act on a result. HTTP never holds the runtime lock.
-mod api;
+pub(crate) mod api;
 #[cfg(any(windows, test))]
-mod pipeline;
+pub(crate) mod pipeline;
 #[cfg(any(windows, test))]
 mod session;
 #[cfg(windows)]
@@ -12,6 +12,7 @@ use crate::{engine::Engine, model::Res};
 use api::{Build, Device, Error, Reply, Request, valid_cookie};
 use serde_json::{Value, json};
 use std::{
+    collections::BTreeMap,
     sync::mpsc::{Receiver, TryRecvError, sync_channel},
     thread,
     time::{Duration, Instant},
@@ -46,9 +47,14 @@ pub enum SignIn {
 
 #[derive(Default)]
 pub(crate) struct HotReload {
-    initialized: bool,
+    /// The launch profile that the session belongs to. None before the first tick.
+    profile: Option<u16>,
     session: Option<String>,
     transient: bool,
+    /// Unsaved sessions of the other profiles, for as long as VRCQ runs.
+    kept: BTreeMap<u16, String>,
+    /// Profiles with a session on this PC.
+    saved: Vec<u16>,
     signing_in: bool,
     // The latest cookie from the sign-in window that is not verified yet.
     candidate: Option<String>,
@@ -62,6 +68,9 @@ pub(crate) struct HotReload {
     watch: Option<Watch>,
     #[cfg(any(windows, test))]
     pipeline: pipeline::Pipeline,
+    // Keep listening without an avatar to watch, for friends and notifications.
+    #[cfg(any(windows, test))]
+    listen: bool,
     last_check: Option<Instant>,
     retry_after: Option<Instant>,
     failures: u32,
@@ -69,6 +78,14 @@ pub(crate) struct HotReload {
 }
 
 impl HotReload {
+    pub fn listening() -> Self {
+        Self {
+            #[cfg(any(windows, test))]
+            listen: true,
+            ..Self::default()
+        }
+    }
+
     fn start(&mut self, request: Request) -> Res<()> {
         let (tx, rx) = sync_channel(1);
         thread::Builder::new()
@@ -101,16 +118,13 @@ impl HotReload {
                 } else {
                     self.signing_in = true;
                 }
-                self.transient = cmd["remember"] == false;
+                self.transient = cmd["remember"] != true;
             }
             // The desktop brings its sign-in window forward.
             "openCloud" if self.signing_in => (),
             "unlinkCloud" => {
                 #[cfg(windows)]
-                if self.session.is_some()
-                    && !self.transient
-                    && !windows::forget(engine.profile_dir())
-                {
+                if self.session.is_some() && !self.transient && !self.forget(engine) {
                     return Err("Could not clear VRCQ session".into());
                 }
                 self.session = None;
@@ -161,6 +175,31 @@ impl HotReload {
         self.error = None;
     }
 
+    pub fn session(&self) -> Option<&str> {
+        self.session.as_deref()
+    }
+
+    /// VRChat rejected the session for another request.
+    pub fn expire(&mut self, e: &mut Engine) {
+        if self.session.is_some() {
+            self.accept(Err(Error::Session), e, Instant::now());
+        }
+    }
+
+    /// VRChat's limit applies to the account, not to one kind of request.
+    pub fn limited(&self) -> Option<Instant> {
+        self.retry_after
+            .filter(|_| matches!(self.error, Some(Error::Limited(_))))
+    }
+    pub fn hold(&mut self, until: Instant) {
+        self.retry_after = self.retry_after.max(Some(until));
+    }
+
+    #[cfg(windows)]
+    pub fn take_feed(&mut self) -> pipeline::Feed {
+        std::mem::take(&mut self.pipeline.feed)
+    }
+
     fn streaming(&self) -> bool {
         #[cfg(any(windows, test))]
         return self.pipeline.online();
@@ -172,13 +211,8 @@ impl HotReload {
         if e.simulation || !cfg!(windows) {
             return;
         }
-        if !self.initialized {
-            #[cfg(windows)]
-            {
-                self.session = windows::load(e.profile_dir());
-            }
-            self.initialized = true;
-        }
+        #[cfg(windows)]
+        self.follow(e);
         let now = Instant::now();
         if let Some(request) = self.advance(e, now)
             && self.start(request).is_err()
@@ -187,16 +221,57 @@ impl HotReload {
         }
     }
 
+    /// Opens the session of the profile in use and drops those of removed ones.
+    #[cfg(windows)]
+    fn follow(&mut self, e: &Engine) {
+        let id = e.active_profile();
+        if self.profile != Some(id) {
+            self.switch(id, || windows::load(e.profile_dir(), id));
+            self.saved = windows::saved(e.profile_dir());
+        }
+        let known = |id: &u16| e.launch_profiles().iter().any(|p| p.id == *id);
+        self.kept.retain(|id, _| known(id));
+        self.saved
+            .retain(|id| known(id) || !windows::forget(e.profile_dir(), *id));
+    }
+
+    #[cfg(any(windows, test))]
+    fn switch(&mut self, id: u16, load: impl FnOnce() -> Option<String>) {
+        // VRChat's limit also covers the next account on this PC.
+        let limit = self.error.take().filter(|e| matches!(e, Error::Limited(_)));
+        self.reset();
+        self.error = limit;
+        self.last_check = None;
+        let left = self.profile.replace(id);
+        if let (Some(left), Some(auth), true) = (left, self.session.take(), self.transient) {
+            self.kept.insert(left, auth);
+        }
+        self.session = self.kept.remove(&id);
+        self.transient = self.session.is_some();
+        self.session = self.session.take().or_else(load);
+    }
+
+    #[cfg(windows)]
+    fn forget(&mut self, e: &Engine) -> bool {
+        let id = e.active_profile();
+        let done = windows::forget(e.profile_dir(), id);
+        self.saved = windows::saved(e.profile_dir());
+        done
+    }
+
     fn advance(&mut self, e: &mut Engine, now: Instant) -> Option<Request> {
         if self.session.is_some() {
             self.track(e);
             #[cfg(any(windows, test))]
-            if let Some(w) = &mut self.watch {
+            if self.watch.is_some() || self.listen {
                 let auth = self
                     .session
                     .as_deref()
                     .filter(|_| !e.simulation && self.retry_after.is_none_or(|t| t <= now));
-                if self.pipeline.poll(auth, &w.id, now) {
+                let worn = self.watch.as_ref().map_or("", |w| &w.id);
+                if self.pipeline.poll(auth, worn, now)
+                    && let Some(w) = &mut self.watch
+                {
                     w.notified.get_or_insert(now);
                 }
             } else {
@@ -297,7 +372,7 @@ impl HotReload {
                     Error::Session => {
                         #[cfg(windows)]
                         if self.session.is_some() && !self.transient && !e.simulation {
-                            windows::forget(e.profile_dir());
+                            self.forget(e);
                         }
                         self.session = None;
                         self.transient = false;
@@ -348,7 +423,8 @@ impl HotReload {
                 self.reset();
                 #[cfg(windows)]
                 if !self.transient && !e.simulation {
-                    self.transient = !windows::save(e.profile_dir(), &auth);
+                    self.transient = !windows::save(e.profile_dir(), e.active_profile(), &auth);
+                    self.saved = windows::saved(e.profile_dir());
                 }
                 self.session = Some(auth);
                 self.track(e);
@@ -406,6 +482,15 @@ impl HotReload {
         }
     }
 
+    fn linked_profiles(&self) -> Vec<u16> {
+        let current = self.profile.filter(|_| self.session.is_some());
+        let mut ids: Vec<u16> = self.saved.iter().chain(self.kept.keys()).copied().collect();
+        ids.extend(current);
+        ids.sort_unstable();
+        ids.dedup();
+        ids
+    }
+
     pub fn state(&self, e: &Engine) -> Value {
         let w = self.watch.as_ref();
         let status = if e.simulation || !cfg!(windows) {
@@ -420,7 +505,7 @@ impl HotReload {
                 Error::NoWindows => "noWindows",
                 Error::Window => "noWindow",
                 Error::Expired => "codeExpired",
-                Error::Unconfirmed => "unconfirmed",
+                Error::Unconfirmed | Error::Nowhere => "unconfirmed",
             }
         } else if self.signing_in || self.device.is_some() {
             "pending"
@@ -445,6 +530,7 @@ impl HotReload {
         };
         json!({
             "status":status,"linked":self.session.is_some(),"transient":self.session.is_some() && self.transient,
+            "profiles":self.linked_profiles(),
             "signingIn":self.signing_in,
             "code":self.device.as_ref().map(|d| &d.user_code),
             "qrWait":self.qr_wait(Instant::now()),

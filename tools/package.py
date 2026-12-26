@@ -28,12 +28,11 @@ VERSION = tomllib.loads((ROOT / "Cargo.toml").read_text(encoding="utf-8"))["pack
 ]
 RELEASE = BUILD / "release" / f"v{VERSION}"
 ARCHIVES = BUILD / "archives" / f"v{VERSION}"
+GUIDE = BUILD / "docs/index.html"
 SETUP = BUILD / "setup"
 MSIX = BUILD / "msix"
 EXE = CARGO / notices.TARGET / "release/vrcq.exe"
 DESKTOP_FILES = (
-    "docs/Studio.md",
-    "docs/MCP.md",
     "examples/Studio/bow.json",
     "examples/Studio/portrait.json",
 )
@@ -235,10 +234,15 @@ def package_archives(stage, signed):
     )
     zipped(stage / "VRCQ-Windows.zip", base)
     zipped(stage / "VRCQ.zip", base)
+    # The guide is larger than the app, so it is a separate download.
+    page = GUIDE.read_bytes()
+    assert b"</html>" in page[-4096:] and str(Path.home()).encode() not in page
+    (stage / "VRCQ-Guide.html").write_bytes(page)
     archives = [
         "VRCQ.zip",
         "VRCQ-Windows.zip",
         "VRCQ-Emotes.unitypackage",
+        "VRCQ-Guide.html",
     ]
     if signed:
         archives.extend(installer.build(stage, VERSION, *setup_inputs()))

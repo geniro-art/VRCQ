@@ -162,18 +162,20 @@ fn claim_extra_window(base: &Path, profile: Option<&str>) -> Res<u16> {
     let root = window_root(base, slot);
     let mut child = if root.join("settings.json").is_file() {
         let mut child = Config::load(&root)?;
-        child.launch_profiles = settings.launch_profiles;
+        child.set_profiles(settings.launch_profiles)?;
         child
     } else {
         let mut child = settings;
         child.focus_key.clear();
         child.mcp = false;
-        child.input = false;
+        // Keys reach only the window's own client. Two windows on one
+        // client would press everything twice.
+        child.input &= child.active_profile != id;
         child.hot_reload = false;
         child
     };
     child.osc = true;
-    child.osc_targets = vec![id];
+    child.activate(id)?;
     child.save(&root)?;
     Ok(slot)
 }
@@ -259,8 +261,8 @@ pub fn run() -> Res<()> {
         .with_decorations(false)
         .with_visible(false)
         .with_window_icon(icon())
-        .with_min_inner_size(LogicalSize::new(520., 480. + TITLEBAR_HEIGHT))
-        .with_inner_size(LogicalSize::new(840., 580. + TITLEBAR_HEIGHT))
+        .with_min_inner_size(LogicalSize::new(568., 480. + TITLEBAR_HEIGHT))
+        .with_inner_size(LogicalSize::new(1008., 580. + TITLEBAR_HEIGHT))
         .build(&event_loop)
         .map_err(|e| e.to_string())?;
     switch.borrow_mut().attach(window.hwnd() as _);
