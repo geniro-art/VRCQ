@@ -1,5 +1,5 @@
 //! The runtime thread. It owns the engine and answers panel requests in order.
-use super::{Focus, UiEvent};
+use super::{Focus, UiEvent, sign_in::SignInWindow, window::theme};
 use crate::startup;
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -15,13 +15,14 @@ use tao::event_loop::EventLoopProxy;
 use vrcq::{
     model::{LaunchProfile, Res},
     release::windows::uninstaller,
-    runtime::Runtime,
+    runtime::{Runtime, SignIn},
 };
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
 
 pub(super) enum Request {
     Run(u64, Value, EventLoopProxy<UiEvent>),
     Install(u64, Child, EventLoopProxy<UiEvent>),
+    SignIn(SignIn),
     Shutdown,
 }
 
@@ -32,13 +33,18 @@ pub(super) struct Worker {
     handle: Option<thread::JoinHandle<()>>,
 }
 impl Worker {
-    pub fn start(mut rt: Runtime, slot: u16) -> Self {
+    pub fn start(mut rt: Runtime, slot: u16, root: PathBuf) -> Self {
         let (requests, rx) = mpsc::channel();
+        let reports = requests.clone();
         let handle = thread::spawn(move || {
             let mut focus = Focus::default();
             let mut next = Instant::now();
             let installed = uninstaller().is_some();
+            let mut sign_in: Option<SignInWindow> = None;
             loop {
+                if !rt.signing_in() {
+                    sign_in = None;
+                }
                 if Instant::now() >= next {
                     rt.tick();
                     let e = &mut rt.engine;
@@ -63,6 +69,17 @@ impl Worker {
                         }
                         let done = result.get("error").is_none();
                         let leaving = op == "uninstall" && done;
+                        if matches!(op, "linkCloud" | "openCloud") && done && rt.signing_in() {
+                            if let Some(page) = &sign_in {
+                                page.show();
+                            } else {
+                                let theme = theme(rt.engine.appearance().theme);
+                                match SignInWindow::open(root.clone(), theme, reports.clone()) {
+                                    Ok(page) => sign_in = Some(page),
+                                    Err(_) => rt.sign_in(SignIn::Failed),
+                                }
+                            }
+                        }
                         let appearance =
                             (op == "appearance" && done).then(|| rt.engine.appearance());
                         let _ = proxy.send_event(UiEvent::Reply {
@@ -88,6 +105,7 @@ impl Worker {
                             break;
                         }
                     }
+                    Ok(Request::SignIn(event)) => rt.sign_in(event),
                     Err(RecvTimeoutError::Timeout) => continue,
                     Ok(Request::Shutdown) | Err(RecvTimeoutError::Disconnected) => break,
                 }

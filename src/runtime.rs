@@ -1,4 +1,5 @@
 //! One owner for UI, keyboard and MCP inputs. The OSC worker drains MCP requests.
+pub use crate::hot_reload::SignIn;
 use crate::{
     engine::{
         Engine,
@@ -47,6 +48,13 @@ impl Runtime {
         if let Some(server) = &mut self.mcp {
             server.tick(&mut self.engine);
         }
+    }
+    /// Whether the desktop should keep VRChat's sign-in page open.
+    pub fn signing_in(&self) -> bool {
+        self.hot_reload.signing_in()
+    }
+    pub fn sign_in(&mut self, event: SignIn) {
+        self.hot_reload.sign_in(event);
     }
     pub fn tick_shutdown(&mut self) {
         self.mcp = None;

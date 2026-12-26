@@ -1,5 +1,6 @@
 mod focus;
 mod foreground;
+mod sign_in;
 mod window;
 mod worker;
 use crate::{
@@ -232,7 +233,7 @@ pub fn run() -> Res<()> {
     };
     let mut appearance = rt.engine.appearance();
     let mut switch = focus::Switch::new(rt.engine.focus_key());
-    let mut worker = Worker::start(rt, slot);
+    let mut worker = Worker::start(rt, slot, root.clone());
     if headless && !wait_for_window(&mut switch, close_with_game.then_some(targets.unity)) {
         return Ok(());
     }

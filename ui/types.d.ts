@@ -144,7 +144,7 @@ interface UiState {
   camera?: Record<string, CameraControl>
   timeline: Timeline
   window?: {pinned: boolean; maximized: boolean; backdrop?: boolean; focusBlocked?: boolean}
-  hotReload: {status: string; code?: string; version?: number; linked?: boolean; transient?: boolean}
+  hotReload: {status: string; signingIn?: boolean; qrWait?: number; code?: string | null; qr?: {size: number; path: string} | null; version?: number; linked?: boolean; transient?: boolean}
   simulation: boolean
   startupModes: Record<'unity'|'vrchat', StartupMode>
   unity: string[]

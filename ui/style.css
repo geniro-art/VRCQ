@@ -274,6 +274,9 @@ main>*{margin-inline:auto;width:min(100%,840px);flex:none}
 #vrchatLink label{gap:6px;flex-wrap:nowrap}
 #vrchatLink label:has(:enabled){cursor:pointer}
 #vrchatLink label input{flex:none;margin:0}
+#vrchatLink .link-qr{flex:none;width:148px;height:148px;border-radius:6px}
+#vrchatLink .link-qr+span{font-size:12px;line-height:1.45}
+#vrchatLink .link-qr+span code{display:block;margin-top:6px;font-size:14px}
 #vrchatLink p{font-size:12px;line-height:1.45;padding-block:3px}
 #focusKey,#uninstall,#updates button{padding:3px 9px;min-height:28px;font-size:12px}
 #updates [role=status]{color:var(--muted);font-size:12px}
@@ -767,7 +770,6 @@ main:has(#viewfinder)>*{width:min(100%,1000px)}
 #shotPlan pre{margin:0;padding:12px 18px;white-space:pre-wrap;max-height:230px;overflow:auto}
 #dollyDelay{width:calc(11ch + 38px);text-align:right}
 .entry>.grow{min-width:130px}
-.device-code{font-size:17px;letter-spacing:1px;user-select:all}
 #mcpEndpoint,#mcpEditor{display:flex;align-items:center;gap:6px}
 #mcpUrl{user-select:all}
 #mcpEditor code{white-space:nowrap}
@@ -892,8 +894,6 @@ dialog::backdrop{background:#16191d66}
   .general .startup-options button{min-width:0;padding-inline:3px;font-size:12px}
   #vrchatLink button:not(.switch){padding-inline:6px}
   #vrchatLink label{font-size:12px}
-  #vrchatLink .device-code{font-size:14px;letter-spacing:0}
-  #vrchatLink .device-code~button{padding-inline:3px}
   header,nav,header:has(#connection),header:has(#connection) nav{gap:10px}
 }
 @media(max-width:589px){

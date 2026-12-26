@@ -34,10 +34,14 @@ async function main(){
  let cloud:UiState['hotReload']|undefined
  let remember:boolean|undefined
  let clients:Partial<UiState>={}
- await p.exposeFunction('exchange',async (v:{op:string;action:string;version?:string;remember?:boolean})=>{
+ await p.exposeFunction('exchange',async (v:{op:string;action:string;version?:string;remember?:boolean;qr?:boolean})=>{
    if(cloud&&v.op==='linkCloud'){
      remember=v.remember
-     cloud={status:'pending',code:'TEST-123'}
+     if(v.qr){
+       cloud={status:'pending',code:'TEST-123',qr:{size:21,path:'M0 0h7v7h-7zM14 0h7v7h-7zM0 14h7v7h-7z'}}
+       return {data:null}
+     }
+     cloud={status:'pending',signingIn:true}
      return {data:null}
    }
    if(cloud&&v.op==='openCloud'){
@@ -709,21 +713,34 @@ async function main(){
  assert.ok(await rememberBox.isChecked())
  assert.ok(await b('linkCloud').isEnabled())
  await snap('CloudLink')
+ cloud={status:'limited',qrWait:47}
+ await p.waitForFunction(()=>state.hotReload.qrWait===47)
+ assert.ok(await b('linkCloud:qr').isDisabled())
+ assert.ok(await b('linkCloud').isEnabled())
+ assert.ok((await linkSection.textContent())?.includes('約 47 分後'))
+ cloud={status:'unlinked'}
+ await p.waitForFunction(()=>!state.hotReload.qrWait)
+ await click('linkCloud:qr')
+ await linkSection.locator('.link-qr').waitFor()
+ assert.equal(await linkSection.locator('code').textContent(),'TEST-123')
+ assert.equal(await b('openCloud').count(),0)
+ await checkWidth('QR code')
+ await snap('CloudQr')
+ await click('unlinkCloud')
  await click('linkCloud')
  await b('openCloud').waitFor()
  assert.equal(remember,true)
- assert.equal(await p.locator('.device-code').textContent(),'TEST-123')
  assert.equal(await rememberBox.count(),0)
- assert.equal(await b('openCloud').textContent(),'ブラウザーで承認')
- await checkWidth('browser approval')
- await snap('CloudApprove')
+ assert.equal(await b('openCloud').textContent(),'ログイン画面を表示')
+ await checkWidth('sign-in')
+ await snap('CloudSignIn')
  await click('unlinkCloud')
  await rememberBox.uncheck()
  await click('linkCloud')
  await click('openCloud')
  await p.waitForFunction(()=>state.hotReload.linked)
  assert.equal(remember,false)
- assert.equal(await p.locator('.device-code').count(),0)
+ assert.equal(await b('openCloud').count(),0)
  assert.ok((await linkSection.textContent())?.includes('今回のみ'))
  assert.equal(await b('hotReload').getAttribute('aria-checked'),'false')
  await click('hotReload')
@@ -1268,15 +1285,22 @@ async function main(){
  await checkWidth('small hot reload')
  await snap('SmallHotReload')
  cloud={status:'unlinked'}
+ await b('linkCloud:qr').waitFor()
+ await checkWidth('small link choices')
+ await snap('SmallCloudLink')
+ await click('linkCloud:qr')
+ await linkSection.locator('.link-qr').waitFor()
+ await checkWidth('small QR code')
+ await snap('SmallCloudQr')
+ await click('unlinkCloud')
  await click('linkCloud')
  await b('openCloud').waitFor()
- await checkWidth('small browser approval')
+ await checkWidth('small sign-in')
  // Below 590 px the two settings columns stack and the page scrolls.
  await p.setViewportSize({width:590,height:512})
- await checkHeight('small browser approval')
+ await checkHeight('small sign-in')
  await p.setViewportSize({width:520,height:512})
- assert.ok(await p.locator('.device-code').evaluate(el=>el.clientHeight<=parseFloat(getComputedStyle(el).lineHeight)+1))
- await snap('SmallCloudApprove')
+ await snap('SmallCloudSignIn')
  await click('unlinkCloud')
  cloud=undefined
  assert.equal(await b('go:advanced').textContent(),'Advanced')

@@ -145,7 +145,7 @@ async function act(b:HTMLButtonElement){
  case 'profileSwitch':return switchProfile(b.dataset.profile!)
  case 'appearance':return chooseAppearance(i as LookKey,mode as LookChoice)
  case 'osc':case 'hotReload':case 'mcp':case 'presets':return setting(a)
- case 'linkCloud':return send(a,{remember:rememberCloud})
+ case 'linkCloud':return send(a,{remember:rememberCloud,qr:i==='qr'})
  case 'openCloud':case 'unlinkCloud':return send(a)
  case 'reloadAvatar':return send(a,{avatar:state.avatar},t('再読み込みを要求しました','Reload requested'))
  case 'mcpEdit':return editMcpPort(true)

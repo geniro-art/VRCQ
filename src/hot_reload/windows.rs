@@ -1,6 +1,5 @@
-//! Only VRCQ's own approved session, for this Windows user on this PC.
+//! Only VRCQ's own signed-in session, for this Windows user on this PC.
 use super::{api::valid_cookie, session};
-use crate::win32::wide;
 use std::{ffi::OsString, os::windows::ffi::OsStringExt, path::Path, ptr, slice};
 use windows_sys::{
     Win32::{
@@ -11,10 +10,7 @@ use windows_sys::{
                 CRYPT_INTEGER_BLOB, CRYPTPROTECT_UI_FORBIDDEN, CryptProtectData, CryptUnprotectData,
             },
         },
-        UI::{
-            Shell::{CSIDL_LOCAL_APPDATA, SHGetFolderPathW, ShellExecuteW},
-            WindowsAndMessaging::SW_SHOWNORMAL,
-        },
+        UI::Shell::{CSIDL_LOCAL_APPDATA, SHGetFolderPathW},
     },
     core::{PCWSTR, w},
 };
@@ -151,22 +147,6 @@ fn read_legacy(root: &Path) -> Option<String> {
 fn forget_legacy() -> bool {
     // SAFETY: the target is a static nul-terminated string.
     unsafe { CredDeleteW(TARGET, CRED_TYPE_GENERIC, 0) != 0 || GetLastError() == ERROR_NOT_FOUND }
-}
-
-pub(super) fn open(url: &str) -> bool {
-    let url = wide(url);
-    // SAFETY: the URL is validated by the device response parser, never a UI argument.
-    unsafe {
-        ShellExecuteW(
-            ptr::null_mut(),
-            w!("open"),
-            url.as_ptr(),
-            ptr::null(),
-            ptr::null(),
-            SW_SHOWNORMAL,
-        ) as isize
-            > 32
-    }
 }
 
 #[cfg(test)]

@@ -1,5 +1,6 @@
-//! Only metadata and device authorization. Asset URLs identify a build and are never fetched.
+//! Only avatar metadata, sign-in checks and device authorization. Asset URLs identify a build and are never fetched.
 use crate::model::avatar_id;
+use qrcode::{Color, QrCode};
 use serde_json::{Value, json};
 use std::time::{Duration, Instant};
 use time::{
@@ -13,10 +14,11 @@ pub(super) const USER_AGENT: &str = concat!(
     " (https://github.com/geniro-art/VRCQ)"
 );
 
+/// A sign-in that the VRChat mobile app approves by scanning a QR code.
 pub(super) struct Device {
     pub code: String,
     pub user_code: String,
-    pub url: String,
+    pub qr: Value,
     pub interval: Duration,
     pub expires: Instant,
 }
@@ -99,7 +101,12 @@ impl Build {
 pub(super) enum Request {
     Link,
     Approval(String),
-    Avatar { id: String, auth: String },
+    /// VRChat issues the cookie before two-factor authentication completes.
+    Verify(String),
+    Avatar {
+        id: String,
+        auth: String,
+    },
 }
 
 pub(super) enum Reply {
@@ -117,6 +124,7 @@ pub(super) enum Error {
     Invalid,
     NoWindows,
     Unavailable,
+    Window,
     Expired,
     Unconfirmed,
 }
@@ -128,6 +136,20 @@ pub(super) fn valid_cookie(value: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b"-_+.~%=".contains(&b))
 }
 
+/// The dark modules as an SVG path, one unit per module, without the margin.
+fn qr(text: &str) -> Result<Value, Error> {
+    let code = QrCode::new(text).map_err(|_| Error::Invalid)?;
+    let size = code.width();
+    let path: String = code
+        .to_colors()
+        .iter()
+        .enumerate()
+        .filter(|(_, c)| **c == Color::Dark)
+        .map(|(i, _)| format!("M{} {}h1v1h-1z", i % size, i / size))
+        .collect();
+    Ok(json!({"size":size,"path":path}))
+}
+
 fn device(data: &Value) -> Result<Device, Error> {
     let code = data["deviceCode"]
         .as_str()
@@ -136,24 +158,23 @@ fn device(data: &Value) -> Result<Device, Error> {
     let user_code = data["userCode"]
         .as_str()
         .filter(|s| (1..=40).contains(&s.len()))
+        .filter(|s| s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-'))
         .ok_or(Error::Invalid)?;
-    if !user_code
-        .bytes()
-        .all(|b| b.is_ascii_alphanumeric() || b == b'-')
-    {
-        return Err(Error::Invalid);
-    }
-    // Construct the public link locally. Never open a URL supplied by a response.
-    let url = format!("https://vrchat.com/home/device?code={user_code}&source=app");
     let seconds = data["expiresIn"].as_u64().ok_or(Error::Invalid)?.min(900);
     let interval = data["interval"]
         .as_u64()
         .ok_or(Error::Invalid)?
-        .clamp(5, 900);
+        // VRChat limits these checks per address and hour, well below what its
+        // own five-second interval would use.
+        .clamp(10, 900);
     Ok(Device {
         code: code.into(),
         user_code: user_code.into(),
-        url,
+        // Construct the link locally. Never show a URL supplied by a response.
+        // Only the mobile app handles this page. Browsers are sent elsewhere.
+        qr: qr(&format!(
+            "https://vrchat.com/home/device?code={user_code}&source=app"
+        ))?,
         interval: Duration::from_secs(interval),
         expires: Instant::now() + Duration::from_secs(seconds),
     })
@@ -189,6 +210,10 @@ impl Request {
                 .post(format!("{base}/auth/device/status"))
                 .header("Content-Type", "application/json")
                 .send(json!({"deviceCode":code}).to_string().as_bytes()),
+            Self::Verify(auth) if valid_cookie(auth) => client
+                .get(format!("{base}/auth/user"))
+                .header("Cookie", format!("auth={auth}"))
+                .call(),
             Self::Avatar { id, auth } if avatar_id(id) && valid_cookie(auth) => client
                 .get(format!("{base}/avatars/{id}"))
                 .header("Cookie", format!("auth={auth}"))
@@ -198,6 +223,7 @@ impl Request {
         .map_err(|_| Error::Network)?;
         match response.status().as_u16() {
             200..=299 => (),
+            401 if matches!(self, Self::Verify(_)) => return Ok(Reply::Pending),
             401 => return Err(Error::Session),
             400 if matches!(self, Self::Approval(_)) => return Err(Error::Expired),
             403 | 404 => return Err(Error::Unavailable),
@@ -240,6 +266,11 @@ impl Request {
             }
             Self::Approval(_) if data["status"] == "pending" => Ok(Reply::Pending),
             Self::Approval(_) => Err(Error::Expired),
+            Self::Verify(_) if data["requiresTwoFactorAuth"].is_array() => Ok(Reply::Pending),
+            Self::Verify(auth) if data["id"].as_str().is_some_and(|id| !id.is_empty()) => {
+                Ok(Reply::Linked(auth.clone()))
+            }
+            Self::Verify(_) => Err(Error::Invalid),
             Self::Avatar { id, .. } => {
                 let mut build = Build::from_avatar(id, &data)?;
                 if let Some(date) = response.headers().get("Date").and_then(|h| h.to_str().ok()) {
@@ -289,36 +320,50 @@ mod tests {
             let start = receive();
             assert_eq!(start.method(), &Method::Post);
             assert_eq!(start.url(), "/auth/device/code");
-            let response = json!({
-                "userCode":"TEST-123","deviceCode":"dc_private","expiresIn":300,"interval":5,
-                "verificationUrlComplete":"https://untrusted.invalid/"
-            });
             start
-                .respond(Response::from_string(response.to_string()))
+                .respond(Response::from_string(
+                    json!({"userCode":"TEST-123","deviceCode":"dc_private",
+                        "expiresIn":300,"interval":5})
+                    .to_string(),
+                ))
                 .unwrap();
-            for step in 0..2 {
+            for step in 0..3 {
                 let mut check = receive();
                 assert_eq!(check.method(), &Method::Post);
                 assert_eq!(check.url(), "/auth/device/status");
                 let body: Value = serde_json::from_reader(check.as_reader()).unwrap();
                 assert_eq!(body, json!({"deviceCode":"dc_private"}));
-                if step == 0 {
-                    check
-                        .respond(Response::from_string(r#"{"status":"pending"}"#))
-                        .unwrap();
-                } else {
-                    check
-                        .respond(
-                            Response::from_string(r#"{"user":{"id":"test"}}"#).with_header(
-                                Header::from_bytes(
-                                    "Set-Cookie",
-                                    "auth=authcookie_test; Path=/; Secure; HttpOnly",
-                                )
-                                .unwrap(),
-                            ),
+                let response = match step {
+                    0 => Response::from_string(r#"{"status":"pending"}"#),
+                    1 => Response::from_string(r#"{"user":{"id":"usr_test"}}"#).with_header(
+                        Header::from_bytes(
+                            "Set-Cookie",
+                            "auth=authcookie_phone; Path=/; Secure; HttpOnly",
                         )
-                        .unwrap();
-                }
+                        .unwrap(),
+                    ),
+                    _ => Response::from_string(r#"{"error":{"message":"expired_token"}}"#)
+                        .with_status_code(400),
+                };
+                check.respond(response).unwrap();
+            }
+            for (status, body) in [
+                (401, json!({"error":{"message":"Missing Credentials"}})),
+                (200, json!({"requiresTwoFactorAuth":["totp","otp"]})),
+                (200, json!({"id":"usr_test"})),
+            ] {
+                let check = receive();
+                assert_eq!(check.method(), &Method::Get);
+                assert_eq!(check.url(), "/auth/user");
+                assert!(
+                    check
+                        .headers()
+                        .iter()
+                        .any(|h| h.field.equiv("Cookie") && h.value == "auth=authcookie_test")
+                );
+                check
+                    .respond(Response::from_string(body.to_string()).with_status_code(status))
+                    .unwrap();
             }
             let avatar = receive();
             assert_eq!(avatar.method(), &Method::Get);
@@ -354,16 +399,22 @@ mod tests {
         let Reply::Device(d) = send(Request::Link).unwrap() else {
             panic!()
         };
-        assert_eq!(
-            d.url,
-            "https://vrchat.com/home/device?code=TEST-123&source=app"
-        );
-        assert_eq!(d.interval, Duration::from_secs(5));
-        let approve = || send(Request::Approval(d.code.clone())).unwrap();
-        assert!(matches!(approve(), Reply::Pending));
-        let Reply::Linked(auth) = approve() else {
+        assert_eq!(d.user_code, "TEST-123");
+        assert_eq!(d.interval, Duration::from_secs(10));
+        let approve = || send(Request::Approval(d.code.clone()));
+        assert!(matches!(approve(), Ok(Reply::Pending)));
+        assert!(matches!(approve(), Ok(Reply::Linked(auth)) if auth == "authcookie_phone"));
+        assert!(matches!(approve(), Err(Error::Expired)));
+        let verify = || send(Request::Verify("authcookie_test".into())).unwrap();
+        assert!(matches!(verify(), Reply::Pending));
+        assert!(matches!(verify(), Reply::Pending));
+        let Reply::Linked(auth) = verify() else {
             panic!()
         };
+        assert!(matches!(
+            send(Request::Verify("bad;cookie".into())),
+            Err(Error::Invalid)
+        ));
         let read = || {
             send(Request::Avatar {
                 id: ID.into(),

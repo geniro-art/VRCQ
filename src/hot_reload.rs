@@ -9,7 +9,7 @@ mod session;
 mod windows;
 
 use crate::{engine::Engine, model::Res};
-use api::{Build, Device, Error, Reply, Request};
+use api::{Build, Device, Error, Reply, Request, valid_cookie};
 use serde_json::{Value, json};
 use std::{
     sync::mpsc::{Receiver, TryRecvError, sync_channel},
@@ -23,6 +23,7 @@ const POLL: Duration = Duration::from_secs(60);
 const RECONCILE: Duration = Duration::from_secs(600);
 const SETTLE: Duration = Duration::from_secs(2);
 const MIN_GAP: Duration = Duration::from_secs(5);
+const QR_RETRY: Duration = Duration::from_secs(15);
 
 struct Watch {
     id: String,
@@ -34,13 +35,29 @@ struct Watch {
     sent: bool,
 }
 
+/// What the sign-in window reports. It never sees or passes on a password.
+#[derive(Debug, PartialEq)]
+pub enum SignIn {
+    /// VRChat's session cookie, which may still need two-factor authentication.
+    Cookie(String),
+    Closed,
+    Failed,
+}
+
 #[derive(Default)]
 pub(crate) struct HotReload {
     initialized: bool,
     session: Option<String>,
     transient: bool,
+    signing_in: bool,
+    // The latest cookie from the sign-in window that is not verified yet.
+    candidate: Option<String>,
+    verifying: Option<String>,
+    // The QR code on screen and when to ask about it next.
     device: Option<Device>,
     approval_at: Option<Instant>,
+    // VRChat's limit on QR codes. It does not affect the sign-in window.
+    qr_after: Option<Instant>,
     job: Option<Receiver<Result<Reply, Error>>>,
     watch: Option<Watch>,
     #[cfg(any(windows, test))]
@@ -70,28 +87,24 @@ impl HotReload {
         }
         match cmd["op"].as_str().unwrap_or_default() {
             "linkCloud"
-                if self.session.is_none() && self.device.is_none() && self.job.is_none() =>
+                if self.session.is_none()
+                    && !self.signing_in
+                    && self.device.is_none()
+                    && self.job.is_none() =>
             {
-                if self.retry_after.is_some_and(|at| at > Instant::now()) {
-                    return Err("Please wait before retrying".into());
+                if cmd["qr"] == true && self.qr_wait(Instant::now()) > 0 {
+                    return Err("VRChat is limiting QR codes".into());
                 }
                 self.error = None;
-                self.start(Request::Link)?;
+                if cmd["qr"] == true {
+                    self.start(Request::Link)?;
+                } else {
+                    self.signing_in = true;
+                }
                 self.transient = cmd["remember"] == false;
             }
-            "openCloud" => {
-                let device = self
-                    .device
-                    .as_ref()
-                    .filter(|d| d.expires > Instant::now())
-                    .ok_or("Device code expired")?;
-                #[cfg(windows)]
-                if !windows::open(&device.url) {
-                    return Err("Could not open VRChat".into());
-                }
-                #[cfg(not(windows))]
-                let _ = &device.url;
-            }
+            // The desktop brings its sign-in window forward.
+            "openCloud" if self.signing_in => (),
             "unlinkCloud" => {
                 #[cfg(windows)]
                 if self.session.is_some()
@@ -109,14 +122,43 @@ impl HotReload {
         Ok(Value::Null)
     }
 
+    pub fn signing_in(&self) -> bool {
+        self.signing_in
+    }
+
+    pub fn sign_in(&mut self, event: SignIn) {
+        if !self.signing_in {
+            return;
+        }
+        match event {
+            SignIn::Cookie(auth) if valid_cookie(&auth) => self.candidate = Some(auth),
+            SignIn::Cookie(_) => (),
+            SignIn::Closed => self.reset(),
+            SignIn::Failed => {
+                self.reset();
+                self.error = Some(Error::Window);
+            }
+        }
+    }
+
+    /// Minutes until VRChat accepts QR code checks again.
+    fn qr_wait(&self, now: Instant) -> u64 {
+        self.qr_after
+            .and_then(|at| at.checked_duration_since(now))
+            .map_or(0, |d| d.as_secs().div_ceil(60))
+    }
+
     fn reset(&mut self) {
         #[cfg(any(windows, test))]
         self.pipeline.stop();
         self.watch = None;
+        self.signing_in = false;
+        self.candidate = None;
+        self.verifying = None;
         self.device = None;
+        self.approval_at = None;
         self.job = None;
         self.error = None;
-        self.approval_at = None;
     }
 
     fn streaming(&self) -> bool {
@@ -175,15 +217,19 @@ impl HotReload {
             self.accept(result, e, now);
         }
         self.confirm(e, now);
-        if self.retry_after.is_some_and(|at| at > now) {
-            return None;
-        }
         if let Some(device) = &self.device {
             if self.approval_at.is_some_and(|at| now >= at) {
                 self.approval_at = Some(now + device.interval);
                 return Some(Request::Approval(device.code.clone()));
             }
             return None;
+        }
+        if self.retry_after.is_some_and(|at| at > now) {
+            return None;
+        }
+        if self.signing_in {
+            self.verifying = self.candidate.take();
+            return self.verifying.clone().map(Request::Verify);
         }
         let online = self.streaming();
         let w = self.watch.as_mut()?;
@@ -257,6 +303,14 @@ impl HotReload {
                         self.transient = false;
                         self.reset();
                     }
+                    // Only QR codes make requests before there is a session or window.
+                    Error::Limited(s) if self.session.is_none() && !self.signing_in => {
+                        self.device = None;
+                        self.qr_after = Some(now + Duration::from_secs(s.clamp(60, 86400)));
+                    }
+                    Error::Network if self.session.is_none() && !self.signing_in => {
+                        self.approval_at = Some(now + QR_RETRY);
+                    }
                     Error::Network | Error::Limited(_) => {
                         self.failures = (self.failures + 1).min(5);
                         let min = if let Error::Limited(s) = error {
@@ -266,8 +320,15 @@ impl HotReload {
                         };
                         let delay = min.max(60 << (self.failures - 1));
                         self.retry_after = Some(now + Duration::from_secs(delay));
+                        // Try the same cookie again unless a newer one arrived.
+                        self.candidate = self.candidate.take().or(self.verifying.take());
                     }
-                    _ => self.device = None,
+                    _ => {
+                        self.signing_in = false;
+                        self.candidate = None;
+                        self.verifying = None;
+                        self.device = None;
+                    }
                 }
                 self.error = Some(error);
                 return;
@@ -281,6 +342,7 @@ impl HotReload {
                 self.approval_at = Some(now + d.interval);
                 self.device = Some(d);
             }
+            // The window reports again once the page moves on.
             Reply::Pending => (),
             Reply::Linked(auth) => {
                 self.reset();
@@ -356,10 +418,11 @@ impl HotReload {
                 Error::Network => "network",
                 Error::Invalid => "invalid",
                 Error::NoWindows => "noWindows",
+                Error::Window => "noWindow",
                 Error::Expired => "codeExpired",
                 Error::Unconfirmed => "unconfirmed",
             }
-        } else if self.device.is_some() {
+        } else if self.signing_in || self.device.is_some() {
             "pending"
         } else if self.job.is_some() || w.is_some_and(|w| w.confirm.is_some()) {
             "checking"
@@ -382,7 +445,10 @@ impl HotReload {
         };
         json!({
             "status":status,"linked":self.session.is_some(),"transient":self.session.is_some() && self.transient,
+            "signingIn":self.signing_in,
             "code":self.device.as_ref().map(|d| &d.user_code),
+            "qrWait":self.qr_wait(Instant::now()),
+            "qr":self.device.as_ref().map(|d| &d.qr),
             "version":w.and_then(|w| w.build.as_ref()).map(|b| b.version),
         })
     }

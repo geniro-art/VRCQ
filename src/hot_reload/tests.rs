@@ -49,34 +49,40 @@ fn expect_reload(peer: &UdpSocket) {
 }
 
 #[test]
-fn approval_is_independent_of_the_avatar_watch() {
+fn sign_in_is_independent_of_the_avatar_watch() {
     let dir = std::env::temp_dir().join(format!("vrcq-link-{}", std::process::id()));
     let mut e = Engine::new(dir.clone(), true).unwrap();
     let mut hot = HotReload::default();
     let now = Instant::now();
-    let interval = Duration::from_secs(5);
     e.connect().unwrap();
     e.discovered(9000, Some(A.into()), Default::default());
     assert!(!e.hot_reload_enabled());
-    hot.accept(
-        Ok(Reply::Device(Device {
-            code: "private-device-code".into(),
-            user_code: "TEST-123".into(),
-            url: "https://example.test".into(),
-            interval,
-            expires: now + POLL,
-        })),
-        &mut e,
-        now,
-    );
-    assert_eq!(hot.state(&e)["code"], "TEST-123");
-    assert!(!hot.state(&e).to_string().contains("private-device-code"));
+    hot.signing_in = true;
+    assert_eq!(hot.state(&e)["signingIn"], true);
     assert!(hot.advance(&mut e, now).is_none());
-    assert!(matches!(hot.advance(&mut e, now + interval),
-        Some(Request::Approval(code)) if code == "private-device-code"));
+    // A cookie that still needs two-factor authentication is checked once.
+    hot.sign_in(SignIn::Cookie("bad;cookie".into()));
+    assert!(hot.advance(&mut e, now).is_none());
+    hot.sign_in(SignIn::Cookie("test-session".into()));
+    assert!(!hot.state(&e).to_string().contains("test-session"));
+    assert!(matches!(hot.advance(&mut e, now),
+        Some(Request::Verify(auth)) if auth == "test-session"));
+    deliver(&mut hot, Reply::Pending);
+    assert!(hot.advance(&mut e, now).is_none());
+    assert_eq!(hot.state(&e)["signingIn"], true);
+    // The next page reports it again. A failed check is retried after a delay.
+    hot.sign_in(SignIn::Cookie("test-session".into()));
+    assert!(hot.advance(&mut e, now).is_some());
+    hot.accept(Err(Error::Network), &mut e, now);
+    assert_eq!(hot.state(&e)["signingIn"], true);
+    assert!(hot.advance(&mut e, now).is_none());
+    assert!(matches!(
+        hot.advance(&mut e, now + POLL),
+        Some(Request::Verify(_))
+    ));
     deliver(&mut hot, Reply::Linked("test-session".into()));
-    assert!(hot.advance(&mut e, now + interval).is_none());
-    assert!(hot.state(&e)["code"].is_null());
+    assert!(hot.advance(&mut e, now + POLL).is_none());
+    assert_eq!(hot.state(&e)["signingIn"], false);
     assert!(hot.watch.is_none());
     e.dispatch(&json!({"op":"settings","hotReload":true}))
         .unwrap();
@@ -91,6 +97,78 @@ fn approval_is_independent_of_the_avatar_watch() {
     assert!(hot.watch.is_none() && hot.job.is_none() && !hot.streaming());
     assert_eq!(hot.session.as_deref(), Some("test-session"));
     fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn qr_sign_in_polls_at_the_given_interval_and_expires() {
+    let (mut e, _peer, _) = rig();
+    let now = Instant::now();
+    let interval = Duration::from_secs(5);
+    let shown = || {
+        Reply::Device(Device {
+            code: "private-device-code".into(),
+            user_code: "TEST-123".into(),
+            qr: json!({"size":1,"path":"M0 0h1v1h-1z"}),
+            interval,
+            expires: now + POLL,
+        })
+    };
+    let mut hot = HotReload::default();
+    hot.accept(Ok(shown()), &mut e, now);
+    let state = hot.state(&e);
+    assert_eq!(state["code"], "TEST-123");
+    assert_eq!(state["qr"]["size"], 1);
+    assert_eq!(state["signingIn"], false);
+    assert!(!state.to_string().contains("private-device-code"));
+    assert!(hot.advance(&mut e, now).is_none());
+    assert!(matches!(hot.advance(&mut e, now + interval),
+        Some(Request::Approval(code)) if code == "private-device-code"));
+    assert!(hot.advance(&mut e, now + interval).is_none());
+    deliver(&mut hot, Reply::Linked("test-session".into()));
+    hot.advance(&mut e, now + interval);
+    assert_eq!(hot.session.as_deref(), Some("test-session"));
+    assert!(hot.state(&e)["qr"].is_null());
+
+    let mut hot = HotReload::default();
+    hot.accept(Ok(shown()), &mut e, now);
+    assert!(hot.advance(&mut e, now + POLL).is_none());
+    assert_eq!(hot.error, Some(Error::Expired));
+    assert!(hot.state(&e)["code"].is_null());
+
+    // A brief outage keeps the code. VRChat's limit ends it, but only for QR codes.
+    let mut hot = HotReload::default();
+    hot.accept(Ok(shown()), &mut e, now);
+    hot.accept(Err(Error::Network), &mut e, now);
+    assert_eq!(hot.state(&e)["code"], "TEST-123");
+    assert!(hot.advance(&mut e, now + interval).is_none());
+    assert!(matches!(
+        hot.advance(&mut e, now + QR_RETRY),
+        Some(Request::Approval(_))
+    ));
+    hot.accept(Err(Error::Limited(2823)), &mut e, now);
+    assert!(hot.device.is_none() && hot.retry_after.is_none());
+    assert_eq!(hot.qr_wait(now), 48);
+    assert_eq!(hot.qr_wait(now + Duration::from_secs(2823)), 0);
+    hot.signing_in = true;
+    hot.sign_in(SignIn::Cookie("test-session".into()));
+    assert!(matches!(hot.advance(&mut e, now), Some(Request::Verify(_))));
+}
+
+#[test]
+fn closing_or_failing_the_sign_in_window_ends_the_attempt() {
+    let mut hot = HotReload::default();
+    hot.sign_in(SignIn::Cookie("unsolicited".into()));
+    assert!(hot.candidate.is_none());
+    for (event, error) in [
+        (SignIn::Closed, None),
+        (SignIn::Failed, Some(Error::Window)),
+    ] {
+        hot.signing_in = true;
+        hot.sign_in(SignIn::Cookie("test-session".into()));
+        hot.sign_in(event);
+        assert!(!hot.signing_in() && hot.candidate.is_none());
+        assert_eq!(hot.error, error);
+    }
 }
 
 #[cfg(windows)]

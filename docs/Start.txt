@@ -135,8 +135,10 @@ VRCQ.zip と VRCQ-Windows.zip の内容は同じです。
   Windows の Authenticode 署名はありません。アバターやワールドによって一部の操作は制限されます。
 
 VRChat と連携（任意）
-・「設定 → 一般」下部の「VRChat と連携」で「連携する」を押します。
-  「ブラウザーで承認」を押し、vrchat.com でコードが VRCQ の表示と一致することを確認して承認します。
+・「設定 → 一般」下部の「VRChat と連携」で「ログイン」か「QR コード」を選びます。
+  「ログイン」では、開いたウィンドウに VRChat のログインページが表示されるので、2 段階認証まで済ませます。ログインすると自動で閉じます。
+  「QR コード」では、ログイン済みの VRChat アプリが入ったスマートフォンで読み取って承認します。
+  VRCQ が受け取るのはログイン後のセッションだけで、パスワードは受け取りません。
 ・VRChat の非公式 Web API を使用します。「この PC に保存」がオンの場合（初期設定）、
   セッションは Windows の DPAPI で暗号化され、%LOCALAPPDATA%\VRCQ\cloud.sqlite3 に保存されます。
   今回だけ使うには連携前に保存をオフにします。「連携解除」でこの PC の保存済みセッションを削除できます。
@@ -215,8 +217,10 @@ First use
    You can also use Gimmicks with mouse bindings disabled.
 
 Link to VRChat (optional)
-• Find Link to VRChat near the bottom of Settings → General and select Link.
-  Choose Approve in browser. Check that the code on vrchat.com matches VRCQ before approving.
+• Find Link to VRChat near the bottom of Settings → General and choose Sign in or QR code.
+  Sign in: a window opens VRChat's own login page. Sign in there, including two-factor authentication. It then closes by itself.
+  QR code: scan it with a phone that has the VRChat mobile app signed in, then approve.
+  VRCQ receives only the resulting session, never your password.
 • This uses the unofficial VRChat Web API. With Remember on this PC enabled (the default),
   VRCQ encrypts the session with Windows DPAPI and saves it in %LOCALAPPDATA%\VRCQ\cloud.sqlite3.
   Turn off that option before linking to use the session just once. Unlink deletes the saved session on this PC.
