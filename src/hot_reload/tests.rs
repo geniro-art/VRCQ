@@ -485,11 +485,33 @@ fn each_profile_has_its_own_session() {
     hot.session = Some("unsaved-b".into());
     hot.transient = true;
     hot.error = Some(Error::Limited(60));
-    hot.retry_after = Some(Instant::now());
+    hot.limit = Some(Instant::now());
     hot.switch(0, || Some("saved-a".into()));
     assert_eq!(hot.session.as_deref(), Some("saved-a"));
     assert!(!hot.transient && hot.limited().is_some());
     hot.switch(2, || panic!("kept in memory"));
     assert_eq!(hot.session.as_deref(), Some("unsaved-b"));
     assert!(hot.transient);
+}
+
+#[test]
+fn a_limit_on_the_lists_follows_to_the_next_account() {
+    let until = Instant::now() + Duration::from_secs(3600);
+    let mut hot = HotReload::default();
+    hot.switch(0, || Some("a".into()));
+    hot.hold(until);
+    hot.switch(1, || Some("b".into()));
+    assert_eq!(hot.limited(), Some(until));
+}
+
+#[test]
+fn a_renumbered_profile_stays_linked() {
+    let (e, _peer, _) = rig();
+    let mut hot = HotReload::default();
+    hot.switch(0, || None);
+    hot.session = Some("a".into());
+    hot.transient = true;
+    hot.renumber(&e, 0, 4);
+    hot.switch(4, || panic!("already in use"));
+    assert_eq!(hot.session(), Some("a"));
 }

@@ -37,6 +37,8 @@ Authorization: Bearer <contents of mcp.token>
 | `receive`, `remote` | OSC receive port and destination port |
 | `rx`, `tx` | Messages received and sent |
 | `mcpHeld` | Addresses held by MCP |
+| `disabledProfiles` | Gimmick profiles that are turned off |
+| `dollyImport` | Whether VRChat accepts a Dolly import |
 
 VRChat's picture and sound are not included.
 

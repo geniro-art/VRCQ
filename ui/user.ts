@@ -128,13 +128,14 @@ function useMessage(b:HTMLButtonElement){
 async function usePreset(index:number,b:HTMLButtonElement){
  const preset=state.config.statusPresets[index]
  b.blur()
+ await sendCloud({action:'profile',...preset})
  delete profileDraft.status
  delete profileDraft.message
- await send('cloudAction',{action:'profile',...preset})
+ paintUser()
 }
 async function saveProfile(b:HTMLButtonElement){
  b.blur()
- await send('cloudAction',{action:'profile',...profileDraft})
+ await sendCloud({action:'profile',...profileDraft})
 }
 function resetProfile(b:HTMLButtonElement){
  b.blur()

@@ -1,4 +1,4 @@
-//! Export the app icon as a vector SVG: `pnpm icon`.
+//! Export the app icon as a vector SVG: `mise run icon`.
 #[path = "../src/logo.rs"]
 mod logo;
 

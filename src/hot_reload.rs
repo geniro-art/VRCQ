@@ -73,6 +73,8 @@ pub(crate) struct HotReload {
     listen: bool,
     last_check: Option<Instant>,
     retry_after: Option<Instant>,
+    /// VRChat's limit on the account, also when the lists ran into it.
+    limit: Option<Instant>,
     failures: u32,
     error: Option<Error>,
 }
@@ -188,11 +190,11 @@ impl HotReload {
 
     /// VRChat's limit applies to the account, not to one kind of request.
     pub fn limited(&self) -> Option<Instant> {
-        self.retry_after
-            .filter(|_| matches!(self.error, Some(Error::Limited(_))))
+        self.limit
     }
     pub fn hold(&mut self, until: Instant) {
-        self.retry_after = self.retry_after.max(Some(until));
+        self.limit = self.limit.max(Some(until));
+        self.retry_after = self.retry_after.max(self.limit);
     }
 
     #[cfg(windows)]
@@ -249,6 +251,27 @@ impl HotReload {
         self.session = self.kept.remove(&id);
         self.transient = self.session.is_some();
         self.session = self.session.take().or_else(load);
+    }
+
+    /// A profile that only changed its number keeps its account.
+    pub fn renumber(&mut self, e: &Engine, old: u16, new: u16) {
+        if let Some(auth) = self.kept.remove(&old) {
+            self.kept.insert(new, auth);
+        }
+        let current = self.profile == Some(old);
+        if current {
+            self.profile = Some(new);
+        }
+        #[cfg(windows)]
+        if self.saved.contains(&old) {
+            if windows::renumber(e.profile_dir(), old, new) {
+                self.saved = windows::saved(e.profile_dir());
+            } else if current {
+                self.transient = self.session.is_some();
+            }
+        }
+        #[cfg(not(windows))]
+        let _ = e;
     }
 
     #[cfg(windows)]
@@ -395,6 +418,9 @@ impl HotReload {
                         };
                         let delay = min.max(60 << (self.failures - 1));
                         self.retry_after = Some(now + Duration::from_secs(delay));
+                        if min > 0 {
+                            self.limit = self.limit.max(self.retry_after);
+                        }
                         // Try the same cookie again unless a newer one arrived.
                         self.candidate = self.candidate.take().or(self.verifying.take());
                     }
@@ -410,7 +436,8 @@ impl HotReload {
             }
         };
         self.failures = 0;
-        self.retry_after = None;
+        // The lists may have reached a limit while this request was under way.
+        self.retry_after = self.limit.filter(|at| *at > now);
         self.error = None;
         match reply {
             Reply::Device(d) => {

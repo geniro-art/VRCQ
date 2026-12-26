@@ -10,6 +10,7 @@ declare function rpc(op:'state',data?:object):Promise<UiState>
 declare function rpc(op:'pause',data:{value:boolean}):Promise<unknown>
 declare function rpc(op:'appearance',data:{key:string;value:string}):Promise<unknown>
 declare function rpc(op:'sidebar',data:{value:object}):Promise<unknown>
+declare function rpc(op:'camera',data:{name:string;args:object}):Promise<unknown>
 declare function poll(): Promise<void>
 declare function paintQuickActions(): void
 declare function paintHeightReset(): void

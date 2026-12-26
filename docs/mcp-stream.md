@@ -37,6 +37,8 @@ Authorization: Bearer <mcp.token の中身>
 | `receive`、`remote` | OSC の受信ポート、送信先のポート |
 | `rx`、`tx` | 受信した数、送信した数 |
 | `mcpHeld` | MCP が押しているアドレス |
+| `disabledProfiles` | オフにしている専用ギミック |
+| `dollyImport` | ドリーの読み込みを VRChat が受け付けるか |
 
 VRChat の画面の映像と音声は含みません。
 

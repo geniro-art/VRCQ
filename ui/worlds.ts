@@ -32,7 +32,7 @@ function openWorld(id:string){
  <div class="between">${btn('cancel',t('キャンセル','Cancel'),'ghost')}<button class="primary">${t('作成','Create')}</button></div>`,{
    submit:async()=>{
      try{
-       await send('cloudAction',{action:'open',world:id,access:instanceAccess,region:instanceRegion})
+       await sendCloud({action:'open',world:id,access:instanceAccess,region:instanceRegion})
        dialog().close()
      }catch(error){showIssue(errorText(error))}
    }

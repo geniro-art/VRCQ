@@ -160,7 +160,8 @@ fn claim_extra_window(base: &Path, profile: Option<&str>) -> Res<u16> {
         .map_err(|_| "Invalid profile")?
         .unwrap_or(settings.launch_profiles[0].id);
     let root = window_root(base, slot);
-    let mut child = if root.join("settings.json").is_file() {
+    let fresh = !root.join("settings.json").is_file();
+    let mut child = if !fresh {
         let mut child = Config::load(&root)?;
         child.set_profiles(settings.launch_profiles)?;
         child
@@ -171,11 +172,14 @@ fn claim_extra_window(base: &Path, profile: Option<&str>) -> Res<u16> {
         // Keys reach only the window's own client. Two windows on one
         // client would press everything twice.
         child.input &= child.active_profile != id;
-        child.hot_reload = false;
         child
     };
     child.osc = true;
     child.activate(id)?;
+    if fresh {
+        // Also when the profile had it on in the opening window.
+        child.hot_reload = false;
+    }
     child.save(&root)?;
     Ok(slot)
 }

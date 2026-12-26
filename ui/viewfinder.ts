@@ -79,7 +79,9 @@ function paintPreview(){
    start.textContent=enabled?t('ストリームを開始','Start stream'):t('Spout をオンにする','Turn on Spout')
    start.title=t('ストリームモードに切り替えて Spout をオンにします','Switch to Stream mode and turn on Spout')
  }
- start.hidden=output.hidden||!state.camera?.Mode||!!p.image||!!p.error
+ // OSC cannot open the camera, only change one opened in VRChat.
+ const closed=!!state.camera?.Mode&&!state.cameraOpen
+ start.hidden=output.hidden||!state.camera?.Mode||closed||!!p.image||!!p.error
  const image=$<HTMLImageElement>('#cameraImage')
  image.hidden=!p.image
  $('#previewEmpty').hidden=!!p.image
@@ -94,6 +96,7 @@ function paintPreview(){
  image.removeAttribute('src')
  const info=$('#previewInfo')
  const hint=p.error||(cameraOffline()?t('VRChatの接続を確認してください','Check your VRChat connection')
+   :closed?t('カメラはゲームから起動してください。VRChat のクイックメニューで開けます。','Start the camera in the game. Open it from the VRChat Quick Menu.')
    :output.hidden?t('VRChatでストリーム出力をオンにしてください','Turn on stream output in VRChat')
    :!enabled?t('Spout はオフです','Spout is off')
    :t('映像未受信。VRChatのクイックメニューからカメラを開いてください','No video yet. Open the camera from the VRChat Quick Menu.'))

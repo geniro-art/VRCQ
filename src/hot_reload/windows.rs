@@ -76,6 +76,10 @@ pub(super) fn load(root: &Path, profile: u16) -> Option<String> {
     restore(root, profile, || read_legacy(root), forget_legacy)
 }
 
+pub(super) fn renumber(root: &Path, old: u16, new: u16) -> bool {
+    session::renumber(root, old, new).is_ok()
+}
+
 /// The profiles with a saved session.
 pub(super) fn saved(root: &Path) -> Vec<u16> {
     session::profiles(root).unwrap_or_default()

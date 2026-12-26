@@ -22,7 +22,7 @@ Controls go only to the VRChat of the chosen profile. VRCQ also keeps its settin
 
 The outward arrow on a profile's row opens another VRCQ window for that profile. Each window controls one VRChat.
 
-The new window keeps its own settings. Keys, window switching, MCP and Hot reload start off.
+The new window keeps its own settings. Window switching, MCP and Hot reload start off. Keys also start off when both windows use the same number, so that nothing is pressed twice.
 
 ## Ports
 

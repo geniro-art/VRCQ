@@ -40,15 +40,19 @@ const pageNames=():Record<string,string>=>({
 })
 
 // A wide window shows more pages beside the open one, in the order chosen in Settings. The open
-// page keeps the width it has in a normal window.
-const MAIN_WIDTH=900,SIDE_WIDTH=400
-function sidePages(){
- if(!state)return []
+// page keeps at least the first width. Keep both in sync with .side in style.css.
+const MAIN_WIDTH=740,SIDE_WIDTH=360
+/** The panels switched on that have something to show, whether or not they fit. */
+function readyPanels(){
  const available:Record<string,unknown>={
    deck:linked()&&state.active.length,friends:accountLinked(),wardrobe:linked()&&accountLinked(),
    worlds:accountLinked(),parameters:linked(),user:accountLinked()
  }
- return state.config.panels.filter(page=>page!==tab&&available[page])
+ return state.config.panels.filter(page=>available[page])
+}
+function sidePages(){
+ if(!state)return []
+ return readyPanels().filter(page=>page!==tab)
    .slice(0,Math.max(0,Math.floor((innerWidth-sidebarSpace()-MAIN_WIDTH)/SIDE_WIDTH)))
 }
 function sideView(page:string){
@@ -174,7 +178,7 @@ function go(page:string){
  if(tab==='expressions'&&page!==tab)rpc('closeExpressions').catch(fail)
  $('#toast').hidden=true
  endPress()
- tab=page==='settings'?'general':page==='avatars'?'deck':page
+ tab=page==='settings'?'general':page==='avatars'?AVATAR_PAGES[0]!:page
  frozen=false
  render(true)
  if(needsCameraState(tab)||tab==='expressions'||isCloud(tab))poll()

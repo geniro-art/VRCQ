@@ -181,8 +181,14 @@ function toggleSidePanel(page:string){
  return optimistic('config','panels',value,'panels',{value})
 }
 function paintAppearance(){
+ const ready=readyPanels(),shown=sidePages()
  for(const button of document.querySelectorAll<HTMLElement>('#sidePanels button')){
-   const place=state.config.panels.indexOf(button.dataset.action!.split(':')[1])
+   const page=button.dataset.action!.split(':')[1],place=state.config.panels.indexOf(page)
+   const waiting=place>=0&&!shown.includes(page)
+   button.toggleAttribute('data-waiting',waiting)
+   button.title=!waiting?'':ready.includes(page)?t('ウィンドウを広げると表示されます','Widen the window to show it')
+     :page!=='deck'&&page!=='parameters'&&!accountLinked()?t('先に VRChat と連携してください','Link to VRChat first')
+     :page==='deck'&&linked()?t('操作が見つかりません','No matching controls'):t('VRChatの接続を確認してください','Check your VRChat connection')
    button.setAttribute('aria-pressed',String(place>=0))
    button.querySelector('.order')!.textContent=place<0?'':String(place+1)
  }

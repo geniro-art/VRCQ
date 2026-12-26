@@ -120,9 +120,17 @@ async function loadPictures(){
  }
 }
 
+/** Something the user asked VRChat for. It is sent now or refused, never later. */
+async function sendCloud(data:object){
+ try{await send('cloudAction',data)}
+ catch(error){
+   if(errorText(error)==='VRChat is limiting requests')throw Error(outcomeText('','limited'))
+   throw error
+ }
+}
 async function cloudAction(action:string,b:HTMLButtonElement){
  const {id,location}=b.dataset
- await send('cloudAction',{action,target:id,location})
+ await sendCloud({action,target:id,location})
 }
 function paintCount(){
  const badge=$('nav .count')

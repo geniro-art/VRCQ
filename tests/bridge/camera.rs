@@ -274,6 +274,26 @@ fn camera_flight_stops_on_loss_of_control_and_preserves_existing_flying() {
 }
 
 #[test]
+fn camera_flight_can_restart_before_vrchat_confirms_the_stop() {
+    let (mut r, generation) = flight_rig(false);
+    let start = json!({"op":"cameraFlight","generation":generation,"action":"start"});
+    let movement =
+        json!({"op":"cameraFlight","generation":generation,"action":"move","axes":[1,0,0,0]});
+    r.ok(start.clone());
+    r.expect("/usercamera/Flying", &[Bool(true)]);
+    r.receive("/usercamera/Flying", Bool(true));
+    r.ok(json!({"op":"cameraFlight","action":"stop"}));
+    r.expect("/usercamera/Flying", &[Bool(false)]);
+    assert_eq!(r.ok(start), false);
+    r.expect("/usercamera/Flying", &[Bool(true)]);
+    r.receive("/usercamera/Flying", Bool(false));
+    assert_eq!(r.ok(movement.clone()), false);
+    r.receive("/usercamera/Flying", Bool(true));
+    assert_eq!(r.ok(movement), true);
+    r.expect("/input/Vertical", &[Float(1.)]);
+}
+
+#[test]
 fn stream_output_defaults_on_and_syncs_only_once_per_connection() {
     const PATH: &str = "/usercamera/Streaming";
     let mut r = Rig::new();

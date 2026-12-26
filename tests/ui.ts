@@ -196,7 +196,8 @@ async function main(){
    }
    await p.setViewportSize(size)
    await click('go:avatars')
-   assert.deepEqual(await p.locator('nav [aria-current]').allTextContents(),['アバター','専用ギミック'])
+   assert.deepEqual(await p.locator('nav [aria-current]').allTextContents(),['アバター','操作'])
+   await click('go:deck')
  }
  const cloudPages=async()=>{
    for(const page of ['user','friends','worlds','wardrobe']){
@@ -332,11 +333,11 @@ async function main(){
    // A wide window keeps the open page's width and shows others beside it.
    const sides=()=>p.locator('.side').evaluateAll(all=>all.map(el=>(el as HTMLElement).dataset.page))
    await click('go:avatar')
-   for(const [width,count] of [[1467,0],[1468,1],[1868,2],[2560,3]]){
+   for(const [width,count] of [[1267,0],[1268,1],[1628,2],[1988,3]]){
      await p.setViewportSize({width,height:900})
      await p.waitForFunction(n=>document.querySelectorAll('.side').length===n,count)
      await checkWidth('wide '+width)
-     assert.ok(await p.evaluate(()=>$('main').clientWidth>=890),'open page at '+width)
+     assert.ok(await p.evaluate(()=>$('main').clientWidth>=730),'open page at '+width)
      assert.ok(await p.locator('.side').evaluateAll(all=>all.every(el=>el.scrollWidth<=el.clientWidth+1&&el.getBoundingClientRect().right<=innerWidth)))
    }
    const beside=await sides()
@@ -439,7 +440,7 @@ async function main(){
  await click('go:deck')
  await p.waitForFunction(()=>!document.querySelector('.client-icon i svg'))
  assert.equal(await p.locator('#stage > header > nav').count(),1)
- assert.deepEqual(await topPages(),['アバター','専用ギミック','操作','着替え','Expression','パラメータ','カメラ','ユーザー','フレンド','ワールド','設定','一般','外観','詳細設定','接続'])
+ assert.deepEqual(await topPages(),['アバター','操作','着替え','Expression','専用ギミック','パラメータ','カメラ','ユーザー','フレンド','ワールド','設定','一般','外観','詳細設定','接続'])
  assert.ok(await p.locator('.nav-label').evaluateAll(all=>all.every(el=>el.scrollWidth<=el.clientWidth)),'Page names fit the sidebar')
  await checkSidebar()
  assert.ok(!(await p.locator('header').textContent()??"").includes('VRCQ'))
@@ -937,7 +938,7 @@ async function main(){
  assert.equal(await p.locator('main [data-action="go:expressions"]').count(),0)
  assert.equal((await getState()).hasExpressions,false)
  await click('go:expressions')
- assert.equal(await p.locator('.empty h1').textContent(),'このアバターには Expression Menu がありません')
+ assert.equal(await p.locator('.empty h1').textContent(),'このメニューを使うには、VRCQ for Unity を入れてアバターをビルドしてください')
  await click('go:deck')
  // Actual OSC, no VRChat or personal data.
  send('/avatar/change',',s','avtr_00000000-0000-4000-8000-000000000001')
@@ -1557,7 +1558,7 @@ async function main(){
  await click('startup:unity:ui')
  await checkStartup('ui','off')
  await snap('SettingsEnglish')
- assert.deepEqual(await topPages(),['Avatar','Gimmicks','Controls','Wardrobe','Expression','Parameters','Camera','User','Friends','Worlds','Settings','General','Appearance','Advanced','Connect'])
+ assert.deepEqual(await topPages(),['Avatar','Controls','Wardrobe','Expression','Gimmicks','Parameters','Camera','User','Friends','Worlds','Settings','General','Appearance','Advanced','Connect'])
  assert.equal(await link.getAttribute('aria-label'),'Connect to VRChat')
  assert.equal(await b('keys').getAttribute('aria-label'),'Mouse & key bindings')
  await checkWidth('English settings')

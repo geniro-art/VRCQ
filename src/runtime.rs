@@ -8,7 +8,7 @@ use crate::{
     },
     hot_reload::HotReload,
     mcp::Server,
-    model::Res,
+    model::{Res, renumbered},
 };
 use serde_json::{Value, json};
 use std::path::PathBuf;
@@ -81,6 +81,9 @@ impl Runtime {
         self.link = Link::default();
     }
     pub fn request(&mut self, cmd: &Value) -> Value {
+        let profiles = cmd
+            .get("launchProfiles")
+            .map(|_| self.engine.launch_profiles().to_vec());
         let result = match cmd["op"].as_str() {
             Some("linkCloud" | "openCloud" | "unlinkCloud") => {
                 self.hot_reload.account(cmd, &self.engine)
@@ -101,6 +104,12 @@ impl Runtime {
             Some("cloudImages") => Ok(self.cloud.images(&cmd["keys"])),
             _ => self.engine.dispatch(cmd),
         };
+        if let Some((old, new)) = profiles
+            .filter(|_| result.is_ok())
+            .and_then(|before| renumbered(&before, self.engine.launch_profiles()))
+        {
+            self.hot_reload.renumber(&self.engine, old, new);
+        }
         if cmd["op"] == "settings" {
             self.mcp_error.clear();
             self.tick()

@@ -33,12 +33,12 @@ fn build_ui(dir: &std::path::Path) {
         Command::new("pnpm")
     };
     let status = pnpm
-        .args(["run", "build"])
+        .args(["exec", "tsc", "-p", "tsconfig.json"])
         .status()
-        .expect("Install Node.js and pnpm");
+        .expect("Run mise install");
     assert!(
         status.success(),
-        "UI build failed. Run pnpm install --frozen-lockfile and pnpm build"
+        "UI build failed. Run mise run setup and mise run build:ui"
     );
     let css = fs::read_to_string("ui/style.css").unwrap();
     let page = ui::page().unwrap().replace("/*STYLES*/", &css);

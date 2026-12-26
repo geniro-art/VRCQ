@@ -97,6 +97,16 @@ pub(super) fn clear(root: &Path, profile: u16) -> Result<()> {
     Ok(())
 }
 
+pub(super) fn renumber(root: &Path, old: u16, new: u16) -> Result<()> {
+    if let Some(db) = existing(root, OpenFlags::SQLITE_OPEN_READ_WRITE)? {
+        db.execute(
+            "UPDATE OR REPLACE vrchat_sessions SET profile = ?2 WHERE profile = ?1",
+            [old, new],
+        )?;
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -161,7 +171,9 @@ mod tests {
         assert_eq!(read(&dir, 0).unwrap(), None);
         write(&dir, 0, &[1]).unwrap();
         assert_eq!(profiles(&dir).unwrap(), [0, 2]);
-        clear(&dir, 2).unwrap();
+        renumber(&dir, 2, 5).unwrap();
+        assert_eq!(read(&dir, 5).unwrap().unwrap(), [7]);
+        clear(&dir, 5).unwrap();
         assert_eq!(profiles(&dir).unwrap(), [0]);
         assert_eq!(read(&dir, 0).unwrap().unwrap(), [1]);
         fs::remove_dir_all(dir).unwrap();

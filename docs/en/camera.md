@@ -27,9 +27,9 @@ Change the speed with **Fly speed** and **Turn speed** under **Motion and tracki
 
 The modes are Off, Photo, Stream, Emoji, Multilayer, Print and Drone. VRChat decides which ones you can use.
 
-**Close camera** turns the camera off. Once that is confirmed, the button becomes **Open camera** and returns to the last mode.
+**Close camera** turns the camera off. VRCQ cannot open the camera. Start it in the game, from VRChat's Quick Menu or from **Tools → Camera** in the Action Menu (`R`). You can choose a mode only while the camera is open.
 
-A camera opened from VRCQ may not be visible in the game. If so, open it from the Quick Menu.
+While the camera is open in the game, VRChat may ignore movement, view and jump from the **Controls** page. Close the camera to move your avatar.
 
 ## Fine-tune the picture
 

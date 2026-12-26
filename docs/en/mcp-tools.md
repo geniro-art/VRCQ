@@ -34,7 +34,7 @@ VRCQ sends `notifications/tools/list_changed` when the list changes. If your cli
 | `vrc_comfort_left`, `_right` | Snap turns in VR |
 | `vrc_jump`, `vrc_run` | Jump, run |
 
-An axis `value` runs from −1 to 1. It sets the strength and time of an input. The resulting angle depends on VRChat's sensitivity and VR mode.
+An axis `value` runs from −1 to 1. It sets the strength and time of an input. The resulting angle depends on VRChat's sensitivity and VR mode. While the camera is open in the game, VRChat may ignore movement, view and jump. `vrc_camera_mode` cannot open a closed camera.
 
 ## Hands and held items
 

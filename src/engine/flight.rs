@@ -49,8 +49,10 @@ impl Engine {
                 self.release_address(path);
             }
         }
-        if flight.restore {
-            let _ = self.send(FLYING, vec![Arg::Bool(false)]);
+        if flight.restore && self.send(FLYING, vec![Arg::Bool(false)]).is_ok() {
+            // VRChat confirms this later. Starting again before that must not
+            // mistake the old state for the wanted one.
+            self.access.telemetry.insert(FLYING.into(), json!([false]));
         }
     }
 

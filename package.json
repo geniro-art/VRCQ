@@ -3,29 +3,9 @@
   "private": true,
   "license": "MIT",
   "type": "module",
-  "packageManager": "pnpm@10.28.2",
-  "engines": {
-    "node": ">=22.18"
-  },
-  "scripts": {
-    "build": "tsc -p tsconfig.json",
-    "build:windows": "bash tools/windows.sh",
-    "release": "cargo fmt --all -- --check && pnpm test && cargo test --locked -- --ignored && pnpm run build:windows --release",
-    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.tests.json",
-    "dev": "pnpm build && concurrently -k \"tsc -p tsconfig.json --watch --preserveWatchOutput\" \"pnpm preview\"",
-    "docs": "dooc editor run docs/dooc.yaml",
-    "docs:build": "mkdir -p build/docs && dooc reader embed docs/dooc.yaml build/docs --url-preview embed",
-    "docs:check": "node tests/docs.ts",
-    "docs:images": "cargo build --locked --example preview && node tools/docs-images.ts build/work/cargo/debug/examples/preview",
-    "icon": "cargo run --locked --example icon -- docs/images/icon.svg",
-    "preview": "cargo run --locked --example preview -- serve",
-    "test": "pnpm typecheck && cargo test --locked && pnpm test:ui && pnpm docs:check",
-    "test:ui": "cargo build --locked --example preview && node tests/ui.ts build/work/cargo/debug/examples/preview && node tests/preview.ts build/work/cargo/debug/examples/preview && node tests/installer.ts build/work/cargo/debug/examples/preview"
-  },
   "devDependencies": {
     "@dooc-dev/dooc": "0.0.67",
     "@types/node": "24.19.2",
-    "concurrently": "9.2.4",
     "playwright": "1.61.1",
     "typescript": "5.9.3"
   }

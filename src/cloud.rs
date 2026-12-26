@@ -162,6 +162,9 @@ pub(crate) struct Cloud {
     wanted: Vec<String>,
     picture_job: Option<Receiver<Pictures>>,
     picture_after: Option<Instant>,
+    /// VRChat's own limit. Nothing is sent before it ends.
+    limit: Option<Instant>,
+    /// When to ask for lists again after a network error.
     after: Option<Instant>,
     failures: u32,
     error: Option<Error>,
@@ -224,12 +227,11 @@ impl Cloud {
     }
 
     pub fn limited(&self) -> Option<Instant> {
-        self.after
-            .filter(|at| matches!(self.error, Some(Error::Limited(_))) && *at > Instant::now())
+        self.limit.filter(|at| *at > Instant::now())
     }
     pub fn hold(&mut self, until: Instant) {
         if self.client.is_some() {
-            self.after = self.after.max(Some(until));
+            self.limit = self.limit.max(Some(until));
         }
     }
     /// VRChat no longer accepts the session. True once.
@@ -256,11 +258,22 @@ impl Cloud {
             }
         }
         self.advance_pictures(now);
-        if self.job.is_some() || self.after.is_some_and(|at| at > now) {
+        if self.job.is_some() {
             return;
         }
+        let blocked = |at: Option<Instant>| at.is_some_and(|at| at > now);
         let task = if let Some(act) = self.waiting.take() {
+            if let Some(until) = self.limit.filter(|at| *at > now) {
+                // The limit came while another request was finishing. An answer
+                // sent hours later would surprise everybody.
+                let seconds = until.saturating_duration_since(now).as_secs();
+                self.finish(act, Some(Error::Limited(seconds)));
+                self.revision += 1;
+                return;
+            }
             Task::Act(act)
+        } else if blocked(self.limit) || blocked(self.after) {
+            return;
         } else if let Some(kind) = self.due(now) {
             self.lists.entry(kind).or_default().asked = Some(now);
             Task::List(kind)
@@ -320,7 +333,7 @@ impl Cloud {
         match (&error, &task) {
             (Some(Error::Session), _) => self.rejected = true,
             (Some(Error::Limited(seconds)), _) => {
-                self.after = Some(now + Duration::from_secs((*seconds).clamp(120, 86400)));
+                self.limit = Some(now + Duration::from_secs((*seconds).clamp(120, 86400)));
                 self.error = error.clone();
             }
             // One refused action says nothing about the connection.
@@ -361,10 +374,14 @@ impl Cloud {
                     // One of its two parts may have been saved.
                     self.stale(Kind::Me);
                 }
-                let number = self.outcome.as_ref().map_or(1, |(n, ..)| n + 1);
-                self.outcome = Some((number, act, error));
+                self.finish(act, error);
             }
         }
+    }
+
+    fn finish(&mut self, act: Act, error: Option<Error>) {
+        let number = self.outcome.as_ref().map_or(1, |(n, ..)| n + 1);
+        self.outcome = Some((number, act, error));
     }
 
     fn after_act(&mut self, act: &Act) {
@@ -430,7 +447,7 @@ impl Cloud {
                 let url = match result {
                     Ok(url) => url,
                     Err(Error::Limited(seconds)) => {
-                        self.after = Some(now + Duration::from_secs(seconds.clamp(120, 86400)));
+                        self.limit = Some(now + Duration::from_secs(seconds.clamp(120, 86400)));
                         self.error = Some(Error::Limited(seconds));
                         continue;
                     }
@@ -453,11 +470,12 @@ impl Cloud {
             }
         }
         let ready = |at: Option<Instant>| at.is_none_or(|at| at <= now);
-        let Some(client) = self
-            .client
-            .clone()
-            .filter(|_| !self.wanted.is_empty() && ready(self.after) && ready(self.picture_after))
-        else {
+        let Some(client) = self.client.clone().filter(|_| {
+            !self.wanted.is_empty()
+                && ready(self.limit)
+                && ready(self.after)
+                && ready(self.picture_after)
+        }) else {
             return;
         };
         let count = self.wanted.len().min(PICTURE_BATCH);
@@ -497,7 +515,10 @@ impl Cloud {
             return state;
         }
         self.page = Some((name.into(), Instant::now()));
-        let error = self.error.as_ref().map(code);
+        let error = match self.limited() {
+            Some(_) => Some("limited"),
+            None => self.error.as_ref().map(code),
+        };
         state["page"] = json!(name);
         state["error"] = json!(error);
         state["acting"] = json!(self.acting());

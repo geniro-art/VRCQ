@@ -1,6 +1,5 @@
-// Render the BOOTH thumbnail and guide pages, with an index.html to view them all, to build/booth: node design/booth/pages.mjs [number,...]
+// Render the BOOTH thumbnail and guide pages, with an index.html to view them all, to build/booth: mise run booth [number,...]
 // The photographs come from Unity: see design/booth/unity/README.md
-// Build the preview first: cargo build --locked --example preview
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
 import fs from 'node:fs'
@@ -8,7 +7,7 @@ import {chromium} from 'playwright'
 import {C,text,symbols,icon,frame,tag,arrow,keycap,mouse} from './art.mjs'
 
 const logo=(x,y,s)=>`<g transform="translate(${x} ${y}) scale(${s/64})">${fs.readFileSync('docs/images/icon.svg','utf8').replace(/<\/?svg[^>]*>/g,'')}</g>`
-const heading=(name,title,sub)=>`${icon(name,122,132,128,C.ink,2.4)}${text(214,144,92,title)}${text(216,212,38,sub,{weight:700})}${logo(1112,64,112)}`
+const heading=(name,title,sub,size=38)=>`${icon(name,122,132,128,C.ink,2.4)}${text(214,144,92,title)}${text(216,212,size,sub,{weight:size>38?900:700})}${logo(1112,64,112)}`
 const note=(y,name,line)=>`<rect x="50" y="${y}" width="1180" height="100" rx="16"/>${icon(name,112,y+50,54,C.orange,2.4)}${text(162,y+63,36,line,{fill:C.white,weight:700})}`
 // What a page needs first, under the heading; the page's content moves down to make room.
 const needsUnity=content=>`<rect x="56" y="250" width="1168" height="112" rx="16" fill="#fff" stroke="#000" stroke-width="12"/>
@@ -60,8 +59,8 @@ function avatars(shots){
 function camera(shots){
  const y=892,h=248,box=(x,art)=>frame([[x,y],[x+274,y],[x+274,y+h],[x,y+h]],'#00d640',art),im=(x,name,extra='')=>`<image href="${photo(name)}" x="${x}" y="${y}" width="274" height="${h}" preserveAspectRatio="xMidYMid slice" ${extra}/>`
  const caption=(x,name,label)=>icon(name,x+30,1190,52,C.ink,2.4)+text(x+68,1204,label.length>5?29:38,label,{weight:700})
- return heading('camera','カメラ','VRChat のカメラを、手元で調整して撮影')+
- frame([[56,270],[1224,270],[1224,862],[56,862]],'#16191d',image(shots.camera,56,270,1168,592))+
+ return heading('camera','カメラ','カメラをみながらメニューを操作！',50)+
+ frame([[56,270],[1224,270],[1224,862],[56,862]],'#16191d',image(shots.camera,56,270,1168,592)+tag(106,624,'カメラ','camera',34)+tag(910,516,'メニュー','sliders',30))+
  box(56,im(56,'photo-zoom'))+caption(56,'zoom','ズーム')+
  `<filter id="blur" x="-10%" width="120%" y="-10%" height="120%"><feGaussianBlur stdDeviation="7"/></filter>`+box(354,im(354,'photo-back','filter="url(#blur)"')+im(354,'photo-cut'))+caption(354,'aperture','ボケ')+
  box(652,im(652,'photo-square')+`<rect x="652" y="${y}" width="137" height="${h}" fill="#05071c" opacity=".62"/><path d="M789 ${y}v${h}" stroke="#fff" stroke-width="6"/>`)+caption(652,'sun','明るさ')+

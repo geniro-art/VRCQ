@@ -1,0 +1,181 @@
+#:schema https://mise.jdx.dev/schema/mise.json
+# Every tool and command for developing VRCQ. Start with: mise run setup
+min_version = "2026.8.0"
+
+[settings]
+experimental = true # conda and task tools
+
+[tools]
+rust = { version = "1.95.0", profile = "minimal", components = "rustfmt,clippy", targets = "x86_64-pc-windows-msvc" }
+node = "24.13.0"
+pnpm = "10.28.2"
+python = "3.13.11"
+ruff = "0.15.22"
+
+[vars]
+preview = "build/work/cargo/debug/examples/preview"
+
+# Setup
+
+[tasks.setup]
+description = "Install packages and the test browser"
+run = ["pnpm install --frozen-lockfile", "pnpm exec playwright install chromium"]
+
+[tasks."windows:sdk"]
+description = "Download the MSVC SDK for Windows builds (accepts Microsoft's license)"
+tools = { "github:rust-cross/cargo-xwin" = "0.25.0" }
+run = "cargo-xwin cache xwin"
+
+# Development
+
+[tasks.dev]
+description = "Run the simulator and rebuild ui/ on save"
+run = [{ task = "build:ui" }, { tasks = ["watch:ui", "preview"] }]
+
+[tasks.preview]
+description = "Run the simulator: mise run preview [port] [MCP port]"
+raw_args = true
+run = "cargo run --locked --example preview -- serve"
+
+[tasks."watch:ui"]
+hide = true
+run = "pnpm exec tsc -p tsconfig.json --watch --preserveWatchOutput"
+
+[tasks."build:ui"]
+description = "Compile ui/"
+run = "pnpm exec tsc -p tsconfig.json"
+
+[tasks."build:preview"]
+hide = true
+run = "cargo build --locked --example preview"
+
+[tasks.icon]
+description = "Export the app icon as SVG"
+run = "cargo run --locked --example icon -- docs/images/icon.svg"
+
+[tasks.fmt]
+description = "Format Rust and Python"
+run = ["cargo fmt --all", "ruff format tools"]
+
+# Checks
+
+[tasks.lint]
+description = "Check formatting, Clippy and Ruff"
+run = [
+  "cargo fmt --all -- --check",
+  "cargo clippy --locked --all-targets -- -D warnings",
+  "ruff format --check tools",
+  "ruff check tools",
+]
+
+[tasks.typecheck]
+description = "Check TypeScript types"
+run = ["pnpm exec tsc -p tsconfig.json --noEmit", "pnpm exec tsc -p tsconfig.tests.json"]
+
+[tasks."test:rust"]
+description = "Test the engine, MCP and settings"
+run = "cargo test --locked"
+
+[tasks."test:query"]
+description = "Test OSCQuery discovery over the local network"
+run = "cargo test --locked -- --ignored"
+
+[tasks."test:ui"]
+description = "Test the window and installer in Chromium"
+depends = ["test:ui:*"]
+
+[tasks."test:ui:window"]
+hide = true
+depends = ["build:preview"]
+run = "node tests/ui.ts {{vars.preview}}"
+
+[tasks."test:ui:preview"]
+hide = true
+depends = ["build:preview"]
+run = "node tests/preview.ts {{vars.preview}}"
+
+[tasks."test:ui:installer"]
+hide = true
+depends = ["build:preview"]
+run = "node tests/installer.ts {{vars.preview}}"
+
+[tasks.test]
+description = "Run every check"
+depends = ["lint", "typecheck", "test:rust", "test:ui", "docs:check"]
+
+# Guide
+
+[tasks.docs]
+description = "Edit the guide in a browser"
+run = "pnpm exec dooc editor run docs/dooc.yaml"
+
+[tasks."docs:check"]
+description = "Check the guide's links and translations"
+run = "node tests/docs.ts"
+
+[tasks."docs:build"]
+description = "Build the guide as one HTML file"
+run = [
+  "mkdir -p build/docs",
+  "pnpm exec dooc reader embed docs/dooc.yaml build/docs --url-preview embed",
+]
+
+[tasks."docs:images"]
+description = "Take the guide's screenshots again"
+depends = ["build:preview"]
+run = "node tools/docs-images.ts {{vars.preview}}"
+
+[tasks.booth]
+description = "Render the BOOTH pages: mise run booth [number,...]"
+depends = ["build:preview"]
+raw_args = true
+run = "node design/booth/pages.mjs"
+
+[tasks."booth:photos"]
+description = "Take the BOOTH photographs: mise run booth:photos <Unity project>"
+raw_args = true
+run = "bash design/booth/unity/shoot.sh"
+
+# Windows, from WSL
+
+[task_templates.windows]
+tools = { "conda:clang" = "19.1.7", "conda:lld" = "19.1.7", "conda:llvm-tools" = "19.1.7" }
+
+[tasks."build:windows"]
+description = "Build build/vrcq for Windows"
+extends = "windows"
+run = "bash tools/windows.sh"
+
+[tasks."windows:install"]
+description = "Build and install on this PC's Windows"
+extends = "windows"
+run = "bash tools/windows.sh --install"
+
+[tasks."windows:archives"]
+description = "Build the ZIP files and unitypackage"
+extends = "windows"
+depends = ["docs:build"]
+run = "bash tools/windows.sh --archives"
+
+[tasks."windows:installer"]
+description = "Build an unsigned installer"
+extends = "windows"
+tools = { "conda:nsis" = "3.12" }
+run = "bash tools/windows.sh --setup"
+
+[tasks."windows:msix"]
+description = "Build an unsigned MSIX"
+extends = "windows"
+run = "bash tools/windows.sh --msix"
+
+[tasks."windows:store"]
+description = "Build an MSIX for Microsoft Store"
+extends = "windows"
+run = "bash tools/windows.sh --store"
+
+[tasks.release]
+description = "Run every test, then build the signed release files"
+extends = "windows"
+tools = { "conda:nsis" = "3.12", "aqua:jedisct1/minisign" = "0.12" }
+depends = ["test", "test:query", "docs:build"]
+run = "bash tools/windows.sh --release"

@@ -4,6 +4,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/../build/vrcq"
 sha256sum --check --status SHA256SUMS
+# WSL can be set up without the Windows PATH.
+PATH="$PATH:/mnt/c/Windows/System32/WindowsPowerShell/v1.0"
 export VRCQ_INSTALL_SOURCE
 VRCQ_INSTALL_SOURCE=$(wslpath -w "$PWD")
 export WSLENV="VRCQ_INSTALL_SOURCE${WSLENV:+:$WSLENV}"

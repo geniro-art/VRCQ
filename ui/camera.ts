@@ -23,7 +23,7 @@ function cameraControls(keys:CameraLabel[]){
      buttons+=cameraBtn('press',label,'',locked,`data-key="${key}" ${title}`)
    }else if(key==='Mode'){
      const modes=[t('オフ','Off'),t('写真','Photo'),t('ストリーム','Stream'),t('絵文字','Emoji'),t('マルチレイヤー','Multilayer'),t('プリント','Print'),t('ドローン','Drone')]
-     const options=modes.map((name,i)=>cameraBtn('mode',name,'',locked,`data-lens="Mode" value="${i}" aria-pressed="${c.value===i}"`))
+     const options=modes.map((name,i)=>cameraBtn('mode',name,'',locked||!state.cameraOpen,`data-lens="Mode" value="${i}" aria-pressed="${c.value===i}"`))
      mode=`<div class="setting camera-mode" ${title}>
        <h3 id="modeLabel">${label}</h3>
        <div role="group" aria-labelledby="modeLabel" class="mode-options">${options.join('')}</div>
@@ -111,7 +111,8 @@ function photoTime(seconds:number){
 }
 function photoPanel(){
  const controls=state.camera
- const lock=cameraOffline()||shooting()
+ // VRChat takes no photo while its camera is closed.
+ const lock=cameraOffline()||shooting()||(!!controls?.Mode&&!state.cameraOpen)
  const counting=state.timeline.photo_seconds!=null
  const label=counting?t('取り消す','Cancel'):t('撮影','Take photo')
  const timer=t('タイマー','Timer')
@@ -127,9 +128,9 @@ function photoPanel(){
 }
 function cameraFooter(){
  const locked=cameraOffline()||shooting()
- const button=state.cameraOpen
-   ?cameraBtn('close',icon('cross',15)+t('カメラを閉じる','Close camera'),'',locked||!(state.camera?.Mode||state.camera?.Close),'data-key="Close"')
-   :cameraBtn('open',icon('camera',15)+t('カメラを開く','Open camera'),'',locked||!state.camera?.Mode,'data-key="Open"')
+ // VRChat echoes a mode sent while its camera is closed, but shows no camera.
+ const button=cameraBtn('close',icon('cross',15)+t('カメラを閉じる','Close camera'),'',
+   locked||!state.cameraOpen||!(state.camera?.Mode||state.camera?.Close),'data-key="Close"')
  return `<div class="camera-footer">
    <small id="flightHint" hidden></small>
    ${cameraBtn('spout','Spout','',false,`data-key="Streaming" aria-label="${t('Spout 出力','Spout output')}" hidden`)}
@@ -177,11 +178,7 @@ function dollyPanel(){
    </div>`
 }
 
-let lastCameraMode:number|undefined
 function paintCamera(){
- // Remember only a mode reported by VRChat, never an unconfirmed click.
- const mode=snapshot.camera?.Mode?.value
- if(typeof mode==='number'&&Number.isInteger(mode)&&mode>=1&&mode<=6)lastCameraMode=mode
  paintTake()
  paintPreview()
  const timer=$('.photo-controls output')
@@ -224,7 +221,7 @@ function toggleCameraValue(key:string){
  return set(key,value)
 }
 
-// Close can leave the stream camera open. Use Mode for both directions and
+// Close can leave the stream camera open. Set Mode to 0 instead, and
 // keep the controls on VRChat's reported mode until the change is confirmed.
 let modeRequest=0
 async function setCameraMode(mode:number,startOutput=false){
@@ -264,10 +261,9 @@ async function cameraAction(action:string,b:HTMLButtonElement){
  case 'photo':return send('photoTimer',{value:state.timeline.photo_seconds!=null?null:photoDelay})
  case 'press':return cameraCall(controls[b.dataset.key!].tool)
  case 'close':return setCameraMode(0)
- case 'open':case 'mode':{
-   const stream=!!controls.Streaming&&streamOutput()
-   const mode=action==='open'?lastCameraMode??(stream?2:1):Number(b.value)
-   return setCameraMode(mode,mode===2&&stream)
+ case 'mode':{
+   const mode=Number(b.value)
+   return setCameraMode(mode,mode===2&&!!controls.Streaming&&streamOutput())
  }
  case 'spout':
    modeRequest++

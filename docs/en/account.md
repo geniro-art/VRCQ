@@ -45,6 +45,16 @@ Leave this off if you share your Windows user with other people.
 
 Invites and answers are sent only when you press a button. VRCQ never replies for you.
 
+## Change your profile and status
+
+Open **User** in the page list.
+
+- **Status** is **Join Me**, **Online**, **Ask Me** or **Do Not Disturb**.
+- **Status message** takes up to 32 characters.
+- You can also edit your **Pronouns** and **Bio**.
+
+Select **Save** to apply. **Keep** stores a color and message, so that you can switch to them later with one press.
+
 ## Status messages
 
 | Message | Meaning |

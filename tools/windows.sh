@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# WSL cross-build using an already provisioned MSVC SDK.
+# WSL cross-build using an already provisioned MSVC SDK. The windows:* and
+# release tasks in mise.toml provide the compiler and build the guide first.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mode="${1:-}"
@@ -20,9 +21,6 @@ export CARGO_TARGET_DIR=build/work/cargo
 export CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER=lld-link
 export CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS="-C target-feature=+crt-static --remap-path-prefix=$HOME=source --remap-path-prefix=$PWD=vrcq -Lnative=$sdk/sdk/lib/um/x86_64 -Lnative=$sdk/sdk/lib/ucrt/x86_64 -Lnative=$sdk/crt/lib/x86_64"
 cargo build --release --locked --offline --target x86_64-pc-windows-msvc --bin vrcq
-if [[ $package == --installer || $package == --archives ]]; then
-    pnpm run docs:build
-fi
 if [[ -n $package ]]; then
     exec python3 tools/package.py "$package"
 fi

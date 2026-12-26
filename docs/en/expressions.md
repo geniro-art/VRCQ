@@ -6,7 +6,7 @@ Use VRChat's round Expression Menu as a list. Items buried several levels deep a
 
 Build your avatar in a project that has [VRCQ for Unity](unity.md). The menu travels inside the avatar, so after you upload it, it also works with VRCQ on other PCs.
 
-"This avatar has no Expression Menu" means this has not been done yet.
+"To use this menu, build your avatar with VRCQ for Unity" means this has not been done yet.
 
 Leave **Settings → Advanced → Send port** empty (Auto).
 

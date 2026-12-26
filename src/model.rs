@@ -47,6 +47,20 @@ impl Default for CameraPreview {
     }
 }
 
+fn missing(from: &[LaunchProfile], other: &[LaunchProfile]) -> Vec<u16> {
+    from.iter()
+        .map(|p| p.id)
+        .filter(|id| !other.iter().any(|p| p.id == *id))
+        .collect()
+}
+/// The old and new number when one profile changed nothing but its number.
+pub(crate) fn renumbered(before: &[LaunchProfile], after: &[LaunchProfile]) -> Option<(u16, u16)> {
+    match (&missing(before, after)[..], &missing(after, before)[..]) {
+        ([old], [new]) => Some((*old, *new)),
+        _ => None,
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields, default)]
 pub struct Sidebar {
@@ -400,19 +414,14 @@ impl Config {
     /// Replaces the launch profiles. One that only changed its number keeps its
     /// settings, and those of a removed one are dropped.
     pub fn set_profiles(&mut self, next: Vec<LaunchProfile>) -> Res<()> {
-        let gone = |a: &[LaunchProfile], b: &[LaunchProfile]| -> Vec<u16> {
-            let missing = |p: &&LaunchProfile| !b.iter().any(|q| q.id == p.id);
-            a.iter().filter(missing).map(|p| p.id).collect()
-        };
-        let removed = gone(&self.launch_profiles, &next);
-        let added = gone(&next, &self.launch_profiles);
-        let renumbered = self.launch_profiles.len() == next.len();
+        let removed = missing(&self.launch_profiles, &next);
+        let moved = renumbered(&self.launch_profiles, &next);
         self.launch_profiles = next;
-        if let ([old], [new], true) = (&removed[..], &added[..], renumbered) {
-            if self.active_profile == *old {
-                self.active_profile = *new;
-            } else if let Some(own) = self.profile_settings.remove(old) {
-                self.profile_settings.insert(*new, own);
+        if let Some((old, new)) = moved {
+            if self.active_profile == old {
+                self.active_profile = new;
+            } else if let Some(own) = self.profile_settings.remove(&old) {
+                self.profile_settings.insert(new, own);
             }
         } else if removed.contains(&self.active_profile)
             && let Some(first) = self.launch_profiles.first().map(|p| p.id)

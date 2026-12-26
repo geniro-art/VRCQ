@@ -2,26 +2,25 @@ This page is for people who want to change VRCQ's source code or test products a
 
 ## What you need
 
-| Tool | Version |
-| --- | --- |
-| Rust | 1.91 or later |
-| Node.js | 22.18 or later |
-| pnpm | 10.28.2 |
+Install only [mise](https://mise.jdx.dev/getting-started.html). It installs Rust, Node.js, pnpm and the rest at the versions in `mise.toml`.
 
 You can work on the window and the engine on Linux, macOS or WSL. Windows builds are made in WSL.
 
 ```sh
 git clone https://github.com/geniro-art/VRCQ.git
 cd VRCQ
-pnpm install --frozen-lockfile
+mise trust
+mise run setup
 ```
+
+List every command with `mise tasks`.
 
 ## Simulator
 
 Try the window and MCP without VRChat.
 
 ```sh
-pnpm dev
+mise run dev
 ```
 
 Open `http://127.0.0.1:5173` in a browser. Changes to files in `ui/` appear when you save. Restart after changing Rust code.
@@ -29,7 +28,7 @@ Open `http://127.0.0.1:5173` in a browser. Changes to files in `ui/` appear when
 To choose the port and run MCP as well:
 
 ```sh
-pnpm preview 5173 9232
+mise run preview 5173 9232
 ```
 
 - MCP is at `http://127.0.0.1:9232/mcp`.
@@ -42,25 +41,26 @@ The simulator uses a made-up avatar. It never sends OSC to VRChat and does not c
 
 | Command | What it checks |
 | --- | --- |
-| `pnpm typecheck` | TypeScript types |
-| `cargo test --locked` | Engine, MCP and settings |
-| `pnpm test:ui` | The window and installer in Chromium |
-| `pnpm docs:check` | Links in this guide |
-| `pnpm test` | All of the above in order |
+| `mise run lint` | Formatting, Clippy and Ruff |
+| `mise run typecheck` | TypeScript types |
+| `mise run test:rust` | Engine, MCP and settings |
+| `mise run test:ui` | The window and installer in Chromium |
+| `mise run docs:check` | Links and translations in this guide |
+| `mise run test` | All of the above |
 
 ## Build for Windows
 
-In WSL, provide an MSVC SDK in the `cargo-xwin` layout, `clang-cl` and `lld`. Set `VRCQ_WINSDK` to use another SDK location.
+In WSL, run `mise run windows:sdk` once to download the MSVC SDK. This accepts Microsoft's license. Set `VRCQ_WINSDK` to use an SDK in another location.
 
 | Command | Produces |
 | --- | --- |
-| `pnpm build:windows` | A runnable folder in `build/vrcq` |
-| `bash tools/windows.sh --install` | The same, installed on your Windows |
-| `bash tools/windows.sh --archives` | The ZIP and unitypackage |
-| `bash tools/windows.sh --setup` | An unsigned installer |
-| `bash tools/windows.sh --msix` | An unsigned MSIX |
-| `bash tools/windows.sh --store` | An MSIX for Microsoft Store |
-| `pnpm release` | All tests, then signed release files |
+| `mise run build:windows` | A runnable folder in `build/vrcq` |
+| `mise run windows:install` | The same, installed on your Windows |
+| `mise run windows:archives` | The ZIP and unitypackage |
+| `mise run windows:installer` | An unsigned installer |
+| `mise run windows:msix` | An unsigned MSIX |
+| `mise run windows:store` | An MSIX for Microsoft Store |
+| `mise run release` | All tests, then signed release files |
 
 Set the signing key with `VRCQ_SIGNING_KEY`. Never put a key in the repository.
 
@@ -77,14 +77,14 @@ The guide is made with [dooc](https://www.npmjs.com/package/@dooc-dev/dooc). Eve
 
 | Command | What it does |
 | --- | --- |
-| `pnpm docs` | Opens the guide in a browser for editing |
-| `pnpm docs:check` | Finds broken links, missing translations and mismatched icons |
-| `pnpm docs:build` | Builds a single HTML file in `build/docs` |
-| `pnpm docs:images` | Takes every screenshot again in both languages and themes |
+| `mise run docs` | Opens the guide in a browser for editing |
+| `mise run docs:check` | Finds broken links, missing translations and mismatched icons |
+| `mise run docs:build` | Builds a single HTML file in `build/docs` |
+| `mise run docs:images` | Takes every screenshot again in both languages and themes |
 
 - For a new page, add the Japanese page, the English page and an icon to both `dooc.yaml` files.
 - Write the title in `dooc.yaml`, and start the page's headings at `##`.
-- After changing text in the window, run `pnpm docs:images`.
+- After changing text in the window, run `mise run docs:images`.
 - Other places link to `MCP.md`, `Studio.md` and `Manifest.md`. Do not rename them.
 
 ## License

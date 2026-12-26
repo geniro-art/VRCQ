@@ -375,3 +375,42 @@ fn pictures_drop_the_cookie_on_redirect_and_missing_ones_are_not_retried() {
     settle(&mut cloud, now);
     assert!(log(&rx).is_empty());
 }
+
+#[test]
+fn an_action_is_sent_now_or_refused_but_never_later() {
+    let join = json!({"action":"join","location":HERE});
+    let now = Instant::now();
+    // A failed list waits before the next try. What the user presses does not.
+    let (mut cloud, rx) = serve(|method, url, body| match method {
+        Method::Get => (500, "{}".into()),
+        _ => vrchat(method, url, body),
+    });
+    settle(&mut cloud, now);
+    log(&rx);
+    cloud.act(&join).unwrap();
+    settle(&mut cloud, now);
+    assert_eq!(log(&rx).len(), 1);
+
+    // A limit from another request refuses at once.
+    let (mut cloud, rx) = serve(vrchat);
+    settle(&mut cloud, now);
+    log(&rx);
+    let until = now + Duration::from_secs(3600);
+    cloud.hold(until);
+    assert!(cloud.act(&join).is_err());
+    assert_eq!(cloud.state(&json!({"cloud":"friends"}))["error"], "limited");
+
+    // So does one that comes while the action waits for its turn.
+    cloud.limit = None;
+    cloud.act(&join).unwrap();
+    cloud.hold(until);
+    cloud.page = None;
+    settle(&mut cloud, now);
+    settle(&mut cloud, until + Duration::from_secs(1));
+    assert!(!cloud.acting());
+    assert!(matches!(
+        cloud.outcome,
+        Some((1, _, Some(Error::Limited(_))))
+    ));
+    assert!(log(&rx).iter().all(|line| line.starts_with("GET ")));
+}

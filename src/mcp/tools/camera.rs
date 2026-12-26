@@ -60,7 +60,7 @@ impl Tools {
                 continue;
             };
             let desc = match path.as_str() {
-                "/usercamera/Mode" => "Set camera mode (0 off, 1 photo, 2 stream, 3 emoji, 4 multilayer, 5 print, 6 drone)".into(),
+                "/usercamera/Mode" => "Set camera mode (0 off, 1 photo, 2 stream, 3 emoji, 4 multilayer, 5 print, 6 drone). Cannot open a closed camera; open it in VRChat first.".into(),
                 "/usercamera/Capture" => "Take a photo with the VRChat camera".into(),
                 "/usercamera/CaptureDelayed" => "Take a timed photo with the VRChat camera".into(),
                 "/usercamera/DollyPathsStayVisible" => "Keep the Camera Dolly path visible during playback".into(),

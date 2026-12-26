@@ -1,10 +1,6 @@
 Answer notifications and invite friends, even while VRChat is closed. You need a [linked account](account.md).
 
-![The Friends page with your status, notifications and friends online](images/ui/friends.webp)
-
-## Set your status
-
-At the top, choose **Join Me**, **Online**, **Ask Me** or **Do Not Disturb**. The field beside it takes a message of up to 32 characters. Select **Save** to apply.
+![The Friends page with notifications and friends online](images/ui/friends.webp)
 
 ## Answer notifications
 

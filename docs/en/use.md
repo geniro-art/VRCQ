@@ -6,13 +6,14 @@ Choose a page from the list on the left, and work with it in the middle.
 
 | Page | What it does | Needs |
 | --- | --- | --- |
-| [Gimmicks](gimmicks.md) | Controls for each product | A supported avatar |
 | [Controls](avatar.md) | Movement, hands, height, chat, trackers | Nothing extra |
 | [Wardrobe](wardrobe.md) | Change avatars | A linked account |
 | [Expression Menu](expressions.md) | Menus and ShapeKeys | An avatar built with VRCQ for Unity |
-| [Camera](camera.md) | Preview, photos and [shot plans](shots.md) | Nothing extra |
+| [Gimmicks](gimmicks.md) | Controls for each product | A supported avatar |
 | [Parameters](parameters.md) | Read avatar values, add controls | Nothing extra |
-| [Friends](friends.md) | Notifications, invites, status | A linked account |
+| [Camera](camera.md) | Preview, photos and [shot plans](shots.md) | Nothing extra |
+| [User](account.md) | Profile and status | A linked account |
+| [Friends](friends.md) | Notifications, invites | A linked account |
 | [Worlds](worlds.md) | Open instances | A linked account |
 | [Connect](account.md) | Account and [launch profiles](profiles.md) | Nothing extra |
 | [Settings](settings.md) | General, Appearance, Advanced | Nothing extra |
@@ -23,11 +24,12 @@ Wardrobe appears under **Avatar** once you link your account. Friends and Worlds
 
 - The button above the list collapses it to icons.
 - Drag its right edge to change the width. Double-click the edge to reset it.
-- In a narrow window the list collapses by itself. Use the button to open it for a moment.
 
 ## Make the window wide
 
-As you widen the window, more pages appear to the right of the open one: Gimmicks, Friends, Wardrobe, Worlds, then Parameters. Pages that are unavailable are skipped. Select a heading to move that page to the middle.
+As you widen the window, more pages appear to the right of the open one. Select a heading to move that page to the middle.
+
+Choose the pages under **Settings → Appearance → Side panels**. They appear in the order you turn them on, as numbered. A dashed button is on but not visible at the moment: the window is too narrow, or the page needs a linked account or a supported avatar. Point at it to see why.
 
 ## Window buttons
 

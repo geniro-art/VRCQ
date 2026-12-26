@@ -1,5 +1,5 @@
 // Render build/booth/VRCQ-thumbnail.png: node design/booth/render.mjs
-// Build the preview first: cargo build --locked --example preview
+// Build the preview first: mise run build:preview
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
 import fs from 'node:fs'

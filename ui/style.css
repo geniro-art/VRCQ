@@ -234,6 +234,9 @@ header[data-collapsed] #connection .client-icon>:not(i){display:none}
   #welcome .client-icon span{max-width:21cqi}
 }
 #sidePanels{flex:1}
+/* Switched on, but out of sight for now. The tooltip says why. */
+#sidePanels button[data-waiting]{border:1px dashed var(--accent-line);box-shadow:none}
+#sidePanels [data-waiting] :is(svg,.order){opacity:.45}
 #sidePanels .order{min-width:9px;color:var(--accent-ink);font-variant-numeric:tabular-nums}
 #fields:has(#profileNumber) label:not(.row){display:grid;gap:4px}
 #fields:has(#profileNumber) input:not([type=checkbox]){width:100%}
@@ -299,7 +302,7 @@ dialog:has(.osc-guide){width:min(780px,95vw)}
   flex:0 1 460px;min-width:360px;overflow:auto;display:flex;flex-direction:column;gap:10px;
   padding:clamp(10px,2vh,18px) 16px;border-left:1px solid var(--divider)
 }
-main:has(+#sides>.side){min-width:900px}
+main:has(+#sides>.side){min-width:740px}
 .side>*{flex:none}
 .side .avatar-params h2{display:none}
 .side>h2 button{padding-inline:0;min-height:26px;font-size:15px}
