@@ -1156,11 +1156,11 @@ async function main(){
  assert.equal(await b('tracking').getAttribute('aria-expanded'),'true')
  assert.ok(await p.locator('.input-options').isVisible())
  assert.equal(await p.locator('.input-modes [aria-pressed=true] svg').count(),3)
- assert.equal(await p.locator('.vector').count(),25)
+ assert.equal(await p.locator('.vector').count(),22)
  assert.equal(await p.locator('.trackers tbody tr').count(),9)
- assert.equal(await p.locator('.component span,.drag-vector[data-angles=false] .orientation').count(),0)
+ assert.equal(await p.locator('.component span,.stick .orientation,.drag-vector[data-angles=false] .orientation').count(),0)
  assert.equal(await p.locator('.trackers .orientation').count(),9)
- assert.equal(await p.locator('#input-eyes .orientation').count(),4)
+ assert.equal(await p.locator('#input-eyes .orientation').count(),0)
  assert.ok(await p.locator('.orientation').evaluateAll(faces=>faces.every(face=>
    [...face.querySelectorAll('text')].map(text=>text.textContent).sort().join('')==='XYZ')))
  assert.equal(await p.locator('.height-control button').count(),0)
@@ -1293,7 +1293,6 @@ async function main(){
  // One compass controls a pair. A click off centre applies immediately and
  // every release (including blur and mode changes) must return to neutral.
  const sticks=p.locator('#input-axes .stick')
- assert.deepEqual(await sticks.evaluateAll(els=>els.map(e=>!!e.querySelector('.orientation'))),[false,true,true,false])
  assert.deepEqual(await sticks.evaluateAll(els=>els.map(el=>[el.getAttribute('data-x'),el.getAttribute('data-y')])),[
    ['Horizontal','Vertical'],['LookHorizontal','LookVertical'],
    ['SpinHoldLR','SpinHoldUD'],['SpinHoldCwCcw','MoveHoldFB']
@@ -1320,23 +1319,28 @@ async function main(){
    floats('/input/SpinHoldLR',[-1]),floats('/input/SpinHoldLR',[0])])
  assert.equal(await p.locator('.stick.down').count(),0)
  const beforePad=packets.length
- const face=p.locator('[data-path="/tracking/eye/LeftRightVec"] [data-plane="3"]')
+ const face=p.locator('[data-path="/tracking/eye/LeftRightPitchYaw"] [data-plane="2"]')
  const size=await face.boundingBox()
  assert.ok(size)
  await face.click({position:{x:size.width*.5,y:size.height*.12}})
  await face.click({position:{x:size.width*.5,y:size.height*.88}})
  await p.waitForTimeout(100)
- assert.deepEqual(packets.slice(beforePad),[floats('/tracking/eye/LeftRightVec',[0,0,1,0,.01,1]),floats('/tracking/eye/LeftRightVec',[0,0,1,0,0,1])])
+ assert.deepEqual(packets.slice(beforePad),[floats('/tracking/eye/LeftRightPitchYaw',[0,0,-5,0]),floats('/tracking/eye/LeftRightPitchYaw',[0,0,0,0])])
  const position='/tracking/trackers/8/position',rotation='/tracking/trackers/8/rotation'
  const orientation=(path:string,start=0)=>p.locator('[data-path="'+path+'"] [data-plane="'+start+'"] .orientation').innerHTML()
  const neutral=await orientation(rotation)
  await drag(position,'.orbit',24,-12,[0.24,0.12,0])
  await drag(position,'[data-index="2"]',-15,0,[0.24,0.12,-0.15])
- await drag('/tracking/eye/LeftRightPitchYaw','[data-plane="2"]',20,-12,[0,0,-6,10])
- assert.equal(await orientation('/tracking/eye/LeftRightPitchYaw'),neutral)
- assert.notEqual(await orientation('/tracking/eye/LeftRightPitchYaw',2),neutral)
+ await drag('/tracking/eye/LeftRightPitchYaw','[data-plane="2"]',20,-12,[0,0,-12,20])
+ // Only the eye that moved shows it, and the dot stays there.
+ const dot=(start:number)=>p.locator('[data-path="/tracking/eye/LeftRightPitchYaw"] [data-plane="'+start+'"] .cursor').evaluate(el=>[+el.getAttribute('cx')!,+el.getAttribute('cy')!])
+ assert.deepEqual(await dot(0),[32,32])
+ const moved=await dot(2)
+ assert.ok(moved[0]>32&&moved[1]<32)
+ // A nearly straight drag keeps the other axis. The angle stops at its limit.
+ await drag('/tracking/eye/CenterPitchYaw','.orbit',30,-4,[0,30])
+ await drag('/tracking/eye/CenterPitchYaw','.orbit',30,-4,[0,45])
  await drag('/tracking/eye/CenterPitchYawDist','[data-index="2"]',12,0,[0,0,1.12])
- assert.equal(await orientation('/tracking/eye/CenterPitchYawDist'),neutral)
  const blink='/tracking/eye/EyesClosedAmount'
  const beforeBlink=packets.length
  await p.locator('input[data-path="'+blink+'"]').fill('0.25')
@@ -1387,7 +1391,7 @@ async function main(){
  assert.notEqual(tilted,turned)
  await drag(rotation,'[data-index="2"]',12,0,[-5,15,36])
  assert.notEqual(await orientation(rotation),tilted)
- await drag('/tracking/eye/LeftRightVec','[data-index="3"]',20,0,[0,1,0,0.2,0,1])
+ await drag('/tracking/eye/LeftRightPitchYaw','[data-index="3"]',20,0,[0,0,-12,40])
  const beforeFine=packets.length
  await p.locator('[data-path="'+position+'"] [data-index="2"]').press('Shift+ArrowLeft')
  await p.waitForTimeout(100)
@@ -1398,9 +1402,9 @@ async function main(){
  await gazeReset.click()
  await p.waitForFunction(()=>$('.blink output').textContent==='0%'&&!state.gaze)
  await p.waitForTimeout(100)
- assert.deepEqual(packets.slice(beforeReset),[floats('/tracking/eye/LeftRightVec',[0,0,1,0,0,1]),floats(blink,[0])])
+ assert.deepEqual(packets.slice(beforeReset),[floats('/tracking/eye/LeftRightPitchYaw',[0,0,0,0]),floats(blink,[0])])
  assert.ok(await gazeReset.isDisabled())
- assert.equal(await orientation('/tracking/eye/LeftRightPitchYaw',2),neutral)
+ assert.deepEqual(await dot(2),[32,32])
  const afterReset=repeats
  await p.waitForTimeout(300)
  assert.equal(repeats,afterReset)

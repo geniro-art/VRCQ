@@ -216,6 +216,14 @@ fn tracker_and_chat_types_and_monitor_redaction() {
         "/tracking/eye/CenterVecFull",
         &[Float(1.), Float(2.), Float(3.)],
     );
+    // A direction is sent with a length of one.
+    r.ok(json!({"op":"direct","name":"/tracking/eye/CenterVec","value":[3,0,4]}));
+    r.expect(
+        "/tracking/eye/CenterVec",
+        &[Float(0.6), Float(0.), Float(0.8)],
+    );
+    let zero = json!({"op":"direct","name":"/tracking/eye/CenterVec","value":[0,0,0]});
+    assert!(r.rt.engine.dispatch(&zero).is_err());
     r.ok(json!({"op":"chat","value":"秘密"}));
     r.expect(
         "/chatbox/input",

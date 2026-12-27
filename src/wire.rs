@@ -163,5 +163,16 @@ pub fn direct(path: &str, args: &[Value]) -> Res<Vec<Arg>> {
     if count == 1 && !(0.0..=1.0).contains(&float(&args[0])?) {
         return Err("Blink range is 0–1".into());
     }
-    args.iter().map(|x| float(x).map(Arg::Float)).collect()
+    let mut values = args.iter().map(float).collect::<Res<Vec<_>>>()?;
+    // VRChat expects unit vectors here. Only CenterVecFull has a length.
+    if path.ends_with("/CenterVec") || path.ends_with("/LeftRightVec") {
+        for eye in values.chunks_mut(3) {
+            let length = eye.iter().map(|v| v * v).sum::<f32>().sqrt();
+            if !length.is_normal() {
+                return Err("A gaze direction needs a length".into());
+            }
+            eye.iter_mut().for_each(|v| *v /= length);
+        }
+    }
+    Ok(values.into_iter().map(Arg::Float).collect())
 }

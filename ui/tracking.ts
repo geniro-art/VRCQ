@@ -87,14 +87,13 @@ function trackingFields(id:string){
      ${btn('',t('長押し','Hold'),'',`data-hold="axis:${name}" aria-label="${name} · ${t('長押し','Hold')}"`)}</div>`
  }).join('')
  const eyeLabels:Record<string,string>={
-   EyesClosedAmount:t('まばたき','Blink'),CenterPitchYaw:t('目線の角度','Gaze angles'),
-   CenterPitchYawDist:t('角度と距離','Angles & dist.'),CenterVec:t('目線の方向','Direction'),
-   CenterVecFull:t('注視点','Gaze target'),LeftRightPitchYaw:t('左右の角度','Angles per eye'),
-   LeftRightVec:t('左右の方向','Direction per eye')
+   EyesClosedAmount:t('まばたき','Blink'),CenterPitchYaw:t('両目','Both eyes'),
+   CenterPitchYawDist:t('両目と距離','Both eyes & distance'),LeftRightPitchYaw:t('左右別々','Each eye')
  }
- if(id==='eyes')return state.eyes.map(([name,fields])=>{
+ // The vector addresses set the same gaze in another format, so only numeric input lists them.
+ if(id==='eyes')return state.eyes.filter(([name])=>numeric||name in eyeLabels).map(([name,fields])=>{
    const path='/tracking/eye/'+name
-   const label=`<span title="${path}">${numeric?name:eyeLabels[name]??name}</span>`
+   const label=`<span title="${path}">${numeric?name:eyeLabels[name]}</span>`
    return `<div class="entry eye-row">${label}${vectorControl(path,name,fields,numeric)}</div>`
  }).join('')
  const position=t('位置 (m)','Position (m)'),rotation=t('回転 (°)','Rotation (°)')
@@ -108,6 +107,10 @@ function trackingFields(id:string){
    }).join('')}</tbody>
  </table>`
 }
+
+// The dot stays where the eyes look.
+const gazeLimit=45
+const gazePoint=(pitch:number,yaw:number)=>[yaw,-pitch].map(angle=>Math.max(-1,Math.min(1,angle/gazeLimit))) as [number,number]
 
 function parseVector(raw:string,count:number){
  const values=raw.trim().split(/[\s,]+/)
@@ -135,17 +138,18 @@ function vectorControl(path:string,label:string,fields:string[],numeric:boolean)
    <input type="range" data-path="${path}" min="0" max="1" step="0.01" value="${blink}" aria-label="${label}">
    <output>${Math.round(blink*100)}%</output></div>`
  const rotation=path.endsWith('/rotation')
- const angles=rotation||fields[0].endsWith('pitch')
+ const gaze=fields[0].endsWith('pitch'),angles=rotation||gaze
  const names=fields.map(key=>key.split('_').pop()!)
  const pair=angles?t('左右でヨー、上下でピッチ','Horizontal yaw, vertical pitch'):t('左右で X、上下で Y','Horizontal X, vertical Y')
  const pad=(start:number,size:number,side='')=>{
    const name=side?label+' '+side:label
    const help=t('クリックで一歩ずつ、ドラッグで連続調整','Click to step, drag to adjust')
-   const face=angles?angleFace(values[start],values[start+1],rotation?values[start+2]:0):compassFace
-   const compass=btn('',face,'ghost compass orbit'+(angles?' angular':''),`data-plane="${start}" aria-label="${name} ${pair}" title="${pair} · ${help}"`)
+   const face=rotation?angleFace(values[0],values[1],values[2])
+     :gaze?compassFace(compassDot(...gazePoint(values[start],values[start+1]))):compassFace()
+   const compass=btn('',face,'ghost compass orbit'+(rotation?' angular':''),`data-plane="${start}" aria-label="${name} ${pair}" title="${pair} · ${help}"`)
    const axes=names.slice(start,start+size).map((axis,i)=>{
      const index=start+i
-     const step=rotation||axis==='yaw'||axis==='pitch'?0.5:0.01
+     const step=rotation?0.5:axis==='yaw'||axis==='pitch'?1:0.01
      const field=name+' '+axis.toUpperCase()
      return `<button type="button" class="ghost component" data-index="${index}" data-step="${step}" value="${values[index]}"
        aria-label="${field}" title="${axisTip(field,values[index])}"><output>${shortVal(values[index])}</output></button>`
@@ -153,7 +157,7 @@ function vectorControl(path:string,label:string,fields:string[],numeric:boolean)
    return `<div class="drag-pad">${side?`<b>${side}</b>`:''}${compass}
      <div class="components">${axes}</div></div>`
  }
- return `<div class="vector drag-vector" data-path="${path}" data-angles="${angles}">
+ return `<div class="vector drag-vector" data-path="${path}" data-angles="${angles}" ${gaze?'data-gaze':''}>
    ${count>3?pad(0,count/2,t('左','L'))+pad(count/2,count/2,t('右','R')):pad(0,count)}
  </div>`
 }
@@ -182,7 +186,7 @@ function vectorGesture(button:HTMLButtonElement){
  const group=button.closest<HTMLElement>('.drag-vector')!
  const axes=[...group.querySelectorAll<HTMLButtonElement>('.component')]
  const start=axes.map(b=>Number(b.value))
- const {path,angles}=group.dataset
+ const {path,angles}=group.dataset,gaze=group.dataset.gaze!==undefined
  const compass=button.closest('.drag-pad')!.querySelector<HTMLButtonElement>('.orbit')!
  const first=Number(compass.dataset.plane)
  const generation=state.generation
@@ -191,15 +195,22 @@ function vectorGesture(button:HTMLButtonElement){
    const value=[...start]
    const adjust=(index:number,delta:number)=>{
      const step=Number(axes[index].dataset.step)*(fine?0.1:1)
-     if(delta)value[index]=+(start[index]+delta*step).toFixed(4)
+     if(!delta)return
+     const next=start[index]+delta*step
+     // Eyes turn no further than this, and a distance is never behind them.
+     const limited=!gaze?next:index===2&&start.length===3?Math.max(.1,next):Math.max(-gazeLimit,Math.min(gazeLimit,next))
+     value[index]=+limited.toFixed(4)
    }
    if(button.dataset.index!==undefined)adjust(Number(button.dataset.index),dx)
    else{
-     adjust(first,angles==='true'?dy:dx)
-     adjust(first+1,angles==='true'?dx:-dy)
+     // A nearly straight drag leaves the other axis alone.
+     const x=Math.abs(dx)<Math.abs(dy)*.22?0:dx,y=Math.abs(dy)<Math.abs(dx)*.22?0:dy
+     adjust(first,angles==='true'?y:x)
+     adjust(first+1,angles==='true'?x:-y)
    }
    if(value.every((v,i)=>v===Number(axes[i].value)))return
-   if(angles==='true')compass.innerHTML=angleFace(value[first],value[first+1],path!.endsWith('/rotation')?value[first+2]:0)
+   if(path!.endsWith('/rotation'))compass.innerHTML=angleFace(value[0],value[1],value[2])
+   if(gaze)pointCompass(compass,...gazePoint(value[first],value[first+1]))
    axes.forEach((b,i)=>{
      if(Number(b.value)===value[i])return
      b.value=String(value[i])
@@ -217,7 +228,8 @@ document.addEventListener('pointerdown',e=>{
  e.preventDefault()
  const move=vectorGesture(b)
  const compass=b.dataset.plane!==undefined
- const showPointer=compass&&!b.classList.contains('angular')
+ const gaze=compass&&!!b.closest('[data-gaze]')
+ const showPointer=compass&&!gaze&&!b.classList.contains('angular')
  let dragged=false
  b.setPointerCapture(e.pointerId)
  b.classList.add('down')
@@ -239,7 +251,9 @@ document.addEventListener('pointerdown',e=>{
  }
  b.onlostpointercapture=b.onpointercancel=finish
  b.onpointerup=()=>{
-   if(compass&&!dragged)move(Math.sign(x),-Math.sign(y),e.shiftKey)
+   // One degree would be too little to see.
+   const click=gaze?5:1
+   if(compass&&!dragged)move(Math.sign(x)*click,-Math.sign(y)*click,e.shiftKey)
    finish()
  }
  window.addEventListener('blur',finish)

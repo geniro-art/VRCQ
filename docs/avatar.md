@@ -58,11 +58,12 @@ Select the four-way arrows in a heading to show round compasses.
 - **Eyes** and **Trackers** move one step per click, or continuously as you drag.
 - The eyes stay where you set them. The ↺ button beside **Eyes** looks straight ahead with open eyes, and about 10 seconds later VRChat moves them by itself again. Pausing or changing avatars does the same.
 - The ↺ button beside **Trackers** clears the values. VRChat drops the trackers about 10 seconds after the last movement. In numeric input, **Axes** has the same button.
+- In **Eyes**, drag a pad to move both eyes, or each eye separately. A nearly straight drag keeps the other axis. Numeric input also lists the vector formats of VRChat.
 - Only the last gaze row you used counts. **Blink** works together with it.
 - The current values are below the compass. Drag a number sideways to change only that axis.
 - Hold `Shift` for one-tenth of the speed.
 
-Point at an angle compass to see X in red, Y in green and Z in blue. For tracker rotation, left and right change yaw, up and down change pitch, and the third number changes roll.
+Point at the rotation compass of a tracker to see X in red, Y in green and Z in blue. Left and right change yaw, up and down change pitch, and the third number changes roll.
 
 ### Type numbers
 

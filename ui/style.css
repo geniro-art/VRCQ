@@ -581,6 +581,8 @@ main:has(.input-pad)>*{width:min(100%,1000px)}
 .angular:is(:enabled:hover,:focus-visible,.down) line{stroke:currentColor}
 .angular:is(:enabled:hover,:focus-visible,.down) g circle{fill:currentColor}
 .angular:is(:enabled:hover,:focus-visible,.down) text{fill:#122035}
+#input-eyes{--compass-size:clamp(60px,(100vh - 260px)/4,104px)}
+#input-eyes:has(.drag-vector){grid-template-rows:auto}
 .blink output{flex:none;min-width:3em;text-align:right}
 .trackers{table-layout:fixed;border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
 .trackers thead th{font-size:12px;color:var(--muted);height:18px;padding:0}

@@ -1,9 +1,13 @@
 // Screen directions are shared by momentary input axes and relative tracking.
 // Keep the dot and the pointer in the same coordinate system. Up is positive.
-const compassFace=`<svg aria-hidden="true" viewBox="0 0 64 64" fill="none">
+function compassDot(x:number,y:number):[number,number]{
+ const scale=20/Math.max(1,Math.hypot(x,y))
+ return [32+x*scale,32-y*scale]
+}
+const compassFace=([cx,cy]=[32,32])=>`<svg aria-hidden="true" viewBox="0 0 64 64" fill="none">
  <path class="cross" d="M7 32h50M32 7v50"/>
  <path class="directions" d="m27 11 5-5 5 5M27 53l5 5 5-5M11 27l-5 5 5 5M53 27l5 5-5 5"/>
- <circle class="cursor" cx="32" cy="32" r="5"/>
+ <circle class="cursor" cx="${cx}" cy="${cy}" r="5"/>
 </svg>`
 
 // Rotate the three unit vectors in VRChat's Z, X, Y Euler order, then
@@ -39,15 +43,9 @@ function compassPoint(b:HTMLButtonElement,e:PointerEvent){
 }
 
 function pointCompass(b:HTMLButtonElement,x:number,y:number){
- if(b.classList.contains('angular')){
-   // Stick inputs are speeds, so show deflection only while held.
-   b.innerHTML=angleFace(-y*40,x*40)
-   return
- }
- const scale=20/Math.max(1,Math.hypot(x,y))
- const dot=b.querySelector('.cursor')!
- dot.setAttribute('cx',String(32+x*scale))
- dot.setAttribute('cy',String(32-y*scale))
+ const [cx,cy]=compassDot(x,y),dot=b.querySelector('.cursor')!
+ dot.setAttribute('cx',String(cx))
+ dot.setAttribute('cy',String(cy))
 }
 
 function compassAxes(){
@@ -62,10 +60,9 @@ function compassAxes(){
    if(!state.axes.includes(x)||!state.axes.includes(y))return ''
    paired.add(x)
    paired.add(y)
-   const angular=x==='LookHorizontal'||x==='SpinHoldLR'
    const tip=label+' · '+axes+'\n↔ '+x+'\n↕ '+y+'\n'+t('押したまま動かす · Shift で微調整','Hold and move · Shift for fine control')
    return `<div class="compass-control"><span>${label}</span>
-     ${btn('',angular?angleFace():compassFace,'ghost compass stick'+(angular?' angular':''),`data-x="${x}" data-y="${y}" aria-label="${label} · ${axes}" title="${tip}"`)}
+     ${btn('',compassFace(),'ghost compass stick',`data-x="${x}" data-y="${y}" aria-label="${label} · ${axes}" title="${tip}"`)}
    </div>`
  }).join('')
  const triggers=state.axes.filter(name=>!paired.has(name)).map(name=>{
