@@ -196,6 +196,7 @@ async function act(b:HTMLButtonElement){
  case 'useProfile':return selectLink(index,state.config.osc)
  case 'sidePanel':return toggleSidePanel(i)
  case 'linkMenu':return placeLinkMenu(b)
+ case 'openClient':return openClient()
  case 'client':return clientClick(index)
  case 'launchEdit':return editLaunchProfile(i===undefined?undefined:index)
  case 'launchRemove':return saveLaunchProfile(true)

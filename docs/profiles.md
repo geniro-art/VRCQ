@@ -4,7 +4,7 @@ With a single VRChat, you do not need to change anything.
 
 ## Add a launch profile
 
-1. Select the VRC icon at the bottom left, then **Add profile**.
+1. Select the name next to the VRC icon at the bottom left, then **Add profile**.
 2. Choose a **Profile number**. The one you already have is 0.
 3. Enter a **Display name** if you like.
 4. Turn on **Launch in desktop mode** if you will not use a headset.
@@ -13,8 +13,8 @@ Each number has its own sign-in, so a new one asks you to sign in to VRChat. You
 
 ## Switch and launch
 
-1. Select the VRC icon at the bottom left and choose a profile.
-2. If it is not running yet, select **Launch** on the **Connect** page.
+1. Select the name next to the VRC icon at the bottom left and choose a profile.
+2. If it is not running yet, select the VRC icon.
 
 Controls go only to the VRChat of the chosen profile. VRCQ also keeps its settings for each profile.
 

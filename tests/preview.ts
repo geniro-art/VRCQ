@@ -897,7 +897,7 @@ async function main(){
    await mcp.click()
    await page.waitForFunction(()=>!state.mcpRunning)
    await click('go:vrchat')
-   const mark=page.locator('#connection .client-icon'),linkMenu=page.locator('#linkMenu')
+   const mark=page.locator('#connection .client-pick'),linkMenu=page.locator('#linkMenu')
    const choose=async(action:string)=>{await mark.click();await linkMenu.locator(`[data-action="${action}"]`).click()}
    await choose('launchEdit')
    assert.equal(await page.locator('#profileNumber').inputValue(),'1')
@@ -936,6 +936,7 @@ async function main(){
    await page.waitForFunction(()=>!snapshot.config.osc&&snapshot.config.activeProfile===2)
    await click('go:deck')
    assert.equal(await page.locator('#welcome .client-icon').count(),1)
+   assert.equal(await page.locator('#welcome .client-pick').count(),1)
    assert.equal(await page.locator('main .osc-guide, main h1').count(),0)
    await page.locator('#welcome .chain').click()
    await active(2)

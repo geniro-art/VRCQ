@@ -31,7 +31,9 @@ function paintLinks(group:HTMLElement){
  if(group.dataset.key!==key){
    group.dataset.key=key
    const chain=btn('connection',$('#chain').innerHTML,'chain','role="switch"')
-   const mark=btn('linkMenu',$('#vrcImage').innerHTML+(side||p.name?`<span>${esc(p.name||'VRChat')}</span>`:'')+icon('down',14),'client-icon','popovertarget="linkMenu" aria-haspopup="menu"')
+   const pick=t('VRChat 起動プロフィール','VRChat launch profiles')+' · '+esc(linkLabel(p))
+   const mark=btn('openClient',$('#vrcImage').innerHTML,'client-icon')+
+     btn('linkMenu',(side||p.name?`<span>${esc(p.name||'VRChat')}</span>`:'')+icon('down',14),'client-pick',`popovertarget="linkMenu" aria-haspopup="menu" title="${pick}" aria-label="${pick}"`)
    const focused=group.contains(document.activeElement)?(document.activeElement as HTMLElement).dataset.action:undefined
    if(side)group.querySelector('.destinations')!.innerHTML=mark+chain
    else group.innerHTML=`<div class="brand">${$('#caption').innerHTML}</div>${chain}<div class="destinations">${mark}</div>`
@@ -56,7 +58,7 @@ function paintLinks(group:HTMLElement){
    if(step)image.insertAdjacentHTML('beforeend',$('#vrcLoading').innerHTML)
    mark.dataset.phase=step
  }
- mark.title=(step?phaseLabel(step)+' · ':'')+linkLabel(p)
+ mark.title=(step?phaseLabel(step)+' · ':up?'':t('起動','Launch')+' · ')+linkLabel(p)
  mark.setAttribute('aria-label',mark.title)
 }
 function gameStatus(){
@@ -74,7 +76,7 @@ const linkRow=(image:string,name:string,status:string,tools:string)=>
  `<div class="setting link-row"><i>${image}</i><div class="grow"><h3>${name}</h3><small>${status}</small></div>${tools}</div>`
 const linkTool=(action:string,symbol:SymbolName,name:string,extra='')=>btn(action,icon(symbol,17),'tool',`title="${name}" aria-label="${name}" ${extra}`)
 
-// Both VRChat marks open the same menu. It only handles profiles.
+// The name beside either VRChat mark opens the same menu. It only handles profiles.
 function linkMenu(){
  const {id}=requestedLink(),profiles=state.config.launchProfiles
  const edit=t('編集','Edit'),open=t('別ウィンドウで開く','Open in new window')
@@ -96,7 +98,7 @@ function paintLinkMenu(){
 }
 /** The browser opens the menu after this click. */
 function placeLinkMenu(b:HTMLElement){
- const box=b.getBoundingClientRect(),menu=$('#linkMenu'),side=!!b.closest('#connection')
+ const box=b.closest('.destinations')!.getBoundingClientRect(),menu=$('#linkMenu'),side=!!b.closest('#connection')
  const width=Math.min(250,innerWidth-16),left=side?box.left+6:box.left+box.width/2-width/2
  fill(menu,linkMenu())
  menu.style.width=width+'px'
@@ -136,6 +138,12 @@ async function selectLink(id:number,osc:boolean){
 function toggleLink(){
  const {id,osc}=requestedLink()
  return selectLink(id,!osc)
+}
+/** The VRChat mark starts the game. It never disconnects one that is running. */
+async function openClient(){
+ const {id,osc}=requestedLink()
+ if(osc&&(clientRunning(id)||clientPhase(id)))return
+ return clientClick(id)
 }
 async function clientClick(id:number){
  const current=requestedLink()

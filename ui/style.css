@@ -188,13 +188,14 @@ header[data-collapsed] .count{position:absolute;left:25px;top:2px}
   display:flex;align-items:center;gap:0;min-width:0;flex:none;user-select:none
 }
 .destinations{display:flex;align-items:center;min-width:0}
-.links .client-icon>svg{width:14px;height:14px;color:var(--muted)}
-.links .client-icon{
+.links .client-pick>svg{width:14px;height:14px;color:var(--muted)}
+.links :is(.client-icon,.client-pick){
   min-height:0;padding:0;gap:6px;border:none;background:none;box-shadow:none;app-region:no-drag;
   height:calc(var(--mark) + 8px);outline-offset:-1px;flex:none
 }
-.client-icon span{max-width:96px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.links .client-icon:is(:hover,:focus-visible){color:var(--accent-ink)}
+.links .client-pick{padding:0 4px 0 6px}
+.client-pick span{max-width:96px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.links .client-pick:is(:hover,:focus-visible),.links .client-pick:is(:hover,:focus-visible)>svg{color:var(--accent-ink)}
 .links .client-icon.inactive:not([data-phase=starting],[data-phase=loading]) img{opacity:.36;filter:grayscale(1)}
 .links .client-icon.inactive:enabled:not([data-phase=starting],[data-phase=loading]):hover img{opacity:.75}
 .links .client-icon:active i{transform:scale(.94)}
@@ -221,17 +222,20 @@ header[data-collapsed] .count{position:absolute;left:25px;top:2px}
 #connection{flex-flow:column;align-items:stretch;border-top:1px solid var(--divider);padding:6px 0}
 #connect{--mark:16px;flex:none;padding:0;overflow:visible}
 #connection .destinations{flex:none;height:34px;padding-right:6px}
-#connection .client-icon{flex:1;height:100%;justify-content:flex-start;gap:10px;padding:0 4px 0 14px;outline-offset:-2px}
-#connection .client-icon span{flex:1;max-width:none;text-align:left}
+#connection :is(.client-icon,.client-pick){height:100%;outline-offset:-2px}
+#connection .client-icon{padding:0 5px 0 14px}
+#connection .client-pick{flex:1;min-width:0;justify-content:flex-start;padding:0 4px 0 5px}
+#connection .client-pick span{flex:1;max-width:none;text-align:left}
 #connection .chain .wire{display:none}
 header[data-collapsed] #connection .destinations{height:auto;flex-direction:column;padding:3px 0}
-header[data-collapsed] #connection .client-icon{flex:none;width:100%;height:28px;padding:0;justify-content:center}
-header[data-collapsed] #connection .client-icon>:not(i){display:none}
+header[data-collapsed] #connection :is(.client-icon,.client-pick){flex:none;width:100%;height:28px;padding:0;justify-content:center}
+header[data-collapsed] #connection .client-pick{height:18px}
+header[data-collapsed] #connection .client-pick span{display:none}
 #welcome{user-select:none;--mark:clamp(48px,12cqi,80px);--thickness:clamp(3px,.6cqi,5px);margin:auto;width:fit-content;max-width:100%}
-#welcome .client-icon span{max-width:min(23cqi,190px);font-size:clamp(14px,2.3cqi,20px)}
+#welcome .client-pick span{max-width:min(23cqi,190px);font-size:clamp(14px,2.3cqi,20px)}
 @container page (max-width:456px){
   #welcome{--mark:11cqi}
-  #welcome .client-icon span{max-width:21cqi}
+  #welcome .client-pick span{max-width:21cqi}
 }
 #sidePanels{flex:1}
 /* Switched on, but out of sight for now. The tooltip says why. */

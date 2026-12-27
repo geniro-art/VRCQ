@@ -35,9 +35,14 @@ async function main(){
  let cloud:UiState['hotReload']|undefined
  let remember:boolean|undefined
  let clients:Partial<UiState>={}
+ const launches:number[]=[]
  let account:CloudState|undefined
  const cloudCalls:Record<string,unknown>[]=[]
- await p.exposeFunction('exchange',async (v:{op:string;action:string;version?:string;remember?:boolean;qr?:boolean;cloud?:string;keys?:string[]})=>{
+ await p.exposeFunction('exchange',async (v:{op:string;action:string;version?:string;remember?:boolean;qr?:boolean;cloud?:string;keys?:string[];profile?:number})=>{
+   if(v.op==='launchVrchat'){
+     launches.push(v.profile!)
+     return {data:null}
+   }
    if(account&&['cloudAction','wearAvatar','cloudRefresh'].includes(v.op)){
      cloudCalls.push(v)
      return {data:null}
@@ -407,15 +412,39 @@ async function main(){
    await snap('Vrc-'+phase)
  }
  clients={}
- // Both marks open one menu, only for profiles.
+ // The mark starts the game, connects a running one and never disconnects it.
+ for(const place of ['#connection','#welcome']){
+   const icon=p.locator(place+' .client-icon')
+   clients={runningProfiles:[],startingProfiles:[]}
+   await p.locator(place+' .client-icon.inactive').waitFor()
+   assert.equal(await icon.getAttribute('title'),'起動 · VRChat #0')
+   launches.length=0
+   await icon.click()
+   await p.waitForFunction(()=>!busy)
+   assert.deepEqual(launches,[0],place)
+   clients={runningProfiles:[0],startingProfiles:[]}
+   await p.locator(place+' .client-icon:not(.inactive)').waitFor()
+   await icon.click()
+   assert.equal(await link.getAttribute('aria-checked'),'true')
+   await link.click()
+   await p.waitForFunction(()=>!snapshot.config.osc)
+   await icon.click()
+   await p.waitForFunction(()=>snapshot.config.osc)
+   assert.deepEqual(launches,[0],place)
+   assert.ok(await p.locator('#linkMenu').isHidden())
+ }
+ clients={}
+ // Connecting again takes a new port.
+ const {receive}=await getState()
+ // The name beside either mark opens one menu, only for profiles.
  const menu=p.locator('#linkMenu')
  for(const place of ['#connection','#welcome']){
-   await p.locator(place+' .client-icon').click()
+   await p.locator(place+' .client-pick').click()
    assert.ok(await menu.isVisible())
    assert.deepEqual(await menu.locator('button:not(.tool)').evaluateAll(all=>all.map(el=>(el as HTMLElement).dataset.action)),['useProfile:0','launchEdit'])
    assert.ok(await menu.evaluate(el=>{const r=el.getBoundingClientRect();return r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight}))
    await snap('LinkMenu'+place.slice(1))
-   await p.locator(place+' .client-icon').click()
+   await p.locator(place+' .client-pick').click()
    assert.ok(await menu.isHidden())
  }
  // The connection page is right above that menu, apart from the settings.
@@ -471,7 +500,7 @@ async function main(){
  await click('window:maximize')
  await p.waitForFunction(()=>!state.window!.maximized)
  await click('window:minimize')
- assert.equal((await getState()).receive,initial.receive)
+ assert.equal((await getState()).receive,receive)
  assert.deepEqual((await getState()).presets,[{name:'Basic',active:false},{name:'Sample',active:false}])
  await click('go:settings')
  assert.match(await p.locator('.general h3').first().textContent()??'',/^VRCQ \d+\.\d+\.\d+/)
@@ -798,7 +827,7 @@ async function main(){
  await click('startup:vrchat:off')
  await checkStartup('background','off')
  assert.equal(await b('unity').count(),0)
- assert.equal((await getState()).receive,initial.receive)
+ assert.equal((await getState()).receive,receive)
  await click('go:advanced')
  assert.equal(await b('go:advanced').textContent(),'詳細設定')
  assert.equal(await b('osc').getAttribute('aria-checked'),'true')

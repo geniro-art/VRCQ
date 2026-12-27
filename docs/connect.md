@@ -22,7 +22,7 @@ The VRC icon shows VRChat itself.
 
 | Icon | Meaning |
 | --- | --- |
-| Faded | Not running. Select **Launch** on the **Connect** page to start it |
+| Faded | Not running. Select the icon to start VRChat |
 | Dashed speech bubble | Starting |
 | White speech bubble | Loading your avatar |
 | Clear | Running |
