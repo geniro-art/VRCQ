@@ -62,11 +62,10 @@ function paintPreview(){
  output.hidden=state.camera?.Streaming?.schema?.type!=='boolean'
  // VRChat may leave VRCSender1 mapped after Streaming turns off. Release
  // the GPU reader and invalidate any outstanding frame before clearing the UI.
- const receiving=enabled
- if(preview?.receiving!==receiving){
+ if(preview?.receiving!==enabled){
    closePreview()
-   preview={receiving,image:'',frameSize:'',sourceSize:'',error:''}
-   if(receiving)readPreview(preview)
+   preview={receiving:enabled,image:'',frameSize:'',sourceSize:'',error:''}
+   if(enabled)readPreview(preview)
  }
  const p=preview
  paintVideoSize()
@@ -101,7 +100,7 @@ function paintPreview(){
    :!enabled?t('Spout はオフです','Spout is off')
    :t('映像未受信。VRChatのクイックメニューからカメラを開いてください','No video yet. Open the camera from the VRChat Quick Menu.'))
  if(info.textContent!==hint)info.textContent=hint
- info.classList.toggle('danger',!!p?.error)
+ info.classList.toggle('danger',!!p.error)
 }
 
 function closePreview(){

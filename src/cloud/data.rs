@@ -65,7 +65,6 @@ fn portrait(v: &Value) -> Option<String> {
 pub fn avatar(v: &Value) -> Option<Value> {
     let id = v["id"].as_str().filter(|id| crate::model::avatar_id(id))?;
     let mut platforms = Vec::new();
-    let mut rating = None;
     for package in v["unityPackages"].as_array().into_iter().flatten() {
         let platform = package["platform"].as_str().unwrap_or_default();
         let impostor = package["variant"]
@@ -76,9 +75,7 @@ pub fn avatar(v: &Value) -> Option<Value> {
         }
         platforms.push(platform);
     }
-    if let Some(name) = v["performance"]["standalonewindows"].as_str() {
-        rating = Some(name);
-    }
+    let rating = v["performance"]["standalonewindows"].as_str();
     Some(json!({
         "id":id,"name":v["name"],"author":v["authorName"],"public":v["releaseStatus"] == "public",
         "image":first_image(v, &["thumbnailImageUrl", "imageUrl"]),
@@ -126,7 +123,7 @@ pub fn place(v: &Value) -> Option<Value> {
     Some(json!({
         "id":id,"name":v["name"],"author":v["authorName"],
         "image":first_image(v, &["thumbnailImageUrl", "imageUrl"]),
-        "occupants":v["occupants"],"capacity":v["capacity"],
+        "occupants":v["occupants"],
     }))
 }
 
@@ -181,11 +178,7 @@ pub fn profile(cmd: &Value) -> Option<Map<String, Value>> {
 }
 
 fn tags(v: &Value) -> impl Iterator<Item = &str> {
-    v["tags"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(Value::as_str)
+    list(v, "tags").filter_map(Value::as_str)
 }
 
 fn tag(v: &Value, name: &str) -> bool {

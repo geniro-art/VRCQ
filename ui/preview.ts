@@ -4,8 +4,7 @@
   let queue = Promise.resolve()
   let reported = false
   const restore = JSON.parse(sessionStorage.getItem('preview') || 'null')
-  const showMock = location.hash === '#camera-mock'
-  const initial = showMock ? 'camera' : location.hash.slice(1)
+  const initial = location.hash.slice(1)
   // An embedded browser may already own a non-writable window.ipc.
   window.vrcqPreview = {
     postMessage(body) {

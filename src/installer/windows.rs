@@ -1,6 +1,6 @@
 use super::{
     catalog::{self, Package},
-    folder, http, logo, running,
+    folder, http, running,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -368,7 +368,7 @@ pub fn run() -> std::result::Result<(), String> {
     let event_loop = EventLoopBuilder::<Message>::with_user_event().build();
     let window = WindowBuilder::new()
         .with_title("VRCQ Setup")
-        .with_window_icon(Icon::from_rgba(logo::pixels(), 64, 64).ok())
+        .with_window_icon(Icon::from_rgba(vrcq::logo::pixels(), 64, 64).ok())
         .with_inner_size(LogicalSize::new(480., 570.))
         .with_min_inner_size(LogicalSize::new(430., 540.))
         .with_visible(false)

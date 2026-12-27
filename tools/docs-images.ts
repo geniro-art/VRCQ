@@ -1,11 +1,10 @@
 // Screenshots for docs/, taken from the UI simulator in both languages and themes.
 // node tools/docs-images.ts <path to cargo-built preview>
-import {chromium,type Browser,type Page,type Route} from 'playwright'
-import {spawn} from 'node:child_process'
-import {once} from 'node:events'
+import {type Browser,type Page,type Route} from 'playwright'
 import {dirname} from 'node:path'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+import {withPreview} from './preview.ts'
 
 const picture=(a:string,b:string)=>'data:image/svg+xml,'+encodeURIComponent(
  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 3"><linearGradient id="g" x2="1" y2="1"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient><path fill="url(#g)" d="M0 0h4v3H0z"/></svg>`)
@@ -16,7 +15,7 @@ const id=(kind:string,n:number)=>`${kind}_00000000-0000-4000-8000-00000000000${n
 function account(ja:boolean):CloudState{
  const text=(a:string,b:string)=>ja?a:b
  const avatar=(n:number,name:string,over={}):CloudAvatar=>({id:id('avtr',n),name,author:'You',public:false,image:`${n}`,platforms:['standalonewindows','android'],rating:'Good',...over})
- const world=(n:number,name:string,occupants:number):CloudWorld=>({id:id('wrld',n),name,author:'Sample',image:`${n}`,occupants,capacity:40})
+ const world=(n:number,name:string,occupants:number):CloudWorld=>({id:id('wrld',n),name,author:'Sample',image:`${n}`,occupants})
  const here=(n:number,access='')=>`${id('wrld',n)}:1${access}~region(jp)`
  const worlds=[world(1,text('湖畔のロッジ','Lakeside Lodge'),12),world(2,text('星見の丘','Stargazer Hill'),8),world(3,text('雨のカフェ','Rainy Café'),23),world(4,text('撮影スタジオ','Photo Studio'),2)]
  return {count:2,revision:1,error:null,acting:false,loading:false,outcome:null,
@@ -105,15 +104,7 @@ async function capture(browser:Browser,url:string,ja:boolean,theme:'light'|'dark
  await context.close()
 }
 
-const server=spawn(process.argv[2]!,['serve','0'],{stdio:['ignore','pipe','inherit']})
-const browser=await chromium.launch({executablePath:process.env.CHROME})
-try{
- const [line]=await once(server.stdout,'data')
- const url=String(line).match(/http:\/\/127\.0\.0\.1:\d+\//)?.[0]
- assert.ok(url,'preview did not announce a URL')
+await withPreview(process.argv[2]!,async(browser,url)=>{
  // One at a time: every page shares the preview's Expression Menu.
  for(const theme of ['light','dark'] as const)for(const ja of [true,false])await capture(browser,url,ja,theme)
-}finally{
- await browser.close()
- server.kill()
-}
+})

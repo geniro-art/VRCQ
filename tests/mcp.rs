@@ -34,9 +34,11 @@ struct App {
 
 impl App {
     fn new() -> Self {
-        let tcp = TcpListener::bind((LOCAL, 0)).unwrap();
-        let port = tcp.local_addr().unwrap().port();
-        let root = std::env::temp_dir().join(format!("vrcq-mcp-{}-{port}", std::process::id()));
+        let udp = UdpSocket::bind((LOCAL, 0)).unwrap();
+        udp.set_read_timeout(Some(TIMEOUT)).unwrap();
+        let osc = udp.local_addr().unwrap().port();
+        // The UDP port is held for the whole test, so the name is unique.
+        let root = std::env::temp_dir().join(format!("vrcq-mcp-{}-{osc}", std::process::id()));
         let dir = root.join("VRCQ");
         let presets = dir.join("Manifests");
         fs::create_dir_all(&presets).unwrap();
@@ -44,25 +46,27 @@ impl App {
             fs::copy(format!("examples/{file}"), presets.join(file)).unwrap();
         }
         let mut rt = Runtime::new(dir.clone(), true).unwrap();
-        let udp = UdpSocket::bind((LOCAL, 0)).unwrap();
-        udp.set_read_timeout(Some(TIMEOUT)).unwrap();
-        let osc = udp.local_addr().unwrap().port();
         assert_eq!(
             rt.request(&json!({"op":"state"}))["data"]["mcpRunning"],
             false
         );
-        let settings = json!({"op":"settings","mcpPort":port,"mcp":true,"port":osc});
-        // Port conflicts are visible to the UI and never take down OSC.
-        rt.request(&settings);
-        let state = rt.request(&json!({"op":"state"}));
-        assert_eq!(state["data"]["mcpRunning"], false);
-        assert!(!state["data"]["mcpError"].as_str().unwrap().is_empty());
-        drop(tcp);
-        rt.request(&settings);
-        assert_eq!(
-            rt.request(&json!({"op":"state"}))["data"]["mcpRunning"],
-            true
-        );
+        let state = json!({"op":"state"});
+        // Another test can take the port between the drop and the bind.
+        let port = (0..10)
+            .find_map(|_| {
+                let tcp = TcpListener::bind((LOCAL, 0)).unwrap();
+                let port = tcp.local_addr().unwrap().port();
+                let settings = json!({"op":"settings","mcpPort":port,"mcp":true,"port":osc});
+                // Port conflicts are visible to the UI and never take down OSC.
+                rt.request(&settings);
+                let blocked = rt.request(&state);
+                assert_eq!(blocked["data"]["mcpRunning"], false);
+                assert!(!blocked["data"]["mcpError"].as_str().unwrap().is_empty());
+                drop(tcp);
+                rt.request(&settings);
+                (rt.request(&state)["data"]["mcpRunning"] == true).then_some(port)
+            })
+            .expect("MCP did not start on a free port");
         let auth = format!(
             "Bearer {}",
             fs::read_to_string(dir.join("mcp.token")).unwrap()

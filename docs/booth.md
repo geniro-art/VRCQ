@@ -17,7 +17,7 @@ Add numbers such as `2,4` to build only those pages.
 
 VRCQ's window is captured from the [simulator](development.md) every time. Photographs of the avatar come from `build/booth/unity/`. The images cannot be built without them, so take them first as described below.
 
-The Expression images also use a picture from the `vrcq-for-unity` repository in the neighboring folder. Set `SHAPEKEY_SHOT` to use a picture in another location.
+The Expression images also use a picture from the `vrcq-for-unity` repository in the neighboring folder. Set `SHAPEKEY_SHOT` to use a picture in another location. The gimmick image uses photographs from the `lastnote` repository in the neighboring folder, or from the folder in `LASTNOTE_SHOTS`.
 
 ## Photograph the avatar
 

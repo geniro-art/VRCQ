@@ -64,29 +64,23 @@ pub struct Appearance {
     pub effects: Effect,
 }
 
+fn pick<T: serde::de::DeserializeOwned>(value: &Value, error: &str) -> Res<T> {
+    serde_json::from_value(value.clone()).map_err(|_| error.into())
+}
+
 impl Appearance {
     pub fn set(&mut self, key: &str, value: &Value) -> Res<()> {
         match key {
-            "theme" => {
-                self.theme = serde_json::from_value(value.clone()).map_err(|_| "Unknown theme")?
-            }
-            "palette" => {
-                self.palette =
-                    serde_json::from_value(value.clone()).map_err(|_| "Unknown palette")?
-            }
+            "theme" => self.theme = pick(value, "Unknown theme")?,
+            "palette" => self.palette = pick(value, "Unknown palette")?,
             "accent" => {
                 self.accent = value
                     .as_str()
                     .ok_or("Expected a color")?
                     .to_ascii_lowercase()
             }
-            "style" => {
-                self.style = serde_json::from_value(value.clone()).map_err(|_| "Unknown style")?
-            }
-            "effects" => {
-                self.effects =
-                    serde_json::from_value(value.clone()).map_err(|_| "Unknown effect")?
-            }
+            "style" => self.style = pick(value, "Unknown style")?,
+            "effects" => self.effects = pick(value, "Unknown effect")?,
             _ => return Err("Unknown appearance setting".into()),
         }
         Ok(())

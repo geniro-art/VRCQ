@@ -2,7 +2,8 @@
 use super::*;
 
 impl Engine {
-    pub fn connect(&mut self) -> Res<()> {
+    #[cfg(test)]
+    pub(crate) fn connect(&mut self) -> Res<()> {
         if self.socket.is_some() {
             return Ok(());
         }
@@ -41,12 +42,8 @@ impl Engine {
         self.receive
     }
 
-    pub fn automatic_port(&self) -> bool {
+    fn automatic_port(&self) -> bool {
         self.source != 0 || self.config.port == 0
-    }
-
-    pub fn received_count(&self) -> u64 {
-        self.rx
     }
 
     pub(super) fn port(&self) -> u16 {

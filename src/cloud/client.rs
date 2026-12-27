@@ -82,6 +82,17 @@ impl Client {
         Ok(items)
     }
 
+    fn some(&self, path: &str, item: fn(&Value) -> Option<Value>) -> Result<Vec<Value>, Error> {
+        let reply = self.get(path)?;
+        let list = reply.as_array().ok_or(Error::Invalid)?;
+        Ok(list.iter().filter_map(item).collect())
+    }
+
+    fn world_name(&self, world: &str) -> Result<String, Error> {
+        let v = self.get(&format!("/worlds/{world}"))?;
+        Ok(v["name"].as_str().unwrap_or_default().into())
+    }
+
     /// Also returns the names of worlds that friends are in and `known` lacks.
     pub fn list(
         &self,
@@ -109,33 +120,19 @@ impl Client {
                     }
                     thread::sleep(GAP);
                     // The friend list is worth showing without a name.
-                    match self.get(&format!("/worlds/{world}")) {
-                        Ok(v) => {
-                            let name = v["name"].as_str().unwrap_or_default();
-                            names.insert(world.into(), name.into());
-                        }
-                        Err(Error::Unavailable) => {
-                            names.insert(world.into(), String::new());
-                        }
+                    let name = match self.world_name(world) {
+                        Err(Error::Unavailable) => String::new(),
                         Err(_) => break,
-                    }
+                        Ok(name) => name,
+                    };
+                    names.insert(world.into(), name);
                 }
                 friends
             }
-            Kind::Notifications => self
-                .get("/auth/user/notifications?n=100")?
-                .as_array()
-                .ok_or(Error::Invalid)?
-                .iter()
-                .filter_map(data::notification)
-                .collect(),
-            Kind::Recent => self
-                .get("/worlds/recent?n=50")?
-                .as_array()
-                .ok_or(Error::Invalid)?
-                .iter()
-                .filter_map(data::place)
-                .collect(),
+            Kind::Notifications => {
+                self.some("/auth/user/notifications?n=100", data::notification)?
+            }
+            Kind::Recent => self.some("/worlds/recent?n=50", data::place)?,
             Kind::Saved => self.all("/worlds/favorites", data::place)?,
             Kind::Me => {
                 let mut me = self.me()?;
@@ -153,9 +150,8 @@ impl Client {
                     .map(|(world, _)| world.to_owned());
                 if let Some(world) = world.filter(|world| !known.contains_key(world)) {
                     thread::sleep(GAP);
-                    if let Ok(v) = self.get(&format!("/worlds/{world}")) {
-                        let name = v["name"].as_str().unwrap_or_default();
-                        names.insert(world, name.into());
+                    if let Ok(name) = self.world_name(&world) {
+                        names.insert(world, name);
                     }
                 }
                 if let Some(avatar) = me["avatar"].as_str() {

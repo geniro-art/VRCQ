@@ -27,8 +27,7 @@ function userDate(value:string|null|undefined,time=false){
  return isNaN(+date)?'':time?date.toLocaleString(lang,{dateStyle:'medium',timeStyle:'short'}):date.toLocaleDateString(lang,{dateStyle:'medium'})
 }
 function userDetails(me:OwnUser){
- const platform:Record<string,string>={standalonewindows:'PC',android:'Android',ios:'iOS',web:'Web'}
- const place=me.location?[cloudWorlds[me.location.split(':')[0]]||t('ワールド','Worlds'),accessLabel(me.location)].join(' · '):''
+ const place=me.location?worldPlace(me.location.split(':')[0],me.location):''
  const friends=me.friends==null?'':[t('{0} 人','{0} total',me.friends),
    me.online!=null&&t('ゲーム内 {0}','{0} in game',me.online),me.active!=null&&t('Web・アプリ {0}','{0} on website or app',me.active)].filter(Boolean).join(' · ')
  const rows:[string,string|undefined|null,boolean?][]=[
@@ -37,7 +36,7 @@ function userDetails(me:OwnUser){
    [t('フレンド','Friends'),friends],
    [t('登録日','Joined'),userDate(me.joined)],
    [t('最終ログイン','Last login'),userDate(me.login,true)],
-   [t('最後に使った環境','Last platform'),platform[me.platform??'']??me.platform],
+   [t('最後に使った環境','Last platform'),platformNames[me.platform??'']??me.platform],
    [t('バッジ','Badges'),me.badges?.join('、'),true],
    [t('以前の表示名','Previous names'),me.pastNames?.join('、'),true],
    [t('リンク','Links'),me.links?.join('\n'),true],
@@ -46,7 +45,7 @@ function userDetails(me:OwnUser){
  return `<dl>${rows.filter(row=>row[1]).map(([name,value,wide])=>
    `<div${wide?' class="wide"':''}><dt>${name}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl>`
 }
-function profileForm(me:NonNullable<CloudLists['me']>){
+function profileForm(me:OwnUser){
  const field=(name:ProfileField,label:string,control:string)=>`<label class="setting" for="profile-${name}"><h3>${label}</h3>${control}</label>`
  const text=(name:ProfileField)=>`<input id="profile-${name}" data-profile="${name}" class="grow" maxlength="32" value="${esc(ownProfile(name))}">`
  return `<div class="entry person">${picture(me.image??null,'user')}<div class="grow"><b>${esc(me.name)}</b>
@@ -75,7 +74,7 @@ function paintUser(){
  // Never replace a field that is being written.
  if(!el.querySelector(':is(input,textarea):focus')){
    fill(el,profileForm(me))
-   pressPick('status',profileDraft.status??ownProfile('status'))
+   press('pick:status',profileDraft.status??ownProfile('status'))
    el.querySelectorAll<HTMLInputElement>('[data-profile]').forEach(b=>{
      const name=b.dataset.profile as ProfileField,value=profileDraft[name]??ownProfile(name)
      if(b.value!==value)b.value=value

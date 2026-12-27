@@ -17,7 +17,7 @@ mise run build:booth
 
 VRCQ の画面は、[シミュレーター](development.md)から毎回撮ります。アバターの写真は `build/booth/unity/` のものを使います。写真がないと作れないので、最初に次の手順で撮影してください。
 
-Expression の画像には、隣のフォルダーに置いた `vrcq-for-unity` リポジトリの画像も使います。別の場所の画像は `SHAPEKEY_SHOT` で指定できます。
+Expression の画像には、隣のフォルダーに置いた `vrcq-for-unity` リポジトリの画像も使います。別の場所の画像は `SHAPEKEY_SHOT` で指定できます。専用ギミックの画像には、同じく隣の `lastnote` リポジトリの写真を使います。別のフォルダーは `LASTNOTE_SHOTS` で指定できます。
 
 ## アバターの写真を撮る
 

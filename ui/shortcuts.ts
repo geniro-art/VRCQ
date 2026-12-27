@@ -181,11 +181,5 @@ async function saveFocusKey(){
  const key=select('focusSelect').value
  const mods=[...document.querySelectorAll<HTMLButtonElement>('#focusModifiers button[aria-pressed=true]')].map(b=>b.value)
  const focusKey=key?[...mods,key].join('+'):''
- try{
-   await rpc('settings',{focusKey})
-   dialog().close()
-   await poll()
- }catch(e){
-   showIssue(errorText(e))
- }
+ await commitDialog(()=>rpc('settings',{focusKey}))
 }

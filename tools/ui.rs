@@ -1,7 +1,6 @@
 //! Shared WebView template. The desktop embeds it at build time, while the
 //! development server reads it on demand and tracks stylesheet edits separately.
-#[path = "../src/logo.rs"]
-pub mod logo;
+use super::logo;
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use std::{fs, io};
 

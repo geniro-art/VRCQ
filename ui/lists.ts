@@ -65,8 +65,7 @@ async function refreshList(page:string,b:HTMLButtonElement){
 }
 function chooseList(page:string,name:string){
  chosenList[page]=name
- document.querySelectorAll<HTMLButtonElement>(`[data-action^="cloudList:${page}:"]`).forEach(b=>
-   b.setAttribute('aria-pressed',String(b.dataset.action==='cloudList:'+page+':'+name)))
+ press('cloudList:'+page,name)
  paintPage(page)
 }
 function filterCloud(page:string,value:string){

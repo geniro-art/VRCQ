@@ -1,7 +1,7 @@
 // App translations by English text: Korean, Simplified Chinese, Spanish, Portuguese.
 // Some of them land in HTML attributes, so avoid double quotes.
 const phrases={
- // Lists of the linked account
+ // Sidebar, and lists of the linked account
  'Expand sidebar':['사이드바 열기','展开侧边栏','Mostrar barra lateral','Mostrar barra lateral'],
  'Collapse sidebar':['사이드바 접기','收起侧边栏','Ocultar barra lateral','Ocultar barra lateral'],
  'Collapse {0}':['{0} 접기','收起{0}','Contraer {0}','Recolher {0}'],
@@ -27,8 +27,6 @@ const phrases={
  'Links':['링크','链接','Enlaces','Links'],
  'User ID':['사용자 ID','用户 ID','ID de usuario','ID do usuário'],
  'Recent messages':['최근 메시지','最近的消息','Mensajes recientes','Mensagens recentes'],
- 'Switch':['전환','切换','Cambiar','Trocar'],
- 'In use':['사용 중','使用中','En uso','Em uso'],
  'Widen the window to show it':['창을 넓히면 표시됩니다','加宽窗口后即可显示','Amplía la ventana para verlo','Amplie a janela para exibir'],
  'Side panels':['옆에 표시할 패널','并排显示的面板','Paneles laterales','Painéis laterais'],
  'Game':['게임','游戏','Juego','Jogo'],
@@ -46,7 +44,6 @@ const phrases={
  'VRChat refused the request.':['VRChat에서 요청을 거부했습니다.','VRChat 拒绝了请求。','VRChat rechazó la solicitud.','O VRChat recusou a solicitação.'],
  'Could not send it to VRChat.':['VRChat에 전송하지 못했습니다.','无法发送到 VRChat。','No se pudo enviar a VRChat.','Não foi possível enviar ao VRChat.'],
  'Invited yourself. Accept it in the game.':['자신에게 초대를 보냈습니다. 게임에서 수락하세요.','已邀请自己，请在游戏内接受。','Te has invitado. Acepta la invitación en el juego.','Você se convidou. Aceite o convite no jogo.'],
- 'Open Settings':['설정 열기','打开设置','Abrir ajustes','Abrir ajustes'],
  'Refresh':['새로고침','刷新','Actualizar','Atualizar'],
  'No matches':['일치하는 항목이 없습니다','没有匹配项','Sin coincidencias','Nenhum resultado'],
  'Nothing here yet':['아직 아무것도 없습니다','这里还没有内容','Aún no hay nada','Ainda não há nada'],
@@ -366,11 +363,9 @@ const phrases={
  // Connections and launch profiles
  'Starting':['시작 중','启动中','Iniciando','Iniciando'],
  'Loading avatar':['아바타 불러오는 중','正在加载虚拟形象','Cargando avatar','Carregando avatar'],
- 'All connections':['모든 연결','所有连接','Todas las conexiones','Todas as conexões'],
  'Connect to VRChat':['VRChat에 연결','连接到 VRChat','Conectar con VRChat','Conectar ao VRChat'],
  'Connected':['연결됨','已连接','Conectado','Conectado'],
  'Waiting for VRChat':['VRChat 대기 중','等待 VRChat','Esperando a VRChat','Aguardando o VRChat'],
- '{0} connection':['{0} 연결','连接 {0}','Conexión de {0}','Conexão de {0}'],
  'Launch':['시작','启动','Iniciar','Iniciar'],
  'Connect':['연결','连接','Conectar','Conectar'],
  'Disconnect':['연결 끊기','断开连接','Desconectar','Desconectar'],
@@ -378,7 +373,6 @@ const phrases={
  'Open in new window':['새 창에서 열기','在新窗口中打开','Abrir en otra ventana','Abrir em nova janela'],
  'VRChat launch profiles':['VRChat 실행 프로필','VRChat 启动配置','Perfiles de inicio de VRChat','Perfis de inicialização do VRChat'],
  'VRChat launch profile':['VRChat 실행 프로필','VRChat 启动配置','Perfil de inicio de VRChat','Perfil de inicialização do VRChat'],
- 'Desktop':['데스크톱','桌面模式','Escritorio','Desktop'],
  'Profile number':['프로필 번호','配置编号','Número de perfil','Número do perfil'],
  'Display name (optional)':['표시 이름 (선택)','显示名称（可选）','Nombre visible (opcional)','Nome de exibição (opcional)'],
  'Launch in desktop mode':['데스크톱 모드로 실행','以桌面模式启动','Iniciar en modo escritorio','Iniciar no modo desktop'],

@@ -6,13 +6,14 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
-use vrcq::release::{Result, windows::EXE};
+use vrcq::{
+    release::{Result, windows::EXE},
+    win32::process_is,
+};
 use windows_sys::{
     Win32::{
-        Foundation::{CloseHandle, HWND, LPARAM},
-        System::Threading::{
-            OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW, SetEvent,
-        },
+        Foundation::{HWND, LPARAM},
+        System::Threading::SetEvent,
         UI::WindowsAndMessaging::{
             EnumWindows, GetWindowTextW, GetWindowThreadProcessId, IsWindowVisible, PostMessageW,
             WM_CLOSE,
@@ -20,26 +21,6 @@ use windows_sys::{
     },
     core::BOOL,
 };
-
-fn is_app(pid: u32) -> bool {
-    let mut name = [0u16; 1024];
-    let mut length = name.len() as u32;
-    // SAFETY: the buffer outlives the call, and the handle is closed once.
-    let read = unsafe {
-        let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
-        if process.is_null() {
-            return false;
-        }
-        let read = QueryFullProcessImageNameW(process, 0, name.as_mut_ptr(), &mut length);
-        CloseHandle(process);
-        read
-    };
-    read != 0
-        && String::from_utf16_lossy(&name[..length as usize])
-            .rsplit('\\')
-            .next()
-            .is_some_and(|base| base.eq_ignore_ascii_case(EXE))
-}
 
 // Skip hidden helper windows. Extra VRCQ windows are named "VRCQ · 2" and so on.
 unsafe extern "system" fn close_window(window: HWND, count: LPARAM) -> BOOL {
@@ -51,7 +32,7 @@ unsafe extern "system" fn close_window(window: HWND, count: LPARAM) -> BOOL {
         let title = String::from_utf16_lossy(&title[..length.max(0) as usize]);
         if IsWindowVisible(window) != 0 && (title == "VRCQ" || title.starts_with("VRCQ · ")) {
             GetWindowThreadProcessId(window, &mut pid);
-            if is_app(pid) {
+            if process_is(pid, EXE) {
                 PostMessageW(window, WM_CLOSE, 0, 0);
                 *(count as *mut usize) += 1;
             }

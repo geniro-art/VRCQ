@@ -454,11 +454,8 @@ impl Config {
             let open = matches_input && m.accepts_input(params);
             let sidecar = preset_index.and_then(|i| catalog.bindings.get(&i));
             for c in &m.controls {
-                if c.optional
-                    && !params
-                        .get(&c.address[PREFIX.len()..])
-                        .is_some_and(Value::is_boolean)
-                {
+                let value = params.get(c.parameter());
+                if c.optional && !value.is_some_and(Value::is_boolean) {
                     continue;
                 }
                 if !seen.insert(c.address.clone()) {
@@ -475,17 +472,10 @@ impl Config {
                 let ready = met(&c.when, params);
                 let armed = ready
                     && bindings.as_ref().is_none_or(|b| {
-                        open && b.available(params)
-                            && params
-                                .get(&c.address[PREFIX.len()..])
-                                .is_some_and(Value::is_i64)
+                        open && b.available(params) && value.is_some_and(Value::is_i64)
                     });
                 if !control.key.is_empty()
-                    && (!open
-                        || !ready
-                        || !params
-                            .get(&c.address[PREFIX.len()..])
-                            .is_some_and(Value::is_boolean))
+                    && (!open || !ready || !value.is_some_and(Value::is_boolean))
                 {
                     control.key.clear();
                 }
@@ -497,10 +487,7 @@ impl Config {
                     armed,
                     profile: m.name.clone(),
                     open,
-                    sidestep: m
-                        .sidestep
-                        .clone()
-                        .filter(|s| s.left == c.address[PREFIX.len()..]),
+                    sidestep: m.sidestep.clone().filter(|s| s.left == c.parameter()),
                 });
             }
         };

@@ -1,4 +1,4 @@
-//! Common Windows download and staging code. Authentication is handled by each caller.
+//! Release names, install locations and setup staging. Each caller verifies what it downloads.
 pub const REPO: &str = include_str!("../tools/updates.repo");
 pub const SETUP: &str = "VRCQ-Setup.exe";
 pub type Result<T> = std::result::Result<T, &'static str>;
@@ -35,9 +35,7 @@ pub mod windows {
         os::windows::fs::OpenOptionsExt,
         path::{Path, PathBuf},
         process::Child,
-        time::Duration,
     };
-    use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
     use winreg::{
         RegKey,
         enums::{HKEY_CURRENT_USER, KEY_QUERY_VALUE},
@@ -72,35 +70,6 @@ pub mod windows {
         (exe.as_os_str().eq_ignore_ascii_case(dir.join(EXE)) && path.is_file()).then_some(path)
     }
 
-    pub fn get(agent: &ureq::Agent, url: &str, limit: u64) -> Result<Vec<u8>> {
-        let mut response = agent.get(url).call().map_err(|_| "network")?;
-        if response.status().as_u16() != 200 {
-            return Err("network");
-        }
-        response
-            .body_mut()
-            .with_config()
-            .limit(limit)
-            .read_to_vec()
-            .map_err(|_| "network")
-    }
-
-    pub fn agent(timeout_secs: u64) -> ureq::Agent {
-        ureq::Agent::config_builder()
-            .user_agent(concat!("VRCQ/", env!("CARGO_PKG_VERSION")))
-            .https_only(true)
-            .max_redirects(5)
-            .timeout_global(Some(Duration::from_secs(timeout_secs)))
-            .tls_config(
-                TlsConfig::builder()
-                    .provider(TlsProvider::NativeTls)
-                    .root_certs(RootCerts::PlatformVerifier)
-                    .build(),
-            )
-            .build()
-            .into()
-    }
-
     pub fn launch(
         dir: &Path,
         bytes: &[u8],
@@ -129,5 +98,26 @@ pub mod windows {
             return Err("write");
         }
         launch(&path)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn stable_windows_versions_only() {
+        assert!(version("1.10.0").unwrap() > version("1.9.9").unwrap());
+        for text in [
+            "0.1",
+            "v1.2.3",
+            "1.2.3-beta",
+            "1.2.03",
+            "+1.2.3",
+            "1.2.65536",
+            "1.2.3/../",
+        ] {
+            assert!(version(text).is_err());
+        }
     }
 }

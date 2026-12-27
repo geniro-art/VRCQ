@@ -109,10 +109,6 @@ impl Tools {
         json!({"tools":self.0.values().map(|(spec,_)| spec).collect::<Vec<_>>()})
     }
 
-    pub(super) fn len(&self) -> usize {
-        self.0.len()
-    }
-
     pub(crate) fn resolve(&self, name: &str, args: &Value) -> Res<&Action> {
         let (spec, action) = self
             .0

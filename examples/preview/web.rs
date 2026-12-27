@@ -1,4 +1,5 @@
 //! Local development server. Only the preview example links this code.
+use vrcq::logo;
 #[path = "../../tools/ui.rs"]
 mod template;
 use serde_json::{Value, json};

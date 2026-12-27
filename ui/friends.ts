@@ -10,8 +10,9 @@ function accessLabel(location:string){
  if(location.includes('~hidden('))return t('フレンド+','Friends+')
  return location.includes('~friends(')?t('フレンド','Friends'):t('パブリック','Public')
 }
+const worldPlace=(world:string,location:string)=>[cloudWorlds[world]||t('ワールド','Worlds'),accessLabel(location)].join(' · ')
 function friendPlace(friend:CloudFriend){
- if(friend.location)return [cloudWorlds[friend.place]||t('ワールド','Worlds'),accessLabel(friend.location)].join(' · ')
+ if(friend.location)return worldPlace(friend.place,friend.location)
  if(friend.place==='traveling')return t('移動中','Travelling')
  return friend.place==='private'?t('プライベート','Private world'):t('Web・アプリ','Website or app')
 }

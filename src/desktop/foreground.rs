@@ -1,9 +1,6 @@
 //! Which process owns the foreground window. Tests replace this for `focus`.
 use windows_sys::Win32::{
-    Foundation::{CloseHandle, HWND},
-    System::Threading::{
-        OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
-    },
+    Foundation::HWND,
     UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId, SetForegroundWindow},
 };
 
@@ -46,21 +43,6 @@ impl Focus {
         Self::process_is_game(pid)
     }
     fn process_is_game(pid: u32) -> bool {
-        let mut game = false;
-        unsafe {
-            let process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
-            if !process.is_null() {
-                let mut name = [0u16; 1024];
-                let mut length = name.len() as u32;
-                if QueryFullProcessImageNameW(process, 0, name.as_mut_ptr(), &mut length) != 0 {
-                    game = String::from_utf16_lossy(&name[..length as usize])
-                        .rsplit('\\')
-                        .next()
-                        .is_some_and(|base| base.eq_ignore_ascii_case("VRChat.exe"));
-                }
-                CloseHandle(process);
-            }
-        }
-        game
+        vrcq::win32::process_is(pid, "VRChat.exe")
     }
 }

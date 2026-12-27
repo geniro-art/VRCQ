@@ -124,7 +124,6 @@ impl Runtime {
                     data["hotReload"] = self.hot_reload.state(&self.engine);
                     data["cloud"] = self.cloud.state(cmd);
                     data["mcpRunning"] = json!(self.mcp.is_some());
-                    data["mcpToolCount"] = json!(self.mcp.as_ref().map_or(0, Server::tool_count));
                     data["mcpError"] = json!(self.mcp_error);
                     if cmd["monitor"] == true {
                         let (requests, trees) = self.link.counts();

@@ -127,7 +127,6 @@ fn letter() -> String {
 }
 
 /// Fill in the icon placeholders of an HTML or SVG template.
-#[allow(dead_code)]
 pub fn fill(template: &str) -> String {
     template
         .replace("/*ICON_OUTLINE*/", &OUTLINE.path())
@@ -137,13 +136,11 @@ pub fn fill(template: &str) -> String {
         .replace("/*ICON_STROKE*/", &STROKE.to_string())
 }
 
-#[allow(dead_code)]
 pub fn pixels() -> Vec<u8> {
     render(64)
 }
 
 /// Draw the 64-unit design as a square RGBA image, with one-pixel edges.
-#[allow(dead_code)]
 pub fn render(size: u16) -> Vec<u8> {
     let scale = f32::from(size) / 64.0;
     let mut out = Vec::with_capacity(usize::from(size).pow(2) * 4);
@@ -161,17 +158,4 @@ pub fn render(size: u16) -> Vec<u8> {
         }
     }
     out
-}
-
-/// The same design as a vector image.
-#[allow(dead_code)]
-pub fn svg() -> String {
-    fill(
-        r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-<path d="/*ICON_OUTLINE*/"/>
-<path fill="#fff" d="/*ICON_INSET*/"/>
-<path fill="none" stroke="#000" stroke-width="/*ICON_STROKE*/" stroke-linecap="round" d="/*ICON_LETTER*/"/>
-</svg>
-"##,
-    )
 }

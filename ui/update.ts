@@ -8,6 +8,8 @@ function shotBusy(){
   return state.timeline?.busy||state.timeline?.photo_seconds!=null
 }
 function updatePanel(){
+  const row=(body:string)=>`<div class="setting" id="updates">${icon('sync',24)}<h3>${esc($('#caption').title)}</h3>${body}</div>`
+  if(state.packaged)return row(`<span class="grow">${t('Microsoft Store 版は Windows が自動で更新します。GitHub の MSIX 版は新しいファイルを開いて更新します。','Windows updates the Microsoft Store edition. For the MSIX from GitHub, open the newer file.')}</span>`)
   const target=updateInfo?.version
   const status:Record<string,string>={
     checking:t('更新を確認中…','Checking for updates…'),
@@ -28,18 +30,9 @@ function updatePanel(){
   const apply=updateInfo?.portable?t('インストールして再起動','Install and restart'):t('更新して再起動','Update and restart')
   const note=updateInfo?.portable?t('スタートメニューに新版を追加します。現在のフォルダーは残ります。','Installs to the Start menu and keeps the current folder.'):
     t('VRCQ を開き直します。MCP は一時的に切断されます。','VRCQ will reopen. MCP will briefly disconnect.')
-  if(state.packaged)return `<div class="setting" id="updates">
-    ${icon('sync',24)}
-    <h3>${esc($('#caption').title)}</h3>
-    <span class="grow">${t('Microsoft Store 版は Windows が自動で更新します。GitHub の MSIX 版は新しいファイルを開いて更新します。','Windows updates the Microsoft Store edition. For the MSIX from GitHub, open the newer file.')}</span>
-  </div>`
-  return `<div class="setting" id="updates">
-    ${icon('sync',24)}
-    <h3>${esc($('#caption').title)}</h3>
-    <span class="grow" role="status">${esc(message)}</span>
+  return row(`<span class="grow" role="status">${esc(message)}</span>
     ${target?btn('update:apply',apply,'primary',`title="${esc(note)}" ${updateProgress||shotBusy()?'disabled':''}`):
-      btn('update:check',t('更新を確認','Check for updates'),'',updateProgress?'disabled':'')}
-  </div>`
+      btn('update:check',t('更新を確認','Check for updates'),'',updateProgress?'disabled':'')}`)
 }
 async function checkUpdate(apply=false){
   if(updateProgress)return

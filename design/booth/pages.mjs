@@ -1,10 +1,8 @@
 // Render the BOOTH thumbnail and guide pages to build/booth-images, and build/booth/index.html to view them all: mise run build:booth [number,...]
 // The photographs come from Unity: see docs/booth.md
-import {spawn} from 'node:child_process'
-import {once} from 'node:events'
 import fs from 'node:fs'
-import {chromium} from 'playwright'
-import {C,text,symbols,icon,frame,tag,arrow,keycap,mouse} from './art.mjs'
+import {withPreview} from '../../tools/preview.ts'
+import {C,text,symbols,icon,frame,tag,arrow,keycap} from './art.mjs'
 
 const logo=(x,y,s)=>`<g transform="translate(${x} ${y}) scale(${s/64})">${fs.readFileSync('docs/images/icon.svg','utf8').replace(/<\/?svg[^>]*>/g,'')}</g>`
 const heading=(name,title,sub,size=38)=>`${icon(name,122,132,128,C.ink,2.4)}${text(214,144,92,title)}${text(216,212,size,sub,{weight:size>38?900:700})}${logo(1112,64,112)}`
@@ -22,7 +20,7 @@ const speech=(x,y,line,size=40)=>{const w=[...line].length*size+56,h=size*1.9;re
 // A big icon over its name, centered in a box.
 const tile=(x,y,w,h,name,label,{fill=C.white,color=C.ink,size=Math.min(w,h)*.46,font=38}={})=>frame([[x,y],[x+w,y],[x+w,y+h],[x,y+h]],fill,
  icon(name,x+w/2,y+h/2-font*.62,size,color,2.2)+text(x+w/2,y+h-font*.62,font,label,{anchor:'middle',fill:color}))
-const dark={fill:'#000',color:C.orange},blue={fill:C.sky},pale={fill:C.pale}
+const dark={fill:'#000',color:C.orange}
 
 // The tiles at the bottom follow the app's sidebar.
 function thumbnail(shots){
@@ -143,14 +141,11 @@ const gimmick={params:{'Geniro/LastNote/HandBloom':true,LastnoteBloomMouseDown:f
  {label:'花園',kind:'toggle',key:'F9',name:'Geniro/LastNote/Garden'},{label:'花の雨',kind:'toggle',key:'F10',name:'Geniro/LastNote/PetalRain'}
 ].map(({name,...control})=>({...control,address:'/avatar/parameters/'+name}))}
 
-const server=spawn('build/work/cargo/debug/examples/preview',['serve','0'],{stdio:['pipe','pipe','inherit']})
-const browser=await chromium.launch({executablePath:process.env.CHROME})
-try{
- const [line]=await once(server.stdout,'data')
+await withPreview('build/work/cargo/debug/examples/preview',async(browser,url)=>{
  const app=await browser.newPage({viewport:{width:504,height:1000},deviceScaleFactor:3,colorScheme:'dark',locale:'ja-JP'})
  // Edits to the interface must not reload the page halfway through.
  await app.context().route('**/watch/**',route=>route.fulfill({status:204}))
- await app.goto(String(line).match(/http:\/\/\S+/)[0])
+ await app.goto(url)
  // The Windows UI font is narrower than the fallback here.
  await app.addStyleTag({content:'*{font-family:"Noto Sans JP","Noto Sans CJK JP",sans-serif!important;font-feature-settings:"palt"!important}'})
  Object.assign(symbols,await app.evaluate(own=>Object.fromEntries(Object.entries(paths).filter(([name])=>!own.includes(name))),Object.keys(symbols)))
@@ -235,7 +230,4 @@ try{
   await page.screenshot({path:`build/booth-images/${i+1}-${name}.png`})
  }
  gallery(pages.map(([name],i)=>`${i+1}-${name}`))
-}finally{
- await browser.close()
- server.kill()
-}
+})

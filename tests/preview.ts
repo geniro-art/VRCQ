@@ -1,39 +1,22 @@
 // Run against a disposable UI copy so the open development preview stays untouched.
-import {chromium} from 'playwright'
-import {spawn} from 'node:child_process'
+import {withPreview} from '../tools/preview.ts'
+import {collapseWhenNarrow} from './sidebar.ts'
 import {once} from 'node:events'
 import {createServer} from 'node:net'
 import {tmpdir} from 'node:os'
-import {join,resolve} from 'node:path'
+import {join} from 'node:path'
 import fs from 'node:fs'
 import assert from 'node:assert/strict'
 
 async function main(){
- const browser=await chromium.launch({executablePath:process.env.CHROME})
  const root=fs.mkdtempSync(join(tmpdir(),'vrcq-ui-'))
  const ui=join(root,'ui')
  fs.cpSync('ui',ui,{recursive:true})
- const server=spawn(resolve(process.argv[2]),['serve','0'],{
-   cwd:root,env:{...process.env,TMPDIR:root,TMP:root,TEMP:root},stdio:['ignore','pipe','inherit']
- })
- const closed=once(server,'close')
  try{
-   const [line]=await Promise.race([once(server.stdout,'data'),closed])
-   const url=String(line).match(/http:\/\/127\.0\.0\.1:\d+\//)?.[0]
-   assert.ok(url,'preview did not announce a URL')
+ await withPreview(process.argv[2]!,async(browser,url)=>{
    const page=await browser.newPage()
    page.setDefaultTimeout(5000)
-   // The compact layouts are measured with the list collapsed by hand.
-   const resize=page.setViewportSize.bind(page)
-   page.setViewportSize=async size=>{
-     await resize(size)
-     await page.evaluate(async on=>{
-       if(state.config.sidebar.collapsed===on)return
-       await rpc('sidebar',{value:{...state.config.sidebar,collapsed:on}})
-       await poll()
-     },size.width<760)
-     await page.waitForFunction(on=>$('header').hasAttribute('data-collapsed')===on,size.width<760)
-   }
+   collapseWhenNarrow(page)
    const errors:string[]=[]
    page.on('pageerror',error=>errors.push(error.message))
    // Embedded previews can run inside another WebView with its own IPC.
@@ -991,10 +974,8 @@ async function main(){
    console.log('PASS separate launch profiles, optional names, one at a time and disconnect')
    assert.deepEqual(errors,[])
    console.log('PASS preview reload, tab, filter, runtime state, MCP settings and authentication')
+ },{cwd:root,env:{...process.env,TMPDIR:root,TMP:root,TEMP:root}})
  }finally{
-   server.kill()
-   await closed
-   await browser.close()
    fs.rmSync(root,{recursive:true,force:true})
  }
 }

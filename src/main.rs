@@ -6,8 +6,6 @@ mod desktop;
 #[cfg(windows)]
 mod instance;
 #[cfg(windows)]
-mod logo;
-#[cfg(windows)]
 mod package;
 #[cfg(windows)]
 mod startup;

@@ -164,11 +164,7 @@ fn receive(stream: TcpStream, url: &str, tx: &SyncSender<Event>) -> Option<()> {
     let mut socket = match handshake {
         Ok((socket, _)) => socket,
         Err(HandshakeError::Failure(Error::Http(response))) if response.status() == 429 => {
-            let wait = response
-                .headers()
-                .get("Retry-After")
-                .and_then(|h| h.to_str().ok()?.parse().ok())
-                .unwrap_or(120);
+            let wait = super::api::retry_after(response.headers());
             return tx.send(Event::Limited(wait)).ok();
         }
         Err(_) => return None,

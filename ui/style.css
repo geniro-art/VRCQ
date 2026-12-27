@@ -281,8 +281,6 @@ dialog:has(.osc-guide){width:min(780px,95vw)}
   }
   .chain[data-status=waiting] .rings{animation:link-pulse 810ms ease-in-out infinite}
   .chain[data-status=waiting] .signal{animation:link-blink 810ms ease-in-out infinite}
-}
-@media(prefers-reduced-motion:no-preference){
   .client-icon i circle{animation:typing 1.2s ease-in-out infinite}
   .client-icon i circle:nth-of-type(2){animation-delay:.16s}
   .client-icon i circle:nth-of-type(3){animation-delay:.32s}
@@ -291,9 +289,7 @@ dialog:has(.osc-guide){width:min(780px,95vw)}
 @keyframes link-flow{from{opacity:0;transform:translateX(0)}50%{opacity:1}to{opacity:0;transform:translateX(122%)}}
 @keyframes link-pulse{0%,100%{opacity:.6}50%{stroke-dasharray:76 110;stroke-dashoffset:-24}}
 @keyframes link-blink{0%,100%{opacity:.35}}
-#take{display:flex;align-items:center;gap:12px;padding:12px 16px}
 #take small{display:block;font-variant-numeric:tabular-nums;overflow-wrap:normal}
-#take progress{width:25%;height:8px;accent-color:var(--accent-ink)}
 #stage{position:relative;overflow:clip;display:flex;flex:1;min-height:0}
 #view{flex:1;min-width:0;display:flex;flex-direction:column}
 #pages{flex:1;min-height:0;display:flex}
@@ -316,7 +312,6 @@ main>*{margin-inline:auto;width:min(100%,840px);flex:none}
 .padded{padding:14px}
 .setting,.entry{padding:7px 12px}
 .setting{gap:10px}
-.setting p{margin-top:2px}
 .switch{
   position:relative;flex:none;justify-content:flex-start;width:36px;min-height:20px;padding:2px;
   color:var(--muted);border-radius:var(--switch-radius);box-shadow:var(--depth)
@@ -350,7 +345,6 @@ main>*{margin-inline:auto;width:min(100%,840px);flex:none}
 #vrchatLink .link-qr{flex:none;width:148px;height:148px;border-radius:6px}
 #vrchatLink .link-qr+span{font-size:12px;line-height:1.45}
 #vrchatLink .link-qr+span code{display:block;margin-top:6px;font-size:14px}
-#vrchatLink p{font-size:12px;line-height:1.45;padding-block:3px}
 #focusKey,#uninstall,#updates button{padding:3px 9px;min-height:28px;font-size:12px}
 #updates [role=status]{color:var(--muted);font-size:12px}
 .general .setting>button{flex:none}
@@ -369,7 +363,7 @@ main>*{margin-inline:auto;width:min(100%,840px);flex:none}
 :is(.general [role=group],.choices,.input-modes) button:where(:enabled):hover{
   background:var(--hover-bg);border-color:transparent;color:var(--ink)
 }
-:is(.general [role=group],.choices,.input-modes) button:is([aria-pressed=true],[aria-current]){
+:is(.general [role=group],.choices,.input-modes) button[aria-pressed=true]{
   box-shadow:inset 0 0 0 1px var(--accent-line);color:var(--strong)
 }
 @media(prefers-reduced-motion:no-preference){
@@ -389,7 +383,6 @@ main>*{margin-inline:auto;width:min(100%,840px);flex:none}
 .osc-route ol{display:grid;grid-template-columns:28% 28% 28%;justify-content:space-between;list-style:none;margin:12px 0 0;padding:0}
 .osc-route li{display:flex;align-items:center;justify-content:center;gap:8px;font-size:clamp(14px,2vw,17px)}
 .osc-route li span{width:1.6em;line-height:1.6;border-radius:var(--dot-radius);color:var(--contrast);background:var(--accent-ink);font-size:.85em}
-.osc-guide .ghost{color:var(--accent-ink);padding-inline:8px}
 /* Join the continuation to the bottom of the elbow. Painting the same
    translucent guide twice makes the top half of each row darker. */
 .tree{
@@ -456,7 +449,7 @@ main>*{margin-inline:auto;width:min(100%,840px);flex:none}
 .card,.shortcuts>.entry{overflow-wrap:anywhere;gap:8px;padding:2px 7px;min-height:32px}
 .card h3,.shortcuts h3{color:color-mix(in srgb,var(--ink) 76%,var(--muted))}
 .card:is(:hover,:focus-within,:has(.down)) h3{color:var(--accent-ink)}
-.card>button,.shortcuts .ghost,.profile-switch{min-height:28px;padding:3px 8px;box-shadow:var(--depth)}
+.card>button,.profile-switch{min-height:28px;padding:3px 8px;box-shadow:var(--depth)}
 .card>button{min-width:84px}
 .card>button:enabled{border-color:color-mix(in srgb,var(--control-edge) 70%,var(--accent-ink) 15%)}
 .card>button:is(:hover,.down):enabled{border-color:var(--accent-ink);color:var(--strong)}
@@ -482,12 +475,10 @@ main>*{margin-inline:auto;width:min(100%,840px);flex:none}
 svg.mouse-key{fill:var(--key-face);stroke:var(--key-ink);stroke-width:1.5;stroke-linejoin:round}
 .mouse-pressed{fill:var(--key-mark);stroke:var(--key-mark)}
 .mouse-wheel{stroke:var(--key-ink);stroke-width:1}
-.card input{width:36%;height:26px}
+.card input{width:36%;min-width:0;height:26px}
 .num{flex:none;text-align:right}
 .card .num,#params .entry>code{flex:none;min-width:11ch;text-align:right}
-.card input[type=range]{min-width:0}
 [data-hold^="button:"],.card button{touch-action:none;user-select:none}
-.shortcuts .ghost{margin-left:auto;color:var(--accent-ink)}
 .profile-switch{min-width:42px;font-size:12px;color:var(--muted)}
 .profile-switch[aria-pressed=true]{color:var(--accent-ink);border-color:var(--accent-line)}
 
@@ -500,7 +491,7 @@ svg.mouse-key{fill:var(--key-face);stroke:var(--key-ink);stroke-width:1.5;stroke
 .input-pad h3{text-align:center;color:var(--muted)}
 .input-pad button{min-width:0;min-height:clamp(29px,5vh,36px);padding:3px;gap:5px;overflow-wrap:anywhere}
 :is(.input-pad,.input-utility) [aria-pressed=true]{color:var(--strong);border-color:var(--accent-line)}
-.input-body{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.input-body{grid-template-columns:repeat(2,minmax(0,1fr))}
 .input-move{grid-template-columns:repeat(3,minmax(0,1fr))}
 .input-move>svg{place-self:center;color:var(--accent-ink)}
 .input-move button svg{color:var(--muted)}
@@ -707,8 +698,6 @@ main:has(#expressions){scrollbar-gutter:stable}
   .input-fields .vector [data-action=vector],.input-fields .vector input[data-path]:not([type=range]){min-height:24px;height:24px}
 }
 @media(max-height:540px){
-  main:has(.input-pad){padding-block:10px}
-  #content:has(.input-pad){gap:8px}
   .input-pad{--pad-gap:4px;padding:8px}
 }
 
@@ -746,7 +735,7 @@ nav .count{flex:none;min-width:17px;padding:0 4px;border-radius:var(--dot-radius
 #profile b{font-size:16px}
 #profile .setting{border-top:1px solid var(--divider)}
 #profile h3{flex:none;width:11em}
-#profile :is(input,select,textarea){min-height:30px;padding:4px 10px}
+#profile :is(input,textarea){min-height:30px;padding:4px 10px}
 #profile .setting:has(textarea){align-items:flex-start}
 #profile :is(input,textarea){min-width:0}
 #profile textarea{resize:vertical}
@@ -775,7 +764,7 @@ nav .count{flex:none;min-width:17px;padding:0 4px;border-radius:var(--dot-radius
 [data-user-status="join me"]{background:#3b8fd9}
 [data-user-status="ask me"]{background:#d98a2b}
 [data-user-status=busy]{background:#c0392b}
-/* The monitor and connections stay visible as the controls scroll. */
+/* The monitor and capture controls stay visible as the controls scroll. */
 main:has(#viewfinder){padding-block:10px}
 main:has(#viewfinder)>*{width:min(100%,1500px)}
 #content:has(#viewfinder){
@@ -801,7 +790,6 @@ main:has(#viewfinder)>*{width:min(100%,1500px)}
 #previewEmpty{display:grid;justify-items:center;gap:4px;padding:24px;text-align:center}
 #previewEmpty svg{margin-bottom:4px;color:var(--tree-icon)}
 #previewInfo{overflow-wrap:anywhere}
-#previewInfo.danger{color:var(--danger)}
 #previewEmpty:before{content:"";position:absolute;inset:16px;pointer-events:none;--corner:linear-gradient(var(--track),var(--track));
   background:var(--corner) top left,var(--corner) top right,var(--corner) bottom left,var(--corner) bottom right;
   background-size:16px 1px;background-repeat:no-repeat}
@@ -828,8 +816,8 @@ main:has(#viewfinder)>*{width:min(100%,1500px)}
 .photo-controls label{font-size:12px;white-space:nowrap}
 #photoDelay{width:100%;min-width:0;height:22px}
 .photo-controls output{color:var(--ink)}
-#cameraLinks #take{display:grid;grid-template-columns:1fr auto;gap:4px 6px;padding:6px 8px;font-size:12px}
-#take progress{width:100%;grid-column:1/-1;grid-row:2}
+#cameraLinks #take{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 6px;padding:6px 8px;font-size:12px}
+#take progress{width:100%;height:8px;accent-color:var(--accent-ink);grid-column:1/-1;grid-row:2}
 @container capture (height < 276px){
   .capture-controls,.photo-controls,#cameraLinks .camera-ranges,.camera-footer{gap:4px}
   .capture-controls{padding:7px 9px}

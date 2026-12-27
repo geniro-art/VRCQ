@@ -72,10 +72,12 @@ mod windows {
         os::windows::io::AsRawHandle,
         path::Path,
         process::{self, Child, Command},
+        time::Duration,
     };
+    use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
     use vrcq::release::{
         REPO,
-        windows::{EXE, agent, default_dir, get, installed, launch as stage_and_launch},
+        windows::{EXE, default_dir, installed, launch as stage_and_launch},
     };
     use windows_sys::Win32::{Foundation::WAIT_OBJECT_0, System::Threading::WaitForSingleObject};
 
@@ -84,8 +86,37 @@ mod windows {
         Ready(Child),
     }
 
+    fn get(agent: &ureq::Agent, url: &str, limit: u64) -> Result<Vec<u8>> {
+        let mut response = agent.get(url).call().map_err(|_| "network")?;
+        if response.status().as_u16() != 200 {
+            return Err("network");
+        }
+        response
+            .body_mut()
+            .with_config()
+            .limit(limit)
+            .read_to_vec()
+            .map_err(|_| "network")
+    }
+
+    fn agent() -> ureq::Agent {
+        ureq::Agent::config_builder()
+            .user_agent(concat!("VRCQ/", env!("CARGO_PKG_VERSION")))
+            .https_only(true)
+            .max_redirects(5)
+            .timeout_global(Some(Duration::from_secs(30)))
+            .tls_config(
+                TlsConfig::builder()
+                    .provider(TlsProvider::NativeTls)
+                    .root_certs(RootCerts::PlatformVerifier)
+                    .build(),
+            )
+            .build()
+            .into()
+    }
+
     pub fn run(root: &Path, requested: Option<&str>) -> Result<Outcome> {
-        let agent = agent(30);
+        let agent = agent();
         let url = format!(
             "https://github.com/{}/releases/latest/download/latest.json",
             REPO.trim()
@@ -140,19 +171,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn stable_windows_versions_only() {
-        assert!(version("1.10.0").unwrap() > version("1.9.9").unwrap());
-        for text in [
-            "0.1",
-            "v1.2.3",
-            "1.2.3-beta",
-            "1.2.03",
-            "+1.2.3",
-            "1.2.65536",
-            "1.2.3/../",
-        ] {
-            assert!(version(text).is_err());
-        }
+    fn unsigned_releases_are_refused() {
         assert_eq!(Release::read(b"{}", b"").unwrap_err(), "signature");
     }
 

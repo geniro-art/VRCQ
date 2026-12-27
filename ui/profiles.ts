@@ -28,15 +28,11 @@ async function saveLaunchProfile(remove=false){
  const profiles=state.config.launchProfiles
  const id=input('profileNumber').valueAsNumber
  const profile={id,name:input('profileName').value.trim(),desktop:input('profileDesktop').checked}
- try{
+ await commitDialog(async()=>{
    if(!remove&&profiles.some(p=>p.id!==editedProfile&&p.id===id))throw Error(t('この番号は登録済みです','This profile number is already in use'))
    const next=remove?profiles.filter(p=>p.id!==editedProfile):editedProfile==null?
      [...profiles,profile]:profiles.map(p=>p.id===editedProfile?profile:p)
    // A new profile is the one to set up next.
    await rpc('settings',{launchProfiles:next,...(!remove&&editedProfile==null&&{activeProfile:id})})
-   dialog().close()
-   await poll()
- }catch(error){
-   showIssue(errorText(error))
- }
+ })
 }

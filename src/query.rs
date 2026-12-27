@@ -340,15 +340,12 @@ fn read_extras(root: &Value, access: &mut Access) {
     let tree = &root["CONTENTS"];
     let change = &tree["avatar"]["CONTENTS"]["change"];
     let height = &tree["avatar"]["CONTENTS"]["eyeheight"];
-    access.eye_height_writable = height["FULL_PATH"] == "/avatar/eyeheight"
-        && height["TYPE"] == "f"
-        && matches!(height["ACCESS"].as_u64(), Some(2 | 3));
+    access.eye_height_writable =
+        height["FULL_PATH"] == "/avatar/eyeheight" && height["TYPE"] == "f" && writable(height);
     let import = &tree["dolly"]["CONTENTS"]["Import"];
-    access.dolly_import = import["FULL_PATH"] == "/dolly/Import"
-        && import["TYPE"] == "s"
-        && matches!(import["ACCESS"].as_u64(), Some(2 | 3));
-    access.change_avatar =
-        change["TYPE"] == "s" && matches!(change["ACCESS"].as_u64(), Some(2 | 3));
+    access.dolly_import =
+        import["FULL_PATH"] == "/dolly/Import" && import["TYPE"] == "s" && writable(import);
+    access.change_avatar = change["TYPE"] == "s" && writable(change);
     for group in ["input", "usercamera", "dolly", "avatar", "tracking"] {
         let Some(nodes) = tree[group]["CONTENTS"].as_object() else {
             continue;
@@ -375,10 +372,7 @@ fn read_extras(root: &Value, access: &mut Access) {
                 "dolly" => matches!(name.as_str(), "Play" | "PlayDelayed"),
                 _ => false,
             };
-            if permitted
-                && access.extra.len() < 64
-                && matches!(node["ACCESS"].as_u64(), Some(2 | 3))
-            {
+            if permitted && access.extra.len() < 64 && writable(node) {
                 let kind = match node["TYPE"].as_str() {
                     Some("T" | "F") if node["ACCESS"] == 2 => Kind::Hold,
                     Some("T" | "F") => Kind::Toggle,
@@ -391,6 +385,11 @@ fn read_extras(root: &Value, access: &mut Access) {
             read_signal(node, access);
         }
     }
+}
+
+/// OSCQuery access: 1 is read, 2 is write, 3 is both.
+fn writable(node: &Value) -> bool {
+    matches!(node["ACCESS"].as_u64(), Some(2 | 3))
 }
 
 fn read_signal(node: &Value, access: &mut Access) {
@@ -469,7 +468,7 @@ fn read_params(node: &Value, params: &mut Params, access: &mut Access) {
     if !known || node["ACCESS"] == 2 {
         access.unknown.insert(name.to_owned());
     }
-    if matches!(node["ACCESS"].as_u64(), Some(2 | 3)) {
+    if writable(node) {
         access.writable.insert(name.to_owned());
     }
     params.insert(name.to_owned(), value);

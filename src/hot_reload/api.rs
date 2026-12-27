@@ -1,4 +1,4 @@
-//! Only avatar metadata, sign-in checks and device authorization. Asset URLs identify a build and are never fetched.
+//! Avatar metadata, sign-in checks and device authorization, and the HTTP client the lists share. Asset URLs identify a build and are never fetched.
 use crate::model::avatar_id;
 use qrcode::{Color, QrCode};
 use serde_json::{Value, json};
@@ -206,19 +206,21 @@ pub(crate) fn agent() -> ureq::Agent {
     builder.build().into()
 }
 
+/// The seconds VRChat asks to wait, or two minutes when it gives none.
+pub(super) fn retry_after(headers: &ureq::http::HeaderMap) -> u64 {
+    headers
+        .get("Retry-After")
+        .and_then(|v| v.to_str().ok()?.parse().ok())
+        .unwrap_or(120)
+}
+
 /// Sorts an unsuccessful response into what the caller can do about it.
 pub(crate) fn check(response: &ureq::http::Response<ureq::Body>) -> Result<(), Error> {
     match response.status().as_u16() {
         200..=299 => Ok(()),
         401 => Err(Error::Session),
         403 | 404 => Err(Error::Unavailable),
-        429 => Err(Error::Limited(
-            response
-                .headers()
-                .get("Retry-After")
-                .and_then(|v| v.to_str().ok()?.parse().ok())
-                .unwrap_or(120),
-        )),
+        429 => Err(Error::Limited(retry_after(response.headers()))),
         _ => Err(Error::Network),
     }
 }

@@ -42,5 +42,5 @@ function pick(name:string,value:string){
  if(name==='access')instanceAccess=value
  else if(name==='region')instanceRegion=value
  else editProfile('status',value)
- pressPick(name,value)
+ press('pick:'+name,value)
 }

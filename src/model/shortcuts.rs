@@ -54,7 +54,7 @@ impl Manifest {
             let c = self
                 .controls
                 .iter()
-                .find(|c| &c.address[PREFIX.len()..] == name)
+                .find(|c| c.parameter() == name)
                 .ok_or_else(|| format!("Unknown binding target: {name}"))?;
             match binding {
                 DefaultBinding::Key(k)
@@ -103,7 +103,7 @@ impl Config {
         sidecar: Option<&Bindings>,
         mut visit: impl FnMut(Shortcut),
     ) -> (Control, Option<Bindings>) {
-        let parameter = &c.address[PREFIX.len()..];
+        let parameter = c.parameter();
         let mut control = c.clone();
         let mut bindings = match m.bindings.get(parameter) {
             Some(DefaultBinding::Key(k)) => {

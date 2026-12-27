@@ -45,7 +45,7 @@ async function send(op:string,data:object={},message=''){
 
 // Keep the last snapshot intact so a rejected change can be undone without
 // reverting other controls. Clicks always use the currently displayed value.
-type EditGroup = '' | 'config' | 'camera' | 'params' | 'eyeHeight' | 'startupModes' | 'appearance' | 'profiles'
+type EditGroup = 'config' | 'camera' | 'params' | 'eyeHeight' | 'startupModes' | 'appearance' | 'profiles'
 type EditValue = Scalar | StartupMode | LookChoice | Preferences['sidebar'] | Preferences['statusPresets'] | Preferences['panels']
 interface Edit {
   group: EditGroup
@@ -82,8 +82,7 @@ function displayState(readId=0){
     else if(group==='profiles'){
       const others=state.disabledProfiles.filter(name=>name!==key)
       state.disabledProfiles=value?others:[...others,key]
-    }else if(group==='config')state.config={...state.config,[key]:value}
-    else Object.assign(state,{[key]:value})
+    }else state.config={...state.config,[key]:value}
   }
   render()
 }
@@ -150,6 +149,18 @@ function showIssue(message:string){
 }
 const dialogActions=(left:string,save:string)=>`<div class="between">${left||'<span></span>'}
  <div class="row">${btn('cancel',t('キャンセル','Cancel'),'ghost')}<button id="${save}" class="primary">${t('保存','Save')}</button></div></div>`
+/** Applies a change and closes the dialog, or keeps it open with the reason. */
+async function commitDialog(change:()=>Promise<unknown>){
+ try{
+   await change()
+   dialog().close()
+   await poll()
+   return true
+ }catch(error){
+   showIssue(errorText(error))
+   return false
+ }
+}
 const accountLinked=()=>!!state.hotReload.linked
 const setting=(key:SettingKey,value=!state.config[key])=>optimistic('config',key,value,'settings',{[key]:value})
 const btn=(a:string,text:string,cls='',extra='')=>`<button type="button" data-action="${a}" class="${cls}" ${extra}>${text}</button>`
@@ -158,11 +169,12 @@ const pill=(txt:string,on=false)=>`<span class="badge ${on?'on':''}">${esc(txt)}
 const choice=(v:string|number,txt:string,selected:unknown,symbol='')=>`<option value="${esc(v)}" ${v===selected?'selected':''}>${symbol}${esc(txt)}</option>`
 /** Every option side by side, one of them pressed. */
 const picker=(name:string,title:string,options:readonly (readonly [string,string])[],value:string)=>
- `<div class="choices picker" data-picker="${name}" role="group" aria-label="${title}">${options.map(([key,label])=>
+ `<div class="choices picker" role="group" aria-label="${title}">${options.map(([key,label])=>
    btn('pick:'+name+':'+key,label,'',`aria-pressed="${key===value}"`)).join('')}</div>`
-function pressPick(name:string,value:string){
- document.querySelectorAll(`[data-picker="${name}"] button`).forEach(b=>
-   b.setAttribute('aria-pressed',String((b as HTMLElement).dataset.action==='pick:'+name+':'+value)))
+/** Presses one button of a group whose actions are `group:value`. */
+function press(group:string,value:string){
+ document.querySelectorAll<HTMLElement>(`[data-action^="${group}:"]`).forEach(b=>
+   b.setAttribute('aria-pressed',String(b.dataset.action===group+':'+value)))
 }
 const toggle=(action:string,title:string,on:boolean,symbol:SymbolName|''='',extra='')=>`<div class="setting">
  ${symbol?icon(symbol,24):''}

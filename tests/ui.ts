@@ -5,6 +5,7 @@ import {createInterface} from 'node:readline'
 import udp from 'node:dgram'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
+import {collapseWhenNarrow} from './sidebar.ts'
 const screenshots='build/work/screenshots/app'
 const [bin,dir=process.env.VRCQ_SCREENSHOTS==='1'?screenshots:'']=process.argv.slice(2)
 const html=execFileSync(bin,['html'],{encoding:'utf8'})
@@ -82,18 +83,7 @@ async function main(){
  await p.goto('about:blank')
  await p.setContent(html)
  const snap=(key:string)=>dir?p.screenshot({path:dir+'/'+key+'.png'}):undefined
- // The compact layouts are measured with the list collapsed by hand.
- const collapse=(on:boolean)=>p.evaluate(async on=>{
-   if(typeof state==='undefined'||!state||state.config.sidebar.collapsed===on)return
-   await rpc('sidebar',{value:{...state.config.sidebar,collapsed:on}})
-   await poll()
- },on)
- const resize=p.setViewportSize.bind(p)
- p.setViewportSize=async size=>{
-   await resize(size)
-   await collapse(size.width<760)
-   await p.waitForFunction(on=>!state||$('header').hasAttribute('data-collapsed')===on,size.width<760)
- }
+ const {resize,collapse}=collapseWhenNarrow(p)
  const b=(a:string)=>p.locator('[data-action="'+a+'"]').first()
  const click=(a:string)=>b(a).click()
  const getState=async()=> (await call({op:'state'})).data
@@ -125,7 +115,6 @@ async function main(){
      await snap('Offline-'+page)
    }
  }
- // The desktop answers these from VRChat. Here they are fixed lists.
  // Dragging, folding and the narrow overlay. The width is saved.
  const checkSidebar=async()=>{
    const size=p.viewportSize()!,bar=p.locator('header'),edge=p.locator('#sidebar-edge')
@@ -199,6 +188,7 @@ async function main(){
    assert.deepEqual(await p.locator('nav [aria-current]').allTextContents(),['アバター','操作'])
    await click('go:deck')
  }
+ // The desktop answers these from VRChat. Here they are fixed lists.
  const cloudPages=async()=>{
    for(const page of ['user','friends','worlds','wardrobe']){
      await click('go:'+page)
@@ -215,7 +205,7 @@ async function main(){
        {id:'usr_f',name:'<img src=x>',status:'join me',message:'Welcome',image:'file_5/1',location,place:'wrld_a'}],
      notifications:[{id:'not_1',type:'friendRequest',user:'usr_n',name:'New',message:null,at:null,location:null,world:null},
        {id:'not_2',type:'invite',user:'usr_f',name:'Friend',message:'Come',at:null,location,world:'Home'}],
-     recent:[{id:'wrld_a',name:'Home',author:'Someone',image:'file_6/1',occupants:12,capacity:40}],saved:[]}}
+     recent:[{id:'wrld_a',name:'Home',author:'Someone',image:'file_6/1',occupants:12}],saved:[]}}
    await click('go:friends')
    await p.locator('#friends .person').first().waitFor()
    assert.equal(await p.locator('nav .count').textContent(),'2')
@@ -730,7 +720,6 @@ async function main(){
  await snap('Uninstall')
  clients={}
  await b('uninstall').waitFor({state:'detached'})
- await p.setViewportSize({width:1008,height:612})
  assert.equal(await language.inputValue(),'')
  await language.selectOption('en')
  await p.waitForFunction(()=>document.documentElement.lang==='en')
@@ -1519,7 +1508,7 @@ async function main(){
  await p.locator('dialog').waitFor({state:'hidden'})
  await click('go:deck')
  assert.equal(await rows.nth(1).locator('kbd text').textContent(),'F7')
- assert.equal(await rows.nth(labels.indexOf('Rifle 4x / 8x')).locator('kbd').count(),0)
+ assert.equal(await rows.nth(labels.indexOf('Zoom')).locator('kbd').count(),0)
  await click('go:settings')
  await click('shortcuts')
  await profile.selectOption('Sample')

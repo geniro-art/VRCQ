@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Generate the Windows release notices for runtime crates and bundled icons."""
 
 import hashlib
@@ -8,7 +7,6 @@ import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-OUTPUT = ROOT / "build/vrcq/ThirdPartyNotices.txt"
 TARGET = "x86_64-pc-windows-msvc"
 NOTICE = re.compile(
     r"^(?:licen[cs]e|unlicense|copying|copyright|notice|third[_ -]*party|authors|patents)",
@@ -251,8 +249,3 @@ THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ---------------------------------------------------------
 """
-
-
-if __name__ == "__main__":
-    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
-    OUTPUT.write_text(render(), encoding="utf-8", newline="\n")

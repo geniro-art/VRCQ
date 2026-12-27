@@ -2,6 +2,7 @@ mod cloud;
 pub mod engine;
 mod hot_reload;
 mod lean;
+pub mod logo;
 pub mod mcp;
 pub mod model;
 pub mod query;

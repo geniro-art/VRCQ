@@ -88,7 +88,10 @@ fn profile_links_isolate_input_and_release_all_before_switching() {
     assert!(second.recv_from(&mut [0; 256]).is_err());
     app.request(&json!({"op":"settings","activeProfile":b}));
     expect(&first, 0);
-    assert_eq!(app.engine.source_profile(), b);
+    assert_eq!(
+        app.request(&json!({"op":"state"}))["data"]["sourceProfile"],
+        b
+    );
     assert_eq!(app.engine.receive_port(), rx);
     transmit(&second, rx, "/avatar/change", vec![String(OTHER.into())]).unwrap();
     app.tick();

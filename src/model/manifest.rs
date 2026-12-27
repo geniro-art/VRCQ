@@ -128,7 +128,7 @@ impl Sidestep {
             manifest
                 .controls
                 .iter()
-                .any(|c| c.kind == Kind::Hold && &c.address[PREFIX.len()..] == name)
+                .any(|c| c.kind == Kind::Hold && c.parameter() == name)
         };
         if !manifest.desktop
             || self.left == self.right
@@ -138,7 +138,7 @@ impl Sidestep {
             || manifest
                 .controls
                 .iter()
-                .any(|c| c.address[PREFIX.len()..] == self.offset)
+                .any(|c| c.parameter() == self.offset)
             || !(0.05..=0.3).contains(&self.range)
             || !(1..=4).contains(&self.reach.len())
             || !self
@@ -195,6 +195,10 @@ fn one() -> f32 {
     1.
 }
 impl Control {
+    /// The parameter's name, without the OSC prefix.
+    pub(crate) fn parameter(&self) -> &str {
+        &self.address[PREFIX.len()..]
+    }
     pub(crate) fn accepts(&self, value: &Value) -> bool {
         match self.kind {
             Kind::Hold | Kind::Toggle => value.is_boolean(),
@@ -305,12 +309,10 @@ impl Manifest {
     // types when the client advertises them, including write-only controls.
     pub(super) fn preset_matches(&self, avatar: &str, params: &Params) -> bool {
         self.matches_input(avatar, params)
-            && self.controls.iter().all(|c| {
-                c.optional
-                    || params
-                        .get(&c.address[PREFIX.len()..])
-                        .is_none_or(|v| c.accepts(v))
-            })
+            && self
+                .controls
+                .iter()
+                .all(|c| c.optional || params.get(c.parameter()).is_none_or(|v| c.accepts(v)))
     }
 }
 
@@ -348,7 +350,7 @@ impl Bindings {
         if control.kind != Kind::Int
             || self.pulses.iter().any(|b| !pulses.insert(b.value))
             || !manifest.requires.contains(&self.when)
-            || self.when == control.address[PREFIX.len()..]
+            || self.when == control.parameter()
             || !(1..=32).contains(&self.enabled.len())
             || !(1..=8).contains(&self.pulses.len())
             || !in_range(0)

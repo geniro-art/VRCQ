@@ -182,6 +182,10 @@ impl Kind {
             _ => 0,
         }
     }
+    /// The lowest value of an axis. The highest is always 1.
+    pub fn min(self) -> i32 {
+        if self == Self::TwoAxisPuppet { -1 } else { 0 }
+    }
 }
 
 #[derive(Deserialize, Clone)]

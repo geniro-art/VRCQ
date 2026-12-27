@@ -333,8 +333,7 @@ impl Cloud {
         match (&error, &task) {
             (Some(Error::Session), _) => self.rejected = true,
             (Some(Error::Limited(seconds)), _) => {
-                self.limit = Some(now + Duration::from_secs((*seconds).clamp(120, 86400)));
-                self.error = error.clone();
+                self.limit_for(*seconds, now);
             }
             // One refused action says nothing about the connection.
             (_, Task::Act(_)) => (),
@@ -384,14 +383,19 @@ impl Cloud {
         self.outcome = Some((number, act, error));
     }
 
+    fn limit_for(&mut self, seconds: u64, now: Instant) {
+        self.limit = Some(now + Duration::from_secs(seconds.clamp(120, 86400)));
+        self.error = Some(Error::Limited(seconds));
+    }
+
+    fn items(&mut self, kind: Kind) -> Option<&mut Value> {
+        self.lists.get_mut(&kind)?.items.as_mut()
+    }
+
     fn after_act(&mut self, act: &Act) {
         match act {
             Act::Accept(id) | Act::Dismiss(id) => {
-                if let Some(Value::Array(items)) = self
-                    .lists
-                    .get_mut(&Kind::Notifications)
-                    .and_then(|list| list.items.as_mut())
-                {
+                if let Some(Value::Array(items)) = self.items(Kind::Notifications) {
                     items.retain(|item| item["id"] != **id);
                 }
                 if matches!(act, Act::Accept(_)) {
@@ -399,12 +403,7 @@ impl Cloud {
                 }
             }
             Act::Profile(changes) => {
-                if let Some(me) = self
-                    .lists
-                    .get_mut(&Kind::Me)
-                    .and_then(|list| list.items.as_mut())
-                    .filter(|me| me.is_object())
-                {
+                if let Some(me) = self.items(Kind::Me).filter(|me| me.is_object()) {
                     for (field, name, _) in data::PROFILE {
                         if let Some(value) = changes.get(name) {
                             me[field] = value.clone();
@@ -447,8 +446,7 @@ impl Cloud {
                 let url = match result {
                     Ok(url) => url,
                     Err(Error::Limited(seconds)) => {
-                        self.limit = Some(now + Duration::from_secs(seconds.clamp(120, 86400)));
-                        self.error = Some(Error::Limited(seconds));
+                        self.limit_for(seconds, now);
                         continue;
                     }
                     Err(Error::Network | Error::Session) => {

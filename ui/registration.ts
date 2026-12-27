@@ -49,12 +49,7 @@ async function saveControl(avatar:string){
  const m:{name?:string;version:number;controls:Partial<PanelControl>[];avatar?:string;requires?:string[]}={name:c.label,version:1,controls:[c]}
  if(data('match')==='avatar')m.avatar=avatar
  if(data('match')==='params')m.requires=[p]
- try{
-   await rpc('import',{value:m})
-   dialog().close()
-   await poll()
-   go('advanced')
- }catch(error){showIssue(errorText(error))}
+ if(await commitDialog(()=>rpc('import',{value:m})))go('advanced')
 }
 input('file').onchange=async()=>{
  const file=input('file').files?.[0]

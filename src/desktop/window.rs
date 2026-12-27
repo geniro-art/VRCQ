@@ -7,7 +7,7 @@ use tao::{
 use vrcq::model::{Effect, Res, ThemeMode};
 
 pub(super) fn icon() -> Option<Icon> {
-    Icon::from_rgba(crate::logo::pixels(), 64, 64).ok()
+    Icon::from_rgba(vrcq::logo::pixels(), 64, 64).ok()
 }
 pub(super) fn theme(mode: ThemeMode) -> Option<Theme> {
     match mode {

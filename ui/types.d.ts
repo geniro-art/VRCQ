@@ -147,7 +147,6 @@ interface CloudWorld {
   author:string|null
   image:string|null
   occupants:number|null
-  capacity:number|null
 }
 interface CloudLists {
   // null until the first reply from VRChat
@@ -218,7 +217,6 @@ interface UiState {
   presets: {name: string; active: boolean}[]
   mcpError: string
   mcpRunning: boolean
-  mcpToolCount: number
   errors: string[]
   conflicts: string[]
   remote: number

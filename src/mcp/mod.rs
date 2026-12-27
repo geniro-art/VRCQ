@@ -82,10 +82,6 @@ impl Server {
         self.client.port
     }
 
-    pub(crate) fn tool_count(&self) -> usize {
-        self.tools.len()
-    }
-
     pub(crate) fn tick(&mut self, engine: &mut Engine) {
         for _ in 0..4 {
             let Ok((socket, _)) = self.listener.accept() else {

@@ -129,9 +129,7 @@ impl HotReload {
                 if self.session.is_some() && !self.transient && !self.forget(engine) {
                     return Err("Could not clear VRCQ session".into());
                 }
-                self.session = None;
-                self.transient = false;
-                self.reset();
+                self.sign_out();
             }
             _ => return Err("Cloud request unavailable".into()),
         }
@@ -387,53 +385,59 @@ impl HotReload {
         });
     }
 
+    fn sign_out(&mut self) {
+        self.session = None;
+        self.transient = false;
+        self.reset();
+    }
+
+    #[cfg_attr(not(windows), expect(unused_variables))]
+    fn failed(&mut self, error: Error, e: &mut Engine, now: Instant) {
+        match error {
+            Error::Session => {
+                #[cfg(windows)]
+                if self.session.is_some() && !self.transient && !e.simulation {
+                    self.forget(e);
+                }
+                self.sign_out();
+            }
+            // Only QR codes make requests before there is a session or window.
+            Error::Limited(s) if self.session.is_none() && !self.signing_in => {
+                self.device = None;
+                self.qr_after = Some(now + Duration::from_secs(s.clamp(60, 86400)));
+            }
+            Error::Network if self.session.is_none() && !self.signing_in => {
+                self.approval_at = Some(now + QR_RETRY);
+            }
+            Error::Network | Error::Limited(_) => {
+                self.failures = (self.failures + 1).min(5);
+                let min = if let Error::Limited(s) = error {
+                    s.clamp(120, 86400)
+                } else {
+                    0
+                };
+                let delay = min.max(60 << (self.failures - 1));
+                self.retry_after = Some(now + Duration::from_secs(delay));
+                if min > 0 {
+                    self.limit = self.limit.max(self.retry_after);
+                }
+                // Try the same cookie again unless a newer one arrived.
+                self.candidate = self.candidate.take().or(self.verifying.take());
+            }
+            _ => {
+                self.signing_in = false;
+                self.candidate = None;
+                self.verifying = None;
+                self.device = None;
+            }
+        }
+        self.error = Some(error);
+    }
+
     fn accept(&mut self, result: Result<Reply, Error>, e: &mut Engine, now: Instant) {
         let reply = match result {
             Ok(reply) => reply,
-            Err(error) => {
-                match error {
-                    Error::Session => {
-                        #[cfg(windows)]
-                        if self.session.is_some() && !self.transient && !e.simulation {
-                            self.forget(e);
-                        }
-                        self.session = None;
-                        self.transient = false;
-                        self.reset();
-                    }
-                    // Only QR codes make requests before there is a session or window.
-                    Error::Limited(s) if self.session.is_none() && !self.signing_in => {
-                        self.device = None;
-                        self.qr_after = Some(now + Duration::from_secs(s.clamp(60, 86400)));
-                    }
-                    Error::Network if self.session.is_none() && !self.signing_in => {
-                        self.approval_at = Some(now + QR_RETRY);
-                    }
-                    Error::Network | Error::Limited(_) => {
-                        self.failures = (self.failures + 1).min(5);
-                        let min = if let Error::Limited(s) = error {
-                            s.clamp(120, 86400)
-                        } else {
-                            0
-                        };
-                        let delay = min.max(60 << (self.failures - 1));
-                        self.retry_after = Some(now + Duration::from_secs(delay));
-                        if min > 0 {
-                            self.limit = self.limit.max(self.retry_after);
-                        }
-                        // Try the same cookie again unless a newer one arrived.
-                        self.candidate = self.candidate.take().or(self.verifying.take());
-                    }
-                    _ => {
-                        self.signing_in = false;
-                        self.candidate = None;
-                        self.verifying = None;
-                        self.device = None;
-                    }
-                }
-                self.error = Some(error);
-                return;
-            }
+            Err(error) => return self.failed(error, e, now),
         };
         self.failures = 0;
         // The lists may have reached a limit while this request was under way.

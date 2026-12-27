@@ -176,12 +176,7 @@ impl Engine {
                     .take(item.kind.axes())
                     .enumerate()
                     .map(|(i, key)| {
-                        let min = if item.kind == Kind::TwoAxisPuppet {
-                            -1
-                        } else {
-                            0
-                        };
-                        json!({"axis":i,"min":min,"integer":tree.types.get(key)==Some(&Scalar::Int),
+                        json!({"axis":i,"min":item.kind.min(),"integer":tree.types.get(key)==Some(&Scalar::Int),
                            "enabled":matches!(self.menu_type(key),Some(Scalar::Float|Scalar::Int)),
                            "value": self.params.get(key)})
                     })
@@ -434,11 +429,7 @@ impl Engine {
             return Err("Inactive puppet".into());
         }
         let key = item.axes.get(i).ok_or("Unknown axis")?;
-        let min = if item.kind == Kind::TwoAxisPuppet {
-            -1.
-        } else {
-            0.
-        };
+        let min = f64::from(item.kind.min());
         let value = v["value"]
             .as_f64()
             .filter(|x| (min..=1.).contains(x))

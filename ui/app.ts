@@ -55,10 +55,12 @@ function sidePages(){
  return readyPanels().filter(page=>page!==tab)
    .slice(0,Math.max(0,Math.floor((innerWidth-sidebarSpace()-MAIN_WIDTH)/SIDE_WIDTH)))
 }
+const views:Record<string,()=>string>={
+ deck,friends:friendsView,user:userView,worlds:worldsView,wardrobe:wardrobeView,parameters:parametersView,expressions:expressionView
+}
 function sideView(page:string){
  const name=pageNames()[page]
- const body=page==='deck'?deck():page==='friends'?friendsView():page==='user'?userView():page==='worlds'?worldsView():page==='wardrobe'?wardrobeView():parametersView()
- return `<h2>${btn('go:'+page,name+icon('chevron',14),'ghost')}</h2>${body}`
+ return `<h2>${btn('go:'+page,name+icon('chevron',14),'ghost')}</h2>${views[page]()}`
 }
 /** Rebuilds only what changed, so scrolling and typing in the others survive. */
 function renderSides(){
@@ -89,15 +91,10 @@ function view(page:string){
    return tab==='advanced'?advanced():tab==='appearance'?appearancePanel():settings()
  }
  if(page==='vrchat')return `<div class="general vrchat">${vrchatLink()}</div>`
- if(page==='user')return accountLinked()?userView():linkPrompt()
- if(page==='friends')return accountLinked()?friendsView():linkPrompt()
- if(page==='worlds')return accountLinked()?worldsView():linkPrompt()
- if(!linked())return welcome
- if(page==='deck')return deck()
- if(page==='expressions')return expressionView()
- if(page==='parameters')return parametersView()
- if(page==='wardrobe')return accountLinked()?wardrobeView():linkPrompt()
- return avatarView()
+ // Changing avatars needs the game as well as the account.
+ if((page==='wardrobe'||!isCloud(page))&&!linked())return welcome
+ if(isCloud(page)&&!accountLinked())return linkPrompt()
+ return (views[page]??avatarView)()
 }
 // Preserve the switch under the pointer and any open port fields when a
 // setting changes. Only rebuild a page for changes to its structure.

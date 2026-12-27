@@ -5,7 +5,8 @@
     "moduleDetection": "force",
     "types": ["node"],
     "rootDir": ".",
-    "noEmit": true
+    "noEmit": true,
+    "allowImportingTsExtensions": true
   },
   "include": ["tests/*.ts", "tools/*.ts", "ui/*.d.ts", "ui/installer/*.d.ts"]
 }

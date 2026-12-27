@@ -2,7 +2,7 @@
 function wardrobeView(){
  return listBar('wardrobe',{mine:t('自分のアバター','My avatars'),favorites:t('お気に入り','Favorites')})+'<div id="wardrobe" class="gallery"></div>'
 }
-const platformNames:Record<string,string>={standalonewindows:'PC',android:'Android',ios:'iOS'}
+const platformNames:Record<string,string>={standalonewindows:'PC',android:'Android',ios:'iOS',web:'Web'}
 function avatarCard(avatar:CloudAvatar,mine:Set<string>){
  const worn=avatar.id===state.avatar
  const available=avatar.public||mine.has(avatar.id)

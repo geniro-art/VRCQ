@@ -1,8 +1,9 @@
-// Windows executable identity. The application has no runtime resource files.
+// Embeds the UI, and for Windows also the icon, version resource and installer page.
+#[path = "src/logo.rs"]
+mod logo;
 #[path = "tools/ui.rs"]
 mod ui;
 use std::{env, fs, path::PathBuf, process::Command};
-use ui::logo;
 
 fn build_ui(dir: &std::path::Path) {
     for path in [

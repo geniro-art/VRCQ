@@ -181,9 +181,6 @@ impl Engine {
     pub fn active_profile(&self) -> u16 {
         self.config.active_profile
     }
-    pub fn source_profile(&self) -> u16 {
-        self.source
-    }
     pub fn focus_key(&self) -> Option<FocusKey> {
         FocusKey::parse(&self.config.focus_key).ok().flatten()
     }
