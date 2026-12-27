@@ -9,7 +9,6 @@ export const text=(x,y,size,s,{fill=C.ink,anchor='start',weight=900,extra=''}={}
 // Icons drawn on the app's 24-unit grid. App icons are passed in by pages.mjs.
 export const symbols={
  chat:'M4 4h16v12h-8l-5 5v-5H4Z',
- move:'M12 2v20M2 12h20M9 5l3-3 3 3m0 14-3 3-3-3M5 9l-3 3 3 3m14 0 3-3-3-3',
  height:'M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4M4 3h3M4 21h3M17 3h3M17 21h3',
  jump:'M12 15V3m-5 5 5-5 5 5M4 21h16',
  install:'M4 15v5h16v-5M12 3v13m-5-5 5 5 5-5',

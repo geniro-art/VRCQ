@@ -16,7 +16,6 @@ const cache={},photo=name=>cache[name]??='data:image/png;base64,'+fs.readFileSyn
 // A photograph in a comic frame, with its name in the corner.
 const shot=(x,y,w,h,name,label,symbol,extra='',[left,up]=[18,h-78])=>frame([[x,y],[x+w,y],[x+w,y+h],[x,y+h]],C.sky,
  `<image href="${photo(name)}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid slice"/>`+extra+(label?tag(x+left,y+up,label,symbol,34):''))
-const speech=(x,y,line,size=40)=>{const w=[...line].length*size+56,h=size*1.9;return `<rect x="${x-w/2}" y="${y}" width="${w}" height="${h}" rx="${h*.3}" fill="#15181dee"/><path d="M${x-14} ${y+h-1}h28l-14 18Z" fill="#15181dee"/>${text(x,y+h/2+size*.36,size,line,{anchor:'middle',fill:C.white,weight:700})}`}
 // A big icon over its name, centered in a box.
 const tile=(x,y,w,h,name,label,{fill=C.white,color=C.ink,size=Math.min(w,h)*.46,font=38}={})=>frame([[x,y],[x+w,y],[x+w,y+h],[x,y+h]],fill,
  icon(name,x+w/2,y+h/2-font*.62,size,color,2.2)+text(x+w/2,y+h-font*.62,font,label,{anchor:'middle',fill:color}))
@@ -48,13 +47,6 @@ function connect(shots){
   [['heart','フレンド'],['globe','ワールド'],['shirt','着替え'],['camera','カメラ'],['chat','チャット'],['height','身長']].map(([name,label],i)=>{
    const x=918+i%3*120,y=876+(i>2)*118
    return icon(name,x,y,62,i%2?C.orange:C.ink,2.2)+text(x,y+60,25,label,{anchor:'middle',weight:700})}).join(''))
-}
-
-function avatars(shots){
- return heading('avatar','アバター操作','VRCQ のボタンで、VRChat のアバターが動きます')+
- frame([[56,270],[664,270],[664,850],[56,850]],'#16191d',image(shots.avatar,56,270,608,580))+
- shot(688,270,536,278,'walk','移動','move','',[18,18])+shot(688,572,536,278,'jump','ジャンプ','jump','',[18,18])+
- shot(56,874,373,350,'chat','チャット','chat',speech(236,896,'こんにちは',34))+shot(453,874,374,350,'height','身長','height','',[204,18])+shot(851,874,373,350,'mic','マイク','mic')
 }
 
 function camera(shots){
@@ -90,9 +82,10 @@ function gimmicks(shots){
  cell(652,270,'bloom','F8','一輪')+cell(56,697,'garden','F9','花園')+cell(652,697,'rain','F10','花の雨'))
 }
 
+const step=(x,y,n,scale=1)=>`<circle cx="${x}" cy="${y}" r="${40*scale}"/>${text(x,y+18*scale,50*scale,n,{anchor:'middle',fill:C.orange})}`
+
 function start(){
  const guide=fs.readFileSync('ui/osc-guide.svg','utf8').replace('<svg ','<svg color="#fff" x="96" y="640" width="1088" height="305" ')
- const step=(x,y,n)=>`<circle cx="${x}" cy="${y}" r="40"/>${text(x,y+18,50,n,{anchor:'middle',fill:C.orange})}`
  return heading('go','はじめかた','最初に 1 回だけ、VRChat の OSC をオンにします')+
  frame([[56,270],[1224,270],[1224,510],[56,510]],C.white,step(116,330,1)+logo(220,318,150)+icon('install',470,392,130,C.ink,2.3)+text(590,384,52,'インストーラーを実行')+text(592,440,34,'Windows 64 bit',{weight:700}))+
  frame([[56,534],[1224,534],[1224,970],[56,970]],'#10292c',step(116,594,2).replace('<circle','<circle stroke="#fff" stroke-width="5"')+text(180,608,42,'Options → OSC → Enabled',{fill:C.white})+
@@ -101,9 +94,26 @@ function start(){
  text(640,1222,30,'VRChat Inc. とは無関係の非公式ツールです',{anchor:'middle',weight:700})
 }
 
+// ALCOM 1.1.10 with a sample project, and the Unity editor. Crops are in the picture's own pixels.
+function unity(){
+ const alcom=name=>'data:image/png;base64,'+fs.readFileSync(`design/booth/alcom/${name}.png`,'base64')
+ const crop=(src,[x,y,w,h],[cx,cy,cw,ch],marks)=>`<svg x="${x}" y="${y}" width="${w}" height="${h}" viewBox="${cx} ${cy} ${cw} ${ch}" preserveAspectRatio="xMidYMin slice"><image href="${src}"/>${marks}</svg>`
+ const ring=(x,y,w,h,line)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${line*2.500}" fill="none" stroke="${C.orange}" stroke-width="${line}"/>`
+ const side=(y,n,[a,b],note,fill,art)=>frame([[56,y],[1224,y],[1224,y+300],[56,y+300]],fill,step(116,y+62,n)+text(82,y+168,46,a)+text(82,y+224,46,b)+text(84,y+268,28,note,{weight:700})+
+  art+`<path d="M464 ${y}v300" stroke="#000" stroke-width="10"/>`)
+ return heading('box','VRCQ for Unity','Expression とシェイプキーを使うための無料パッケージ')+
+ side(262,1,['配布ページから','ALCOM に追加'],'VCC でも使えます',C.white,crop(alcom('add'),[469,268,749,288],[0,0,1340,515],ring(946,323,372,104,11)))+
+ frame([[56,586],[1224,586],[1224,886],[56,886]],C.white,step(116,628,2,.8)+text(166,644,42,'プロジェクトの「管理」で検索して ＋ を押す')+'<path d="M56 670H1224" stroke="#000" stroke-width="10"/>'+
+  crop(alcom('package'),[62,675,1156,205],[0,0,1768,314],ring(1542,218,84,84,11)))+
+ side(910,3,['いつものように','アップロード'],'Windows 向けのアバター',C.sky,crop(photo('editor'),[469,916,749,288],[8,31,882,339],
+  // The signed-in Unity account.
+  '<rect x="14" y="55" width="92" height="22" fill="#191919"/>'+ring(459,33,76,17,3)))+
+ text(640,1256,28,'リンクは商品紹介文にあります',{anchor:'middle',weight:700})
+}
+
 // Every page on one sheet, with the images inlined so the file works anywhere.
 function gallery(names){
- const titles=['サムネイル','つながる','アバター操作','カメラと Expression Menu','Runtime ShapeKey','専用ギミック','はじめかた']
+ const titles=['サムネイル','つながる','カメラと Expression Menu','Runtime ShapeKey','専用ギミック','はじめかた','VRCQ for Unity の導入']
  const items=names.map((name,i)=>[name,titles[i]]).filter(([name])=>fs.existsSync(`build/booth-images/${name}.png`)).map(([name,title])=>
   `<li><button><img src="data:image/png;base64,${fs.readFileSync(`build/booth-images/${name}.png`,'base64')}" alt="${title}" width="1280" height="1280"></button><p>${name.split('-')[0]}. ${title}</p></li>`)
  fs.writeFileSync('build/booth/index.html',`<!DOCTYPE html>
@@ -194,7 +204,6 @@ await withPreview('build/work/cargo/debug/examples/preview',async(browser,url)=>
  shots.unity='data:image/png;base64,'+fs.readFileSync(process.env.SHAPEKEY_SHOT??'../vrcq-for-unity/docs/images/shapekey-ja.png','base64')
  await app.unrouteAll({behavior:'ignoreErrors'})
  await app.locator('[data-action="go:avatar"]').click()
- shots.avatar=await snap(540,580/608)
  shots.hero=await snap(504,286/564)
  shots.window=await snap(504,428/348)
  // The preview avatar has no lastnote and its camera is open, which pauses gimmicks.
@@ -218,7 +227,7 @@ await withPreview('build/work/cargo/debug/examples/preview',async(browser,url)=>
  shots.gimmicks=await snap(340,403/572,'.profile',10)
  await app.unrouteAll({behavior:'ignoreErrors'})
  const page=await browser.newPage({viewport:{width:1280,height:1280}})
- const pages=[['thumbnail',thumbnail],['connect',connect],['avatar',avatars],['camera',camera],['shapekey',shapes],['gimmicks',gimmicks],['start',start]]
+ const pages=[['thumbnail',thumbnail],['connect',connect],['camera',camera],['shapekey',shapes],['gimmicks',gimmicks],['start',start],['unity',unity]]
  const only=process.argv[2]?.split(',')
  fs.mkdirSync('build/booth-images',{recursive:true})
  // Pages that were renumbered or removed must not stay beside the new ones.

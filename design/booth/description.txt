@@ -1,0 +1,47 @@
+VRCQ は、VRChat をデスクトップから操作する Windows 用のソフトです。
+ゲームの横に開いて、メニューやカメラ、アバターの操作に使えます。
+
+■ できること
+・カメラを見ながら Expression Menu を操作（※1）
+・ゲームの中でシェイプキーを調整（※1）
+・対応ギミックをキーやマウスで直接操作（※2）
+・移動、身長の変更、チャットの送信
+・カメラの調整と撮影
+・着替え、フレンドの招待、ワールドの作成（※3）
+
+※1 VRCQ for Unity を入れてビルドしたアバターが必要です
+※2 VRCQ に対応した作品が必要です
+※3 VRChat へのログインが必要です。VRChat が公式には提供していない API を使うため、予告なく使えなくなることがあります
+
+■ 必要なもの
+・Windows 10 または 11（64 ビット）
+・同じ PC で動く VRChat（デスクトップモード、VR のどちらでも）
+Mac、Linux、Quest 単体では動きません。
+
+■ はじめかた
+1. VRCQ-Setup.exe を実行します
+2. VRChat のアクションメニューで「オプション → OSC → Enabled」をオンにします
+3. VRCQ の左下にある鎖がつながれば準備完了です
+
+■ VRCQ for Unity の導入（※1 の機能を使う場合）
+Expression Menu やシェイプキーの情報を、アバターに組み込む無料の Unity パッケージです。
+https://geniro-art.github.io/vrcq-for-unity/
+
+1. 上のページから、VCC か ALCOM にリポジトリを追加します
+2. アバターのプロジェクトに「VRCQ for Unity」を追加します
+3. いつものように、Windows 向けにアバターをアップロードします
+
+Unity 2022.3、VRChat Avatars SDK 3.10.5 以上、NDMF 1.15.3 以上が必要です。
+NDMF が見つからないときは、次のリポジトリも追加してください。
+https://vpm.nadena.dev/vpm.json
+
+■ 購入・ダウンロードの前に
+・発行元の署名がないため、実行時に Windows の警告が出ることがあります
+・VRChat Inc. とは無関係の非公式ツールです
+
+■ リンク
+使い方、困ったとき
+https://github.com/geniro-art/VRCQ/blob/main/docs/locales/jpn/index.md
+
+最新版と更新履歴
+https://github.com/geniro-art/VRCQ/releases
