@@ -1,7 +1,10 @@
 // Each column keeps its own input mode and drafts across tab changes.
 const numericGroups=new Set<string>()
 const trackingValues=new Map<string,string>()
-let trackingOpen=false,gazeHeld=false
+let trackingOpen=false,gazeHeld=false,separateEyes=false
+// Keep the compass positions separate from unsent numeric edits.
+let centerGaze=[0,0],eachGaze=[0,0,0,0]
+let gazeMetres=1,distanceEnabled=true
 
 function trackingControls(){
  const groups=[['axes',t('軸','Axes')],['eyes',t('目線','Eyes')],['trackers',t('トラッカー','Trackers')]]
@@ -64,6 +67,12 @@ function paintInputResets(){
 }
 function clearInputs(id:string){
  setInputs(id).forEach(path=>trackingValues.delete(path))
+ if(id==='eyes'){
+   centerGaze=[0,0]
+   eachGaze=[0,0,0,0]
+   gazeMetres=1
+   distanceEnabled=true
+ }
  showFields(id)
 }
 // A tracker at zero would pull the body to the floor, so only the eyes get a
@@ -86,16 +95,19 @@ function trackingFields(id:string){
      <input type="number" min="-1" max="1" step="any" required data-path="${path}" value="${esc(trackingValues.get(path)??0)}" aria-label="${name}">
      ${btn('',t('長押し','Hold'),'',`data-hold="axis:${name}" aria-label="${name} · ${t('長押し','Hold')}"`)}</div>`
  }).join('')
- const eyeLabels:Record<string,string>={
-   EyesClosedAmount:t('まばたき','Blink'),CenterPitchYaw:t('両目','Both eyes'),
-   CenterPitchYawDist:t('両目と距離','Both eyes & distance'),LeftRightPitchYaw:t('左右別々','Each eye')
+ if(id==='eyes'){
+   const mode=t('モード','Mode')
+   const option=(value:string,label:string)=>btn('gazeMode:'+value,label,'',
+     `aria-pressed="${separateEyes===(value==='each')}" aria-controls="gaze-fields"`)
+   return `${eyeRow('EyesClosedAmount',['value'],t('まばたき','Blink'),numeric)}
+     <div class="gaze-mode">
+       <span>${mode}</span>
+       <div class="choices" role="group" aria-label="${t('目線','Eyes')} · ${mode}">
+         ${option('both',t('両目','Both'))}${option('each',t('片目','Each eye'))}
+       </div>
+     </div>
+     <div id="gaze-fields">${gazeFields()}</div>`
  }
- // The vector addresses set the same gaze in another format, so only numeric input lists them.
- if(id==='eyes')return state.eyes.filter(([name])=>numeric||name in eyeLabels).map(([name,fields])=>{
-   const path='/tracking/eye/'+name
-   const label=`<span title="${path}">${numeric?name:eyeLabels[name]}</span>`
-   return `<div class="entry eye-row">${label}${vectorControl(path,name,fields,numeric)}</div>`
- }).join('')
  const position=t('位置 (m)','Position (m)'),rotation=t('回転 (°)','Rotation (°)')
  return `<table class="trackers">
    <thead><tr><th scope="col">ID</th><th scope="col">${position}</th><th scope="col">${rotation}</th></tr></thead>
@@ -106,6 +118,60 @@ function trackingFields(id:string){
      return `<tr><th scope="row">${row}</th><td>${cell('position',position)}</td><td>${cell('rotation',rotation)}</td></tr>`
    }).join('')}</tbody>
  </table>`
+}
+
+function eyeRow(name:string,fields:string[],label:string,numeric:boolean){
+ const path=inputRoots.eyes+name
+ const control=vectorControl(path,numeric?name:label,fields,numeric)
+ if(!numeric&&fields.length>1)return control
+ return `<div class="entry eye-row"><span title="${path}">${numeric?name:label}</span>${control}</div>`
+}
+
+const centerAddress=()=>distanceEnabled?'CenterPitchYawDist':'CenterPitchYaw'
+function gazeFields(){
+ const numeric=numericGroups.has('eyes')
+ const compass=separateEyes?'LeftRightPitchYaw':centerAddress()
+ // The vector addresses set the same gaze in another format, so only numeric input lists them.
+ return state.eyes.filter(([name])=>numeric?name!=='EyesClosedAmount'&&name.startsWith('LeftRight')===separateEyes:name===compass)
+   .map(([name,fields])=>eyeRow(name,fields,t('両目','Both eyes'),numeric)).join('')
+}
+
+function gazeDistanceControl(){
+ const label=t('距離を指定','Set distance')
+ return `<div class="gaze-distance">
+   <label class="row"><input id="gazeDistance" type="checkbox" ${distanceEnabled?'checked':''}>${label}</label>
+   <output for="gazeDistanceBar">${shortVal(gazeMetres)} m</output>
+   <input id="gazeDistanceBar" type="range" min="0.1" max="${Math.max(5,gazeMetres)}" step="0.01" value="${gazeMetres}"
+     aria-label="${label} (m)" ${distanceEnabled?'':'disabled'}>
+ </div>`
+}
+
+function showGazeFields(){
+ const fields=$('#gaze-fields')
+ fields.innerHTML=gazeFields()
+ fields.querySelectorAll<HTMLInputElement>('input[type=range]').forEach(paintRange)
+}
+
+function setGazeDistance(field:HTMLInputElement){
+ if(field.type==='checkbox'){
+   distanceEnabled=field.checked
+   showGazeFields()
+   input('gazeDistance').focus({preventScroll:true})
+ }else{
+   gazeMetres=field.valueAsNumber
+   $('.gaze-distance output').textContent=shortVal(gazeMetres)+' m'
+ }
+ moveVector(inputRoots.eyes+centerAddress(),centerGaze,state.generation)
+}
+
+async function setGazeMode(mode:string){
+ const separate=mode==='each'
+ if(separate===separateEyes||state.paused||!state.config.osc)return
+ await rpc('gazeMode',{value:separate,generation:state.generation})
+ separateEyes=separate
+ if(!$('#gaze-fields'))return
+ press('gazeMode',mode)
+ showGazeFields()
 }
 
 // The dot stays where the eyes look.
@@ -132,17 +198,18 @@ function vectorControl(path:string,label:string,fields:string[],numeric:boolean)
      <input data-path="${path}" data-count="${count}" aria-label="${label}" title="${path}" placeholder="${defaults.join(',')}" value="${esc(raw)}">
      ${btn('vector',send,'',`aria-label="${label} ${send}"`)}</div>`
  }
- const values=parseVector(raw,count)??defaults
+ const gaze=fields[0].endsWith('pitch')
+ const values=gaze?(count===4?eachGaze:centerGaze):parseVector(raw,count)??defaults
  const blink=Math.max(0,Math.min(1,values[0]))
  if(count===1)return `<div class="vector blink">
    <input type="range" data-path="${path}" min="0" max="1" step="0.01" value="${blink}" aria-label="${label}">
    <output>${Math.round(blink*100)}%</output></div>`
  const rotation=path.endsWith('/rotation')
- const gaze=fields[0].endsWith('pitch'),angles=rotation||gaze
+ const angles=rotation||gaze
  const names=fields.map(key=>key.split('_').pop()!)
  const pair=angles?t('左右でヨー、上下でピッチ','Horizontal yaw, vertical pitch'):t('左右で X、上下で Y','Horizontal X, vertical Y')
  const pad=(start:number,size:number,side='')=>{
-   const name=side?label+' '+side:label
+   const name=side||label
    const help=t('クリックで一歩ずつ、ドラッグで連続調整','Click to step, drag to adjust')
    const face=rotation?angleFace(values[0],values[1],values[2])
      :gaze?compassFace(compassDot(...gazePoint(values[start],values[start+1]))):compassFace()
@@ -153,21 +220,38 @@ function vectorControl(path:string,label:string,fields:string[],numeric:boolean)
      const field=name+' '+axis.toUpperCase()
      return `<button type="button" class="ghost component" data-index="${index}" data-step="${step}" value="${values[index]}"
        aria-label="${field}" title="${axisTip(field,values[index])}"><output>${shortVal(values[index])}</output></button>`
-   }).join(', ')
-   return `<div class="drag-pad">${side?`<b>${side}</b>`:''}${compass}
-     <div class="components">${axes}</div></div>`
+   })
+   return `<div class="drag-pad">${gaze?`<b title="${path}">${name}</b>`:''}${compass}
+     <div class="components">${axes.join(', ')}</div>${gaze&&!side?gazeDistanceControl():''}</div>`
  }
  return `<div class="vector drag-vector" data-path="${path}" data-angles="${angles}" ${gaze?'data-gaze':''}>
-   ${count>3?pad(0,count/2,t('左','L'))+pad(count/2,count/2,t('右','R')):pad(0,count)}
+   ${count>3?pad(0,count/2,t('左目','Left eye'))+pad(count/2,count/2,t('右目','Right eye')):pad(0,gaze?2:count)}
  </div>`
 }
 
-function sendVector(b:HTMLButtonElement){
+function rememberGaze(path:string,value:number[]){
+ if(path.startsWith(inputRoots.eyes+'CenterPitchYaw')){
+   centerGaze=value.slice(0,2)
+   distanceEnabled=value.length===3
+   if(distanceEnabled)gazeMetres=value[2]
+ }
+ if(path===inputRoots.eyes+'LeftRightPitchYaw')eachGaze=value
+}
+
+function moveVector(name:string,axes:number[],generation:number){
+ const value=name===inputRoots.eyes+'CenterPitchYawDist'?[...axes,gazeMetres]:axes
+ trackingValues.set(name,value.join(','))
+ rememberGaze(name,value)
+ rpc('direct',{name,value,generation}).catch(fail)
+}
+
+async function sendVector(b:HTMLButtonElement){
  const field=b.closest('.vector')!.querySelector('input')!
  const {path,count}=field.dataset
  const value=parseVector(field.value,Number(count))
  if(!value)throw new Error(t('数値を {0} 個入力してください','Expected {0} numeric value(s)',count!))
- return send('direct',{name:path,value},t('送信しました','Sent'))
+ await send('direct',{name:path,value},t('送信しました','Sent'))
+ rememberGaze(path!,value)
 }
 
 function trackingInput(b:HTMLInputElement){
@@ -197,8 +281,7 @@ function vectorGesture(button:HTMLButtonElement){
      const step=Number(axes[index].dataset.step)*(fine?0.1:1)
      if(!delta)return
      const next=start[index]+delta*step
-     // Eyes turn no further than this, and a distance is never behind them.
-     const limited=!gaze?next:index===2&&start.length===3?Math.max(.1,next):Math.max(-gazeLimit,Math.min(gazeLimit,next))
+     const limited=gaze?Math.max(-gazeLimit,Math.min(gazeLimit,next)):next
      value[index]=+limited.toFixed(4)
    }
    if(button.dataset.index!==undefined)adjust(Number(button.dataset.index),dx)
@@ -217,8 +300,7 @@ function vectorGesture(button:HTMLButtonElement){
      b.title=axisTip(b.getAttribute('aria-label')!,value[i])
      b.querySelector('output')!.textContent=shortVal(value[i])
    })
-   trackingValues.set(path!,value.join(','))
-   rpc('direct',{name:path,value,generation}).catch(fail)
+   moveVector(path!,value,generation)
  }
 }
 

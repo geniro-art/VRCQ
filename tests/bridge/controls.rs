@@ -273,6 +273,50 @@ fn keyboard_holds_release_on_focus_loss() {
 }
 
 #[test]
+fn switching_eye_modes_restores_only_the_selected_gaze_and_keeps_blinking() {
+    let mut r = Rig::new();
+    let both = "/tracking/eye/CenterPitchYawDist";
+    let each = "/tracking/eye/LeftRightPitchYaw";
+    let lids = "/tracking/eye/EyesClosedAmount";
+    let combined = [Float(-11.), Float(20.), Float(1.5)];
+    let separate = [Float(5.), Float(10.), Float(-4.), Float(-15.)];
+    let neutral = [Float(0.), Float(0.), Float(0.), Float(0.)];
+    let mode = |each| json!({"op":"gazeMode","value":each});
+    r.ok(mode(true));
+    assert_eq!(r.state()["gaze"], false);
+    r.ok(json!({"op":"direct","name":lids,"value":[0.25]}));
+    r.expect(lids, &[Float(0.25)]);
+    r.ok(mode(false));
+    // Changing modes with only the eyelids set leaves automatic gaze alone.
+    assert_eq!(r.state()["tx"], 1);
+    r.ok(json!({"op":"direct","name":both,"value":[-11,20,1.5]}));
+    r.expect(both, &combined);
+    r.ok(mode(true));
+    r.expect(each, &neutral);
+    r.ok(json!({"op":"direct","name":each,"value":[5,10,-4,-15]}));
+    r.expect(each, &separate);
+    for (individual, path, args) in [(false, both, &combined[..]), (true, each, &separate[..])] {
+        r.ok(mode(individual));
+        r.expect(path, args);
+        std::thread::sleep(Duration::from_millis(110));
+        r.rt.engine.tick();
+        r.expect(path, args);
+        r.expect(lids, &[Float(0.25)]);
+    }
+    r.ok(json!({"op":"gazeReset"}));
+    r.expect(each, &neutral);
+    r.expect(lids, &[Float(0.)]);
+    r.ok(mode(false));
+    assert_eq!(r.state()["gaze"], false);
+    r.ok(json!({"op":"direct","name":each,"value":[5,10,-4,-15]}));
+    r.expect(each, &separate);
+    r.ok(mode(false));
+    r.expect(both, &[Float(0.), Float(0.), Float(1.)]);
+    r.ok(mode(true));
+    r.expect(each, &separate);
+}
+
+#[test]
 fn a_gaze_stays_set_until_it_is_reset() {
     let mut r = Rig::new();
     let (angles, target, lids) = (

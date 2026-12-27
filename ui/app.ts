@@ -193,6 +193,7 @@ async function act(b:HTMLButtonElement){
  case 'update':return checkUpdate(i==='apply')
  case 'tracking':return toggleTracking(b)
  case 'inputMode':return setInputMode(i,mode,b)
+ case 'gazeMode':return setGazeMode(i)
  case 'connection':return toggleLink()
  case 'useProfile':return selectLink(index,state.config.osc)
  case 'sidePanel':return toggleSidePanel(i)

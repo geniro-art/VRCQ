@@ -58,8 +58,10 @@ Select the four-way arrows in a heading to show round compasses.
 - **Eyes** and **Trackers** move one step per click, or continuously as you drag.
 - The eyes stay where you set them. The ↺ button beside **Eyes** looks straight ahead with open eyes, and about 10 seconds later VRChat moves them by itself again. Pausing or changing avatars does the same.
 - The ↺ button beside **Trackers** clears the values. VRChat drops the trackers about 10 seconds after the last movement. In numeric input, **Axes** has the same button.
-- In **Eyes**, drag a pad to move both eyes, or each eye separately. A nearly straight drag keeps the other axis. Numeric input also lists the vector formats of VRChat.
-- Only the last gaze row you used counts. **Blink** works together with it.
+- Under **Blink**, select **Both** to move both eyes with one compass. The **Set distance** slider starts at 1 m. Drag it to change how far away the target is, or use the arrow keys for 1 cm steps. Clear the checkbox to send only the angles.
+- Select **Each eye** to show two compasses side by side. The left compass moves only the left eye and the right compass moves only the right eye.
+- Once you set a gaze, switching modes restores the last gaze you sent in the selected mode. A mode you haven't used yet starts straight ahead. **Blink** keeps its value across modes.
+- A nearly straight drag keeps the other axis unchanged.
 - The current values are below the compass. Drag a number sideways to change only that axis.
 - Hold `Shift` for one-tenth of the speed.
 
@@ -68,6 +70,8 @@ Point at the rotation compass of a tracker to see X in red, Y in green and Z in 
 ### Type numbers
 
 Select **123** in a heading to switch to number fields. Enter the values separated by commas and select **Send**. Positions are in metres and angles in degrees.
+
+In **Eyes**, both modes accept angles and vectors. Switching modes keeps your draft values. Select **Send** to apply them.
 
 ```callouth Before you move trackers
 The head tracker is the reference that aligns the others. If your body tracking looks wrong afterwards, calibrate again in VRChat.

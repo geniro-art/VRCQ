@@ -204,6 +204,7 @@ function resetAxis(b:HTMLInputElement|HTMLSelectElement){
 }
 
 function avatarInput(b:HTMLInputElement){
+ if(b.id==='gazeDistance'||b.id==='gazeDistanceBar')setGazeDistance(b)
  if(b.dataset.axis)rpc('axis',{name:b.dataset.axis,value:+b.value}).catch(fail)
  if(b.id==='filter'){filter=b.value;showParams()}
  if(b.id==='heightBar'){

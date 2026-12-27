@@ -107,9 +107,12 @@ const phrases={
  'None':['없음','无','Ninguno','Nenhum'],
  'Default':['기본값','默认','Predeterminado','Padrão'],
  'Restore initial value':['불러왔을 때 값으로 되돌리기','恢复加载时的值','Restaurar valor inicial','Restaurar valor inicial'],
+ 'Both':['양쪽','双眼','Ambos','Ambos'],
  'Both eyes':['양쪽 눈','双眼','Ambos ojos','Ambos os olhos'],
- 'Both eyes & distance':['양쪽 눈과 거리','双眼与距离','Ambos ojos y distancia','Ambos os olhos e distância'],
- 'Each eye':['좌우 따로','左右分别','Cada ojo','Cada olho'],
+ 'Set distance':['거리 지정','指定距离','Fijar distancia','Definir distância'],
+ 'Each eye':['한쪽씩','单眼','Cada ojo','Cada olho'],
+ 'Left eye':['왼쪽 눈','左眼','Ojo izquierdo','Olho esquerdo'],
+ 'Right eye':['오른쪽 눈','右眼','Ojo derecho','Olho direito'],
  'Restore default':['기본값으로 되돌리기','恢复默认值','Restaurar valor predeterminado','Restaurar padrão'],
  'Reload requested':['다시 불러오기를 요청했습니다','已请求重新加载','Recarga solicitada','Recarga solicitada'],
  'Remove this registration?':['이 등록을 삭제할까요?','要删除此注册项吗？','¿Eliminar este registro?','Remover este registro?'],
@@ -354,8 +357,6 @@ const phrases={
  'Horizontal yaw, vertical pitch':['좌우로 요, 상하로 피치','左右为偏航，上下为俯仰','Horizontal: guiñada; vertical: cabeceo','Horizontal: guinada; vertical: inclinação'],
  'Horizontal X, vertical Y':['좌우로 X, 상하로 Y','左右为 X，上下为 Y','Horizontal: X; vertical: Y','Horizontal: X; vertical: Y'],
  'Click to step, drag to adjust':['클릭으로 한 단계씩, 드래그로 연속 조정','点击逐步调整，拖动连续调整','Haz clic para avanzar un paso o arrastra para ajustar','Clique para avançar um passo ou arraste para ajustar'],
- 'L':['좌','左','I','E'],
- 'R':['우','右','D','D'],
  'Expected {0} numeric value(s)':['숫자를 {0}개 입력하세요','请输入 {0} 个数值','Introduce {0} valores numéricos','Digite {0} valores numéricos'],
 
  // Connections and launch profiles

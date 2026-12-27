@@ -175,7 +175,7 @@ impl Engine {
                 self.panel_button(n, flag()?)?;
             }
             "axis" => self.panel_axis(name()?, value)?,
-            "direct"
+            "direct" | "gazeMode"
                 if v.get("generation").is_some()
                     && v["generation"].as_u64() != Some(self.generation) =>
             {
@@ -188,6 +188,7 @@ impl Engine {
                 name()?,
                 wire::direct(name()?, value.as_array().ok_or("Expected arguments")?)?,
             )?,
+            "gazeMode" => self.switch_gaze(flag()?)?,
             "gazeReset" => self.reset_gaze(),
             "typing" => {
                 self.take_over("/chatbox/typing");

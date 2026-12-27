@@ -547,10 +547,10 @@ main:has(.input-pad)>*{width:min(100%,1000px)}
   background:var(--ink);color:var(--page);font:12px/1.5 Consolas,monospace
 }
 .input-fields .eye-row{grid-template-columns:minmax(0,1fr)}
-.input-fields input{min-width:0;width:100%}
+.input-fields input:not([type=checkbox]){min-width:0;width:100%}
 .input-fields input[type=range]{height:19px}
 .input-fields input[data-path]:not([type=range]){padding:2px 4px;font:12px Consolas,monospace}
-.input-fields .vector input:not([type=range]){height:30px}
+.input-fields .vector input[data-count]{height:30px}
 .input-fields button{padding:2px 6px;min-height:30px;font-size:12px}
 .input-fields .axis-row :is(input[type=number],button){height:23px;min-height:0;padding-block:1px}
 .compass-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-top:1px solid var(--divider)}
@@ -581,18 +581,34 @@ main:has(.input-pad)>*{width:min(100%,1000px)}
 .angular:is(:enabled:hover,:focus-visible,.down) line{stroke:currentColor}
 .angular:is(:enabled:hover,:focus-visible,.down) g circle{fill:currentColor}
 .angular:is(:enabled:hover,:focus-visible,.down) text{fill:#122035}
-#input-eyes{--compass-size:clamp(60px,(100vh - 260px)/4,104px)}
-#input-eyes:has(.drag-vector){grid-template-rows:auto}
+#input-eyes{--compass-size:clamp(80px,24vh,164px);grid-template-rows:auto auto 1fr}
+#input-eyes>.eye-row{min-height:64px}
+.gaze-mode{display:flex;align-items:center;justify-content:space-between;padding:5px 9px;border-top:1px solid var(--divider);container-type:inline-size}
+.gaze-mode .choices{display:flex;gap:2px;border-radius:var(--compact-radius);background:var(--hover-bg)}
+.gaze-mode .choices button{min-height:26px;min-width:42px;border-radius:var(--compact-radius);padding:2px 6px;font-size:12px}
+.gaze-mode button[aria-pressed=true]{background:var(--pressed-bg)}
+@container (max-width:165px){
+  .gaze-mode>span{display:none}
+  .gaze-mode .choices{display:grid;grid-template-columns:1fr 1fr;width:100%}
+  .gaze-mode .choices button{padding-inline:2px}
+}
+#gaze-fields{display:grid;grid-template-columns:minmax(0,1fr);grid-auto-rows:1fr}
 .blink output{flex:none;min-width:3em;text-align:right}
 .trackers{table-layout:fixed;border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
 .trackers thead th{font-size:12px;color:var(--muted);height:18px;padding:0}
 .trackers th:first-child{width:42px}
 .trackers td{padding:1px 9px 1px 0}
 .trackers td:has(.drag-vector){padding:0 2px}
-.input-fields .eye-row:has(.drag-vector){padding-block:0;row-gap:0;text-align:center}
-.input-fields .drag-vector{grid-template-columns:minmax(0,1fr);grid-auto-columns:minmax(0,1fr);grid-auto-flow:column}
-.drag-pad{position:relative;display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;container-type:inline-size}
-.drag-pad b{position:absolute;left:0;top:0;font-size:11px;color:var(--muted)}
+.input-fields .drag-vector{grid-template-columns:minmax(0,1fr);row-gap:0}
+.drag-pad{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;container-type:inline-size}
+#gaze-fields>.drag-vector{grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+#gaze-fields .drag-pad{padding-inline:4px;text-align:center;gap:6px}
+#gaze-fields .drag-pad:not(:only-child) b{display:flex;align-items:end;min-height:2lh}
+.gaze-distance{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 6px;width:100%;padding:10px 5px 0;text-align:left}
+.gaze-distance label{gap:6px;flex-wrap:nowrap;cursor:pointer}
+.gaze-distance output{font-variant-numeric:tabular-nums;white-space:nowrap}
+.gaze-distance:has(:disabled) output{color:var(--muted)}
+#gazeDistanceBar{grid-column:1/-1}
 .drag-pad .orbit{width:min(100%,var(--compass-size))}
 .components{
   display:flex;white-space:pre;max-width:100%;padding-inline:3px;
@@ -680,6 +696,7 @@ main:has(#expressions){scrollbar-gutter:stable}
   .input-modes button{width:26px;font-size:12px}
   main .input-modes button.reset{width:18px}
   .input-modes{gap:1px}
+  .gaze-mode{padding-inline:5px;font-size:12px}
   .input-fields .entry{padding-inline:5px;column-gap:3px}
   .input-fields .entry>span{font-size:12px}
   .input-fields .vector{column-gap:3px}

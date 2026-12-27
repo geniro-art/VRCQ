@@ -6,31 +6,34 @@ const EYE: &str = "/tracking/eye/";
 const LIDS: &str = "/tracking/eye/EyesClosedAmount";
 const REPEAT: Duration = Duration::from_millis(100);
 
+type EyeValue = (String, Vec<Arg>);
+
+fn per_eye(path: &str) -> bool {
+    path.starts_with("/tracking/eye/LeftRight")
+}
+
 /// VRChat reads one gaze address at a time, and times the eyelids separately.
 #[derive(Default)]
 pub(super) struct Gaze {
-    look: Option<(String, Vec<Arg>)>,
-    lids: Option<(String, Vec<Arg>)>,
+    look: Option<EyeValue>,
+    // Only the last value actually sent in the other mode, never a draft.
+    other: Option<EyeValue>,
+    lids: Option<EyeValue>,
     sent: Option<Instant>,
 }
 
 impl Gaze {
-    fn slot(&mut self, path: &str) -> Option<&mut Option<(String, Vec<Arg>)>> {
-        match path {
-            LIDS => Some(&mut self.lids),
-            _ if path.starts_with(EYE) => Some(&mut self.look),
-            _ => None,
-        }
-    }
-
     pub(super) fn held(&self) -> bool {
         self.look.is_some() || self.lids.is_some()
     }
 
     /// Another sender, such as an MCP client, now sets this value.
     pub(super) fn yield_to(&mut self, path: &str) {
-        if let Some(slot) = self.slot(path) {
-            *slot = None;
+        if path == LIDS {
+            self.lids = None;
+        } else if path.starts_with(EYE) {
+            self.look = None;
+            self.other = None;
         }
     }
 }
@@ -52,11 +55,39 @@ fn neutral(path: &str) -> Vec<Arg> {
 impl Engine {
     pub(super) fn send_direct(&mut self, path: &str, args: Vec<Arg>) -> Res<()> {
         self.send(path, args.clone())?;
-        if let Some(slot) = self.gaze.slot(path) {
-            *slot = Some((path.to_owned(), args));
-            self.gaze.sent = Some(Instant::now());
+        let gaze = &mut self.gaze;
+        if path == LIDS {
+            gaze.lids = Some((path.to_owned(), args));
+        } else if path.starts_with(EYE) {
+            if let Some(previous) = gaze.look.replace((path.to_owned(), args))
+                && per_eye(&previous.0) != per_eye(path)
+            {
+                gaze.other = Some(previous);
+            }
+        } else {
+            return Ok(());
         }
+        gaze.sent = Some(Instant::now());
         Ok(())
+    }
+
+    pub(super) fn switch_gaze(&mut self, separate: bool) -> Res<()> {
+        // Selecting controls alone must not take over automatic gaze.
+        let Some((active, _)) = &self.gaze.look else {
+            return Ok(());
+        };
+        if per_eye(active) == separate {
+            return Ok(());
+        }
+        if let Some((path, args)) = self.gaze.other.clone() {
+            return self.send_direct(&path, args);
+        }
+        let path = if separate {
+            "/tracking/eye/LeftRightPitchYaw"
+        } else {
+            "/tracking/eye/CenterPitchYawDist"
+        };
+        self.send_direct(path, neutral(path))
     }
 
     // The monitor and its counter only show changes, not each repetition.
