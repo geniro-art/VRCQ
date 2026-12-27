@@ -294,7 +294,7 @@ fn camera_flight_can_restart_before_vrchat_confirms_the_stop() {
 }
 
 #[test]
-fn stream_output_defaults_on_and_syncs_only_once_per_connection() {
+fn stream_output_defaults_on_and_never_overrides_the_game_later() {
     const PATH: &str = "/usercamera/Streaming";
     let mut r = Rig::new();
     let port = r.peer.local_addr().unwrap().port();
@@ -321,13 +321,11 @@ fn stream_output_defaults_on_and_syncs_only_once_per_connection() {
     r.expect(PATH, &[Bool(false)]);
     assert!(!Config::load(&r.path.0).unwrap().stream_output);
     r.rt.engine.disconnected();
+    // Turned on in the game. Losing the connection for a moment keeps it.
     discover(&mut r, true, AV);
-    r.expect(PATH, &[Bool(false)]);
-    r.rt.engine.disconnected();
-    discover(&mut r, false, AV);
-    assert_eq!(r.state()["tx"], 3);
+    assert_eq!(r.state()["tx"], 2);
     r.rt.engine.disconnected();
     r.ok(json!({"op":"streamOutput","value":true}));
-    assert_eq!(r.state()["tx"], 3);
+    assert_eq!(r.state()["tx"], 2);
     assert!(Config::load(&r.path.0).unwrap().stream_output);
 }

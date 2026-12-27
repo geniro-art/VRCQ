@@ -27,6 +27,9 @@ impl Engine {
         };
         json!({
             "config":self.config,"avatar":self.avatar,"active":self.active,
+            "initial":self.active.iter().map(|a| {
+                a.control.address.strip_prefix(PREFIX).and_then(|p| self.initial.get(p))
+            }).collect::<Vec<_>>(),
             "timeline":self.studio.status(),
             "disabledProfiles":self.disabled,
             "cameraOpen":self.camera_open,
@@ -56,7 +59,7 @@ impl Engine {
                 "min":height("/avatar/eyeheightmin"),
                 "max":height("/avatar/eyeheightmax")
             },
-            "eyes":wire::EYES,"trackers":wire::TRACKERS
+            "eyes":wire::EYES,"gaze":self.gaze.held(),"trackers":wire::TRACKERS
         })
     }
 }

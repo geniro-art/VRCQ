@@ -106,6 +106,7 @@ const phrases={
  'Off':['끄기','关闭','Desactivado','Desativado'],
  'None':['없음','无','Ninguno','Nenhum'],
  'Default':['기본값','默认','Predeterminado','Padrão'],
+ 'Restore initial value':['불러왔을 때 값으로 되돌리기','恢复加载时的值','Restaurar valor inicial','Restaurar valor inicial'],
  'Restore default':['기본값으로 되돌리기','恢复默认值','Restaurar valor predeterminado','Restaurar padrão'],
  'Reload requested':['다시 불러오기를 요청했습니다','已请求重新加载','Recarga solicitada','Recarga solicitada'],
  'Remove this registration?':['이 등록을 삭제할까요?','要删除此注册项吗？','¿Eliminar este registro?','Remover este registro?'],

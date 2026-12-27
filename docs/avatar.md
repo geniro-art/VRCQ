@@ -32,11 +32,11 @@ Use the slider or the number to set your eye height in metres. The button at the
 ## Chat
 
 1. Type a message of up to 144 characters.
-2. Select **Send now** to show it to people around you.
+2. Select **Send now** or press `Ctrl` + `Enter` to show it to people around you.
 
 **Send draft** opens VRChat's own text box with the message filled in, so you can check it in the game before sending.
 
-- While **Sync typing** is on, others see that you are typing. It stops two seconds after your last key. The text itself is not sent until you press a send button.
+- While **Sync typing** is on, others see that you are typing. It stops two seconds after your last key. The text itself is not sent until you send it.
 - **Sound** plays the notification sound with your message.
 - Leave at least 1.5 seconds between messages.
 
@@ -56,6 +56,9 @@ Select the four-way arrows in a heading to show round compasses.
 
 - **Axes** move in the direction you press. The farther from the center, the stronger. They stop when you let go.
 - **Eyes** and **Trackers** move one step per click, or continuously as you drag.
+- The eyes stay where you set them. The ↺ button beside **Eyes** looks straight ahead with open eyes, and about 10 seconds later VRChat moves them by itself again. Pausing or changing avatars does the same.
+- The ↺ button beside **Trackers** clears the values. VRChat drops the trackers about 10 seconds after the last movement. In numeric input, **Axes** has the same button.
+- Only the last gaze row you used counts. **Blink** works together with it.
 - The current values are below the compass. Drag a number sideways to change only that axis.
 - Hold `Shift` for one-tenth of the speed.
 

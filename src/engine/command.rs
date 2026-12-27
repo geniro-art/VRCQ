@@ -184,10 +184,11 @@ impl Engine {
             "direct" if self.switched_off(name()?) => {
                 return Err("This profile is off".into());
             }
-            "direct" => self.send(
+            "direct" => self.send_direct(
                 name()?,
                 wire::direct(name()?, value.as_array().ok_or("Expected arguments")?)?,
             )?,
+            "gazeReset" => self.reset_gaze(),
             "typing" => {
                 self.take_over("/chatbox/typing");
                 self.set_held(

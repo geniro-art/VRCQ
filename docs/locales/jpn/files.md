@@ -8,7 +8,6 @@ VRCQ のデータは、Windows ユーザーごとに `%LOCALAPPDATA%\VRCQ` に�
 | `mcp.token` | MCP の合い言葉 | 次に MCP をオンにすると作り直します |
 | `cloud.sqlite3` | 暗号化した VRChat のセッション | 連携が切れます |
 | `Exports` | 書き出した `.vrcq.json` | 書き出したファイルがなくなります |
-| `Animations` | MCP で作ったモーションのデータ | 書き出したファイルがなくなります |
 | `Avatars`、`Expressions` | 以前の形式のアバター情報 | 古いアバターで操作が出なくなることがあります |
 | `Windows` | 追加で開いたウィンドウの設定 | 追加ウィンドウが初期設定に戻ります |
 | `View` | WebView2 の作業用データ | 自動で作り直します |

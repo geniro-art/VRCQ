@@ -129,7 +129,7 @@ These take `{"value":true}` or `{"value":false}`:
 
 Each one starts with `vrc_camera_`. Dolly playback uses `vrc_dolly_play` and `vrc_dolly_play_delayed`.
 
-## Shot plans and motions
+## Shot plans
 
 | Tool | Action |
 | --- | --- |
@@ -141,7 +141,6 @@ Each one starts with `vrc_camera_`. Dolly playback uses `vrc_dolly_play` and `vr
 | `timeline_schedule` | Runs it once at `start_at` |
 | `timeline_status` | Returns the state, elapsed time and errors |
 | `timeline_stop` | Cancels a scheduled or running shot |
-| `animation_create` | Writes [motion data](animation.md) for Unity |
 
 See [Shot plan JSON](Studio.md) for the format.
 

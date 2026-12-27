@@ -176,6 +176,7 @@ impl Engine {
             Action::Vector(path, fields) => {
                 let values: Vec<_> = fields.iter().map(|k| args[*k].clone()).collect();
                 self.send(path, wire::direct(path, &values)?)?;
+                self.gaze.yield_to(path);
             }
             Action::Chat(immediate) => {
                 self.dispatch(&json!({"op":"chat", "immediate":immediate,

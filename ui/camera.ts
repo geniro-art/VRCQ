@@ -11,6 +11,8 @@ function cameraSignature(){
  return [Object.keys(state.camera||{}),state.cameraOpen,s.id,s.phase,s.busy,s.recording,s.photo_seconds!=null]
 }
 
+/** Two decimals, like the slider steps, leave room for the slider. */
+const lensValue=(v:unknown)=>typeof v==='number'?String(+v.toFixed(2)):'—'
 type CameraLabel = [key:string, ja:string, en:Phrase]
 function cameraControls(keys:CameraLabel[]){
  const locked=cameraOffline()||shooting()
@@ -34,7 +36,8 @@ function cameraControls(keys:CameraLabel[]){
      const {minimum,maximum,type}=c.schema
      ranges+=`<div class="setting lens-row" ${title}><h3 class="grow">${label}</h3>
        <input type="range" data-lens="${key}" aria-label="${esc(label)}" ${locked?'disabled':''} min="${minimum}" max="${maximum}" step="${type==='integer'?1:0.01}" value="${c.value??minimum}">
-       <output class="num">${shortVal(c.value)}</output></div>`
+       <output class="num">${lensValue(c.value)}</output>${
+       resetButton('camera:reset',label,t('初期値に戻す','Restore default'),`data-key="${key}"`)}</div>`
    }
  }
  return mode+(buttons?`<div class="setting camera-buttons">${buttons}</div>`:'')+
@@ -121,9 +124,9 @@ function photoPanel(){
  }
  return `<div class="photo-controls">
    ${cameraBtn('photo',icon(counting?'cross':'camera',20)+label,counting?'danger':'primary',!counting&&(lock||!controls?.Capture),'data-key="Capture"')}
-   <label for="photoDelay">${timer}<input type="range" id="photoDelay" aria-label="${timer}" min="0" max="10" step="1" value="${photoDelay}" ${lock||counting||!controls?.Capture?'disabled':''}>
+   <div class="photo-delay"><label for="photoDelay">${timer}<input type="range" id="photoDelay" aria-label="${timer}" min="0" max="10" step="1" value="${photoDelay}" ${lock||counting||!controls?.Capture?'disabled':''}>
      <output for="photoDelay">${photoTime(photoDelay)}</output>
-   </label>
+   </label>${resetButton('camera:resetDelay',timer,t('リセット','Reset'))}</div>
  </div>`
 }
 function cameraFooter(){
@@ -181,8 +184,16 @@ function dollyPanel(){
 function paintCamera(){
  paintTake()
  paintPreview()
+ const locked=cameraOffline()||shooting()
+ document.querySelectorAll<HTMLButtonElement>('.lens-row .reset').forEach(b=>{
+   const c=state.camera?.[b.dataset.key!]
+   b.disabled=locked||atTarget(c?.value,c?.default)
+ })
  const timer=$('.photo-controls output')
- if(timer)timer.textContent=photoTime(state.timeline.photo_seconds??photoDelay)
+ if(timer){
+   timer.textContent=photoTime(state.timeline.photo_seconds??photoDelay)
+   $<HTMLButtonElement>('.photo-controls .reset').disabled=input('photoDelay').disabled||!photoDelay
+ }
  for(const el of document.querySelectorAll<HTMLInputElement|HTMLButtonElement>('[data-lens]')){
    const value=state.camera?.[el.dataset.lens!]?.value
    if(el instanceof HTMLButtonElement){
@@ -193,7 +204,7 @@ function paintCamera(){
          :t('環境を隠してグリーンバックを表示','Hide the environment and show the green screen')
      }
    }else if(el!==document.activeElement){
-     el.nextElementSibling!.textContent=shortVal(value)
+     el.nextElementSibling!.textContent=lensValue(value)
      if(value!=null)el.value=String(value)
    }
  }
@@ -270,6 +281,16 @@ async function cameraAction(action:string,b:HTMLButtonElement){
    return setStreamOutput(!streamOutput())
  case 'startStream':return setCameraMode(2,true)
  case 'toggle':return toggleCameraValue(b.dataset.lens!)
+ case 'resetDelay':{
+   const slider=input('photoDelay')
+   slider.value='0'
+   return slider.dispatchEvent(new Event('input',{bubbles:true}))
+ }
+ case 'reset':{
+   const key=b.dataset.key!,c=controls[key]
+   if(c?.default==null)return
+   return optimistic('camera',key,c.default,'camera',{name:c.tool,args:{value:c.default}})
+ }
  case 'load':return $('#shotFile').click()
  case 'review':{
    const pre=$('#shotPlan pre')

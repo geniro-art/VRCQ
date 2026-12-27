@@ -29,7 +29,7 @@ You can also select **Import** under **Settings → Advanced → Manual registra
 | Hold | Active while you hold the button |
 | ON / OFF | Switches each time you press it |
 | Press | Acts once |
-| Slider | Sends the value you choose |
+| Slider | Sends the value you choose. ↺ returns it to its value when the avatar loaded |
 
 The assigned key or mouse button is shown beside each control. To use it, you must first [allow keys](keys.md).
 

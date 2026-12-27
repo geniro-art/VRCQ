@@ -21,6 +21,9 @@ impl Engine {
     }
 
     pub(super) fn attach(&mut self, id: u16, s: UdpSocket) -> Res<()> {
+        if self.source != id {
+            self.stream_initialized = false; // Another VRChat.
+        }
         self.source = id;
         self.target = LaunchProfile::ports(id).0;
         self.receive = s.local_addr().map_err(|e| e.to_string())?.port();
@@ -132,6 +135,10 @@ impl Engine {
             if value.is_null() {
                 return false;
             }
+            // An echo of a value sent from here is not the initial one.
+            if value.is_number() && !self.params.contains_key(p) {
+                self.initial.insert(p.into(), value.clone());
+            }
             self.params.insert(p.into(), value.clone());
             let gate = p == "VRMode"
                 || self.gates.contains(p)
@@ -175,6 +182,7 @@ impl Engine {
         self.query_avatar_known = false;
         self.release(false);
         self.params.clear();
+        self.initial.clear();
         self.observed.clear();
         self.access = Access::default();
         self.avatar = if avatar_id(id) {
@@ -205,7 +213,6 @@ impl Engine {
             self.target = port;
             self.camera_open = false;
             self.requested_camera_mode = None;
-            self.stream_initialized = false;
         }
         self.online = true;
         self.discovery_error.clear();
@@ -258,6 +265,11 @@ impl Engine {
             .filter(|(k, v)| param(k) && (v.is_boolean() || v.is_number()))
             .take(2048)
             .collect();
+        for (k, v) in &self.observed {
+            if v.is_number() && !self.params.contains_key(k) {
+                self.initial.entry(k.clone()).or_insert_with(|| v.clone());
+            }
+        }
         // Releasing a held control can produce a final local echo. Remove
         // obsolete echoes after releasing, before presenting the new tree.
         if manifest_changed {
@@ -286,7 +298,6 @@ impl Engine {
         self.online = false;
         self.camera_open = false;
         self.requested_camera_mode = None;
-        self.stream_initialized = false;
         self.last_rx = None;
         self.change_avatar("");
         self.target = LaunchProfile::ports(self.source).0;

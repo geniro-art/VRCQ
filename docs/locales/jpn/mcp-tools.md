@@ -129,7 +129,7 @@ VRChat が OSCQuery で許可している項目だけが現れます。**送信�
 
 どれも前に `vrc_camera_` が付きます。ドリーの再生には `vrc_dolly_play` と `vrc_dolly_play_delayed` を使います。
 
-## 撮影計画とモーション
+## 撮影計画
 
 | ツール | 動き |
 | --- | --- |
@@ -141,7 +141,6 @@ VRChat が OSCQuery で許可している項目だけが現れます。**送信�
 | `timeline_schedule` | `start_at` の時刻に 1 回だけ実行します |
 | `timeline_status` | 状態、経過時間、エラーを返します |
 | `timeline_stop` | 予約や実行を止めます |
-| `animation_create` | Unity で使う[モーションのデータ](animation.md)を書き出します |
 
 書き方は [撮影計画の JSON](Studio.md)にあります。
 

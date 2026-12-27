@@ -90,28 +90,5 @@ impl Tools {
             "Read the current plan, clock and playback status. VRChat does not report the saved video.",
             json!({}),
         );
-        let keys = list(
-            2,
-            256,
-            object(json!({"at_ms":ms,"value":{"type":"number","minimum":-1,"maximum":100}})),
-        );
-        let curves = list(
-            1,
-            96,
-            object(json!({
-                "property":{"type":"string","minLength":1,"maxLength":128,"description":"Exact Unity humanoid muscle or blend shape name."},
-                "path":{"type":"string","maxLength":256,"default":"","description":"Relative renderer path for blend shapes. Empty for muscles."},
-                "keys":keys
-            })),
-        );
-        register(
-            "animation_create",
-            "Export a Unity animation recipe under VRCQ/Animations. Import via Unity Geniro/VRCQ. No uploads or live changes.",
-            json!({
-                "name":{"type":"string","minLength":1,"maxLength":40,"description":"ASCII letters, digits and underscores."},
-                "kind":{"type":"string","enum":["muscle","blendshape"],"maxLength":10},
-                "curves":curves
-            }),
-        );
     }
 }

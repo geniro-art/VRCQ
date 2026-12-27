@@ -1,7 +1,7 @@
 // Each column keeps its own input mode and drafts across tab changes.
 const numericGroups=new Set<string>()
 const trackingValues=new Map<string,string>()
-let trackingOpen=false
+let trackingOpen=false,gazeHeld=false
 
 function trackingControls(){
  const groups=[['axes',t('軸','Axes')],['eyes',t('目線','Eyes')],['trackers',t('トラッカー','Trackers')]]
@@ -14,6 +14,7 @@ function trackingControls(){
      <div class="input-heading">
        <h3 id="heading-${id}">${label}</h3>
        <div class="input-modes">
+         ${resetButton('inputReset:'+id,label,t('リセット','Reset'),id==='axes'&&!numericGroups.has(id)?'hidden':'')}
          ${mode('drag',icon('compass',16),t('コンパス操作','Compass controls'))}
          ${mode('number','123',t('数値入力','Numeric input'))}
        </div>
@@ -37,10 +38,43 @@ function setInputMode(id:string,mode:string,b:HTMLButtonElement){
  releaseCompass()
  if(mode==='number')numericGroups.add(id)
  else numericGroups.delete(id)
- b.parentElement!.querySelectorAll('button').forEach(el=>el.setAttribute('aria-pressed',String(el===b)))
+ b.parentElement!.querySelectorAll('[aria-pressed]').forEach(el=>el.setAttribute('aria-pressed',String(el===b)))
+ showFields(id)
+ paintInputResets()
+}
+function showFields(id:string){
  const fields=$('#input-'+id)
  fields.innerHTML=trackingFields(id)
  fields.querySelectorAll<HTMLInputElement>('input[type=range]').forEach(paintRange)
+}
+
+// Eye values stay set until this, a pause, or an avatar change. Show the
+// neutral values as soon as they no longer apply.
+const inputRoots:Record<string,string>={axes:'/input/',eyes:'/tracking/eye/',trackers:'/tracking/trackers/'}
+const setInputs=(id:string)=>[...trackingValues.keys()].filter(path=>path.startsWith(inputRoots[id]))
+function paintInputResets(){
+ if(gazeHeld&&!state.gaze&&!$('#input-eyes .down'))clearInputs('eyes')
+ gazeHeld=state.gaze
+ for(const id of Object.keys(inputRoots)){
+   const b=$<HTMLButtonElement>(`[data-action="inputReset:${id}"]`)
+   // The compass axes return to the center by themselves.
+   b.hidden=id==='axes'&&!numericGroups.has(id)
+   b.disabled=state.paused||!state.config.osc||!setInputs(id).length&&!(id==='eyes'&&gazeHeld)
+ }
+}
+function clearInputs(id:string){
+ setInputs(id).forEach(path=>trackingValues.delete(path))
+ showFields(id)
+}
+// A tracker at zero would pull the body to the floor, so only the eyes get a
+// neutral value. VRChat drops a tracker ten seconds after its last message.
+async function resetInputs(id:string){
+ releaseCompass()
+ clearInputs(id)
+ if(id==='eyes'){
+   gazeHeld=false
+   await send('gazeReset')
+ }
 }
 
 function trackingFields(id:string){

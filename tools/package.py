@@ -32,10 +32,7 @@ GUIDE = BUILD / "docs/index.html"
 SETUP = BUILD / "setup"
 MSIX = BUILD / "msix"
 EXE = CARGO / notices.TARGET / "release/vrcq.exe"
-DESKTOP_FILES = (
-    "examples/Studio/bow.json",
-    "examples/Studio/portrait.json",
-)
+DESKTOP_FILES = ("examples/Studio/portrait.json",)
 EMOTES = ("VRCQ Emotes.prefab", "VRCQ Emotes.vrcq.json")
 
 

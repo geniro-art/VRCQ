@@ -263,3 +263,46 @@ fn keyboard_holds_release_on_focus_loss() {
         r.expect(path, &[Bool(false)]);
     }
 }
+
+#[test]
+fn a_gaze_stays_set_until_it_is_reset() {
+    let mut r = Rig::new();
+    let (angles, target, lids) = (
+        "/tracking/eye/CenterPitchYaw",
+        "/tracking/eye/CenterVecFull",
+        "/tracking/eye/EyesClosedAmount",
+    );
+    let wait = || std::thread::sleep(Duration::from_millis(110));
+    assert_eq!(r.state()["gaze"], false);
+    r.ok(json!({"op":"direct","name":angles,"value":[5,10]}));
+    r.expect(angles, &[Float(5.), Float(10.)]);
+    // VRChat reads one gaze address at a time. The eyelids are separate.
+    r.ok(json!({"op":"direct","name":target,"value":[1,2,3]}));
+    r.expect(target, &[Float(1.), Float(2.), Float(3.)]);
+    r.ok(json!({"op":"direct","name":lids,"value":[0.5]}));
+    r.expect(lids, &[Float(0.5)]);
+    let tx = r.state()["tx"].clone();
+    for _ in 0..2 {
+        wait();
+        r.rt.engine.tick();
+        r.expect(target, &[Float(1.), Float(2.), Float(3.)]);
+        r.expect(lids, &[Float(0.5)]);
+    }
+    assert_eq!(r.state()["tx"], tx);
+    assert_eq!(r.state()["gaze"], true);
+    // Leaving the window for the game keeps it.
+    r.ok(json!({"op":"blur"}));
+    assert_eq!(r.state()["gaze"], true);
+    r.ok(json!({"op":"gazeReset"}));
+    r.expect(target, &[Float(0.), Float(0.), Float(1.)]);
+    r.expect(lids, &[Float(0.)]);
+    assert_eq!(r.state()["gaze"], false);
+    wait();
+    r.rt.engine.tick();
+    // Nothing repeats after a reset: the next message is the new one.
+    r.ok(json!({"op":"direct","name":angles,"value":[1,2]}));
+    r.expect(angles, &[Float(1.), Float(2.)]);
+    r.ok(json!({"op":"pause","value":true}));
+    r.expect(angles, &[Float(0.), Float(0.)]);
+    assert_eq!(r.state()["gaze"], false);
+}

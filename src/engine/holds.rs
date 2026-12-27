@@ -58,6 +58,7 @@ impl Engine {
             self.stop_flight();
             self.close_menu();
             self.stop_studio();
+            self.reset_gaze();
         }
         self.stop_step();
         let paths: Vec<_> = if physical_only {

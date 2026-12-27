@@ -20,7 +20,3 @@ document:
         title: Shot plan JSON
         url: Studio.md
         icon: icons/Studio.svg
-    - document:
-        title: New motions
-        url: animation.md
-        icon: icons/animation.svg

@@ -86,8 +86,24 @@ function card({source,control:c,bindings,armed}:ActiveControl,i:number,hideName:
  const hold=c.kind==='hold'
  const action=hold||c.kind==='toggle'
    ? btn(hold?'':`toggle:${i}`,'','',`id="key${i}" ${disabled} ${hold?`data-hold="touch:${i}"`:''}`)
-   : `<input type="range" aria-label="${esc(c.label)}" min="${c.min}" max="${c.max}" step="${c.kind==='int'?1:'any'}" data-slider="${i}" ${disabled}><b class="num" id="value${i}"></b>`
+   : `<input type="range" aria-label="${esc(c.label)}" min="${c.min}" max="${c.max}" step="${c.kind==='int'?1:'any'}" data-slider="${i}" ${disabled}><b class="num" id="value${i}"></b>${
+     resetButton('controlReset:'+i,c.label,initialLabel())}`
  return row(label,shortcutHint(c.key),action,`id="control${i}"`)
+}
+const initialLabel=()=>t('読み込み時の値に戻す','Restore initial value')
+function resetButton(action:string,label:string,title:string,extra=''){
+ return btn(action,icon('reset',15),'ghost reset',`title="${title}" aria-label="${esc(label)} · ${title}" disabled ${extra}`)
+}
+/** Nothing to do without a known target, or when the value is already there. */
+const atTarget=(value:unknown,target?:number|null)=>target==null||typeof value==='number'&&Math.abs(value-target)<1e-4
+function resetControl(i:number){
+ const c=state.active[i]?.control,target=state.initial[i]
+ if(!c||target==null)return
+ const value=Math.max(c.min,Math.min(c.max,target)),slider=$('#control'+i).querySelector('input')!
+ slider.value=String(value)
+ paintRange(slider)
+ $('#value'+i).textContent=shortVal(value)
+ return send('touch',{index:i,value,generation:state.generation})
 }
 function modifierOn(bindings:NonNullable<ActiveControl['bindings']>,value:Scalar){
  return value===bindings.modifier.value||bindings.pulses.some(p=>p.modified!=null&&p.modified===value)
@@ -124,6 +140,7 @@ function paintControls(){
     $('#value'+i).textContent=shortVal(val)
     const slider=el.querySelector('input')!
     if(slider!==document.activeElement)slider.value=String(val??c.min)
+    if(atTarget(val,state.initial[i]))el.querySelector<HTMLButtonElement>('.reset')!.disabled=true
   }
  })
 }

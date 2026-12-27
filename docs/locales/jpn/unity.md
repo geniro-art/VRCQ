@@ -54,9 +54,8 @@ NDMF の **Apply on Build** はオンのままにします。
 
 まばたき、リップシンク、既存のアニメーションが使っているキーは、壊さないように自動で外します。同期ビットが足りないときは、選ぶ数を減らしてください。
 
-## そのほかのメニュー
+## ギミックを作る人向け
 
-- **Geniro → VRCQ → Sync manual controls on selected avatar** は、手で書いた設定だけを更新します。アップロード済みのアバターを選んで使います。
-- **Geniro → VRCQ → Import animation on selected avatar** は、[MCP で作ったモーション](animation.md)を取り込みます。
+手で書いた操作を、アップロードし直さずに試せます。**VRCQ Manifest** のインスペクターにある **Sync to VRCQ on this PC** を押してください。アバターは一度アップロードしておく必要があります。
 
 パッケージの仕様は、[VRCQ for Unity のリポジトリ](https://github.com/geniro-art/vrcq-for-unity)にあります。

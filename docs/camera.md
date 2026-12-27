@@ -42,6 +42,8 @@ Scroll down for more settings. Only those that VRChat accepts are shown.
 | Motion and tracking | Smoothing, tracking offset, roll and pitch leveling, flying, speeds |
 | Capture options | Landscape, trigger to shoot, fling to close |
 
+The ↺ button beside a slider returns it to VRChat's default.
+
 Below the mode buttons you can also make the camera look at you, or lock it against being grabbed.
 
 ### Use a green screen
@@ -55,7 +57,7 @@ If the picture does not change, open the camera's own panel in VRChat and try ag
 VRChat shares the camera picture with other apps, such as OBS, through Spout.
 
 - **Spout ON / OFF** switches only the output and leaves the camera open.
-- **Settings → General → Stream output** is the same setting. It starts on and is applied once each time VRChat connects.
+- **Settings → General → Stream output** is the same setting. It starts on and is applied once, when VRCQ first connects to VRChat. After that, a change made in the game stays.
 
 ## Change the resolution
 

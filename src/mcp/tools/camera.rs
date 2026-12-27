@@ -32,6 +32,25 @@ fn extra_fields(path: &str, kind: Kind) -> Option<(&str, String, Value)> {
     Some((n, format!("vrc_{group}_{}", slug(n)), schema))
 }
 
+/// Listed in the VRChat 2025.3.3 release notes. They give the lightness a
+/// default of 60 with a maximum of 50.
+fn camera_default(key: &str) -> Option<f64> {
+    Some(match key {
+        "Zoom" => 45.,
+        "Exposure" | "LookAtMeXOffset" | "LookAtMeYOffset" => 0.,
+        "FocalDistance" => 1.5,
+        "Aperture" => 15.,
+        "Hue" => 120.,
+        "Saturation" => 100.,
+        "Lightness" => 50.,
+        "FlySpeed" => 3.,
+        "TurnSpeed" | "PhotoRate" => 1.,
+        "SmoothingStrength" => 5.,
+        "Duration" => 2.,
+        _ => return None,
+    })
+}
+
 impl Tools {
     pub(crate) fn camera_controls(access: &Access) -> Value {
         let mut controls = json!({});
@@ -45,6 +64,7 @@ impl Tools {
             let control = &mut controls[key];
             control["tool"] = Value::String(name);
             control["schema"] = schema;
+            control["default"] = json!(camera_default(key));
             control["value"] = access.signal(path).cloned().unwrap_or_default();
         }
         controls

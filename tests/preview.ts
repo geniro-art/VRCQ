@@ -177,6 +177,13 @@ async function main(){
    assert.doesNotMatch(await menu.innerText(),/ON|OFF|2軸|4軸|回転|押す/)
    assert.equal(await page.evaluate(()=>snapshot.tx),tx)
    assert.ok(await tool(rootName,'collapse').isEnabled())
+   // Every menu slider returns to its value when the avatar loaded.
+   const axis=menu.locator('.axis-line').first(),start=await axis.locator('input').inputValue()
+   assert.ok(await axis.locator('.reset').isDisabled())
+   await axis.locator('input').press(start==='1'?'Home':'End')
+   await axis.locator('.reset:enabled').click()
+   await page.waitForFunction(value=>document.querySelector<HTMLInputElement>('.axis-line input')!.value===value,start)
+   await axis.locator('.reset:disabled').waitFor()
    const hair=menu.getByRole('slider',{name:'前髪の長さ'})
    assert.equal(await hair.inputValue(),'0.25')
    await hair.fill('0.75')
@@ -328,7 +335,7 @@ async function main(){
    assert.equal(await selectedMode.textContent(),'ストリーム')
    const basics=page.locator('#cameraBasics .panel .camera-buttons')
    assert.deepEqual(await basics.locator('[aria-pressed]').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-lens'))),['LookAtMe','Lock'])
-   assert.deepEqual(await page.locator('#cameraLinks button,input#photoDelay,#cameraLinks [data-lens]').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-key')||node.getAttribute('data-lens')||node.id)),['Capture','photoDelay','Zoom','Exposure','Streaming','Close'])
+   assert.deepEqual(await page.locator('#cameraLinks button:not(.reset),input#photoDelay,#cameraLinks [data-lens]').evaluateAll(nodes=>nodes.map(node=>node.getAttribute('data-key')||node.getAttribute('data-lens')||node.id)),['Capture','photoDelay','Zoom','Exposure','Streaming','Close'])
    assert.equal(await page.locator('[data-action="camera:wide"],#viewfinder [data-action="camera:spout"]').count(),0)
    assert.equal(await page.locator('[data-action="camera:photo"]').textContent(),'撮影')
    assert.ok((await page.locator('.photo-controls label').textContent())?.includes('タイマー'))
@@ -538,6 +545,11 @@ async function main(){
    const firstFrame=await page.locator('#cameraImage').getAttribute('src')
    await page.waitForFunction(prev=>document.querySelector<HTMLImageElement>('#cameraImage')!.src!==prev,firstFrame)
    assert.ok(await page.locator('#cameraImage').isVisible())
+   const zoomReset=page.locator('[data-action="camera:reset"][data-key="Zoom"]')
+   await zoomReset.click()
+   await page.waitForFunction(()=>snapshot.camera?.Zoom?.value===45)
+   assert.ok(await zoomReset.isDisabled())
+   assert.deepEqual(await page.evaluate(()=>Object.entries(state.camera??{}).filter(([,c])=>c.schema&&c.schema.type!=='boolean'&&c.default==null).map(([key])=>key)),['Mode','PlayDelayed'])
    await page.locator('[data-lens="Zoom"]').fill('112.56')
    await page.locator('[data-lens="Exposure"]').fill('-9.87')
    await page.waitForFunction(()=>document.querySelector('[data-lens="Zoom"]+output')?.textContent==='112.56')
@@ -559,7 +571,7 @@ async function main(){
              const slider=output.previousElementSibling!, text=output.textContent
              const before=slider.getBoundingClientRect()
              try{
-               for(const sample of (slider.id==='photoDelay'?['0','10秒','10 s']:['0','112.56','-24.9999','359.9999'])){
+               for(const sample of (slider.id==='photoDelay'?['0','10秒','10 s']:['0','112.56','-24.99','359.99'])){
                  output.textContent=sample
                  const after=slider.getBoundingClientRect()
                  const range=document.createRange()
@@ -668,6 +680,10 @@ async function main(){
    await delay.fill('10')
    assert.equal(await delay.evaluate(el=>getComputedStyle(el).getPropertyValue('--fill').trim()),'100%')
    assert.equal(await page.locator('.photo-controls output').textContent(),'10秒')
+   await page.locator('[data-action="camera:resetDelay"]').click()
+   assert.equal(await delay.inputValue(),'0')
+   assert.ok(await page.locator('[data-action="camera:resetDelay"]').isDisabled())
+   await delay.fill('10')
    await click('camera:photo')
    await page.waitForFunction(()=>state.timeline.photo_seconds!=null)
    await click('camera:photo')
@@ -863,7 +879,6 @@ async function main(){
    const before=await call('vrc_state')
    assert.equal(before.simulation,true)
    await click('go:camera')
-   assert.equal((await call('animation_create',sample('bow'))).parameter,'VRCQ_Bow')
    const {id}=await call('timeline_create',{...sample('portrait'),recording:'dolly'})
    assert.equal((await call('timeline_preview',{id})).dolly.length,4)
    assert.equal((await call('vrc_state')).tx,before.tx)

@@ -434,8 +434,8 @@ main>*{margin-inline:auto;width:min(100%,840px);flex:none}
 }
 .tree-list .tree-list .tree-list .tree-list .tree-list .tree-list{padding-left:0;--tree-line:none}
 .profile-head,.menu-branch{display:flex;align-items:center;padding-right:6px}
-.profile-head,.menu-branch,.card,.shortcuts>.entry,.menu-axes label,.shape-row{border-radius:var(--control-radius)}
-.tree :is(.profile-head,.menu-branch,.card,.shortcuts>.entry,.menu-axes label,.shape-row):is(:hover,:focus-within){background:var(--hover-bg)}
+.profile-head,.menu-branch,.card,.shortcuts>.entry,.axis-line,.shape-row{border-radius:var(--control-radius)}
+.tree :is(.profile-head,.menu-branch,.card,.shortcuts>.entry,.axis-line,.shape-row):is(:hover,:focus-within){background:var(--hover-bg)}
 .profile-head{padding-right:36px}
 .profile-head h2{font-size:14px}
 .profile-head h2 button{
@@ -455,6 +455,8 @@ main>*{margin-inline:auto;width:min(100%,840px);flex:none}
 .card:is(:hover,:focus-within,:has(.down)) h3{color:var(--accent-ink)}
 .card>button,.profile-switch{min-height:28px;padding:3px 8px;box-shadow:var(--depth)}
 .card>button{min-width:84px}
+:is(main,#cameraLinks,#cameraControls) button.reset{flex:none;width:26px;min-width:0;min-height:26px;padding:0;border:0;box-shadow:none;color:var(--muted)}
+:is(main,#cameraLinks,#cameraControls) button.reset:enabled:is(:hover,:focus-visible){color:var(--accent-ink)}
 .card>button:enabled{border-color:color-mix(in srgb,var(--control-edge) 70%,var(--accent-ink) 15%)}
 .card>button:is(:hover,.down):enabled{border-color:var(--accent-ink);color:var(--strong)}
 .card:has(button.down){background:var(--hover-bg)}
@@ -643,7 +645,8 @@ main:has(#expressions){scrollbar-gutter:stable}
 }
 .menu-toggles .menu-row{min-width:0;min-height:28px}
 .menu-toggles .menu-check{width:16px}
-.menu-axes label{display:flex;gap:10px;padding:2px 7px;align-items:center}
+.axis-line{display:flex;align-items:center;gap:6px;padding-right:7px}
+.menu-axes label{flex:1;min-width:0;display:flex;gap:10px;padding:2px 0 2px 7px;align-items:center}
 .menu-axes label span{width:34%;overflow-wrap:anywhere}
 .menu-axes input{min-width:0;flex:1;height:28px}
 .menu-axes output{flex:none;min-width:5em;text-align:right}
@@ -671,8 +674,10 @@ main:has(#expressions){scrollbar-gutter:stable}
   #heightValue{width:64px;padding-inline:3px}
   .avatar-chat{flex-direction:column;align-items:stretch;gap:5px}
   .avatar-chat .row{justify-content:space-between}
-  .input-heading{padding-inline:6px}
-  .input-modes button{width:29px;font-size:12px}
+  .input-heading{padding-inline:4px}
+  .input-modes button{width:26px;font-size:12px}
+  main .input-modes button.reset{width:18px}
+  .input-modes{gap:1px}
   .input-fields .entry{padding-inline:5px;column-gap:3px}
   .input-fields .entry>span{font-size:12px}
   .input-fields .vector{column-gap:3px}
@@ -809,14 +814,18 @@ main:has(#viewfinder)>*{width:min(100%,1500px)}
 .photo-controls{display:grid;grid-template-columns:minmax(0,1fr);min-width:0;gap:8px}
 #cameraLinks .photo-controls button{height:48px;border-radius:var(--control-radius);gap:8px;font-size:15px}
 #cameraLinks .camera-ranges{display:grid;gap:8px}
-/* The same readout width for the timer and all sliders, including -24.9999. */
+/* The same readout width for the timer and all sliders, including -24.99. */
 #cameraLinks:lang(en){--label-width:57px}
 #cameraLinks:is(:lang(es),:lang(pt)){--label-width:66px}
-#cameraLinks .lens-row,.photo-controls label{display:grid;grid-template-columns:var(--label-width) minmax(0,1fr) auto;align-items:center;padding:0;gap:7px}
+#cameraLinks .photo-controls button.reset{height:auto}
+#cameraLinks button.reset{width:20px;min-height:20px}
+#cameraLinks .lens-row,.photo-controls label{display:grid;grid-template-columns:var(--label-width) minmax(0,1fr) auto;align-items:center;padding:0;gap:5px}
+.photo-delay{display:grid;grid-template-columns:minmax(0,1fr) 20px;align-items:center;gap:5px}
+#cameraLinks .lens-row{grid-template-columns:var(--label-width) minmax(0,1fr) auto 20px}
 #cameraLinks .lens-row h3{font-size:12px}
 #cameraLinks .lens-row input{width:100%}
 #cameraLinks output{font:12px/1.5 Consolas,"Cascadia Mono",monospace;font-variant-numeric:tabular-nums;text-align:right}
-.lens-row output,.photo-controls output{min-width:8.25ch}
+.lens-row output,.photo-controls output{min-width:6.25ch}
 .photo-controls label{font-size:12px;white-space:nowrap}
 #photoDelay{width:100%;min-width:0;height:22px}
 .photo-controls output{color:var(--ink)}

@@ -17,6 +17,7 @@ mod camera;
 mod command;
 mod connection;
 mod flight;
+mod gaze;
 mod holds;
 mod input;
 pub(crate) mod links;
@@ -64,6 +65,8 @@ pub struct Engine {
     access: Access,
     tree_revision: u64,
     params: Params,
+    // Numbers as they were when the avatar loaded, for the reset buttons.
+    initial: Params,
     preset_dir: PathBuf,
     catalog: Catalog,
     unity: Vec<Manifest>,
@@ -77,6 +80,7 @@ pub struct Engine {
     lean_offset: String,
     actions: BTreeMap<String, ActionState>,
     held: BTreeMap<String, Arg>,
+    gaze: gaze::Gaze,
     panel_presses: BTreeMap<String, PanelPress>,
     timed: BTreeMap<String, Instant>,
     physical: Vec<String>,
@@ -131,6 +135,7 @@ impl Engine {
             access: Access::default(),
             tree_revision: 0,
             params: Params::new(),
+            initial: Params::new(),
             preset_dir,
             catalog: Catalog::default(),
             unity: vec![],
@@ -144,6 +149,7 @@ impl Engine {
             lean_offset: String::new(),
             actions: BTreeMap::new(),
             held: BTreeMap::new(),
+            gaze: gaze::Gaze::default(),
             panel_presses: BTreeMap::new(),
             timed: BTreeMap::new(),
             physical: vec![],
@@ -227,6 +233,7 @@ impl Engine {
         self.initialize_stream_output();
         self.tick_flight(now);
         self.tick_menu(now);
+        self.tick_gaze(now);
         while let Some(path) = self
             .panel_presses
             .iter()

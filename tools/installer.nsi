@@ -88,7 +88,6 @@ Section "VRCQ"
   ; Product manifests go here. VRCQ ships none.
   CreateDirectory "$INSTDIR\Manifests"
   SetOutPath "$INSTDIR\examples\Studio"
-  File "${SOURCE}/examples/Studio/bow.json"
   File "${SOURCE}/examples/Studio/portrait.json"
   SetOverwrite on
   SetOutPath "$INSTDIR"

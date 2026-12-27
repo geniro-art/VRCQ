@@ -50,7 +50,7 @@ function chat(){
    <div class="row">
      <label class="row"><input type="checkbox" id="sound">${t('通知音','Sound')}</label>
      <label class="row"><input type="checkbox" id="syncTyping" ${syncTyping?'checked':''}>${t('入力中を同期','Sync typing')}</label>
-     ${btn('draft',t('下書きを送る','Send draft'))}${btn('chat',t('今すぐ送信','Send now'),'primary')}
+     ${btn('draft',t('下書きを送る','Send draft'))}${btn('chat',t('今すぐ送信','Send now'),'primary','title="Ctrl+Enter" aria-keyshortcuts="Control+Enter"')}
    </div>
  </div>`
 }

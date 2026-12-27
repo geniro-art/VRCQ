@@ -54,9 +54,8 @@ Lets VRCQ move ShapeKeys that are not in your menu. It is off at first.
 
 Keys used by blinking, lip sync or existing animations are left out automatically so that nothing breaks. If you run out of sync bits, choose fewer keys.
 
-## Other menu items
+## For gimmick creators
 
-- **Geniro → VRCQ → Sync manual controls on selected avatar** updates only hand-written controls. Select an avatar that is already uploaded.
-- **Geniro → VRCQ → Import animation on selected avatar** imports a [motion made through MCP](animation.md).
+To try hand-written controls without uploading again, select **Sync to VRCQ on this PC** in the inspector of **VRCQ Manifest**. The avatar must already be uploaded.
 
 The package's own specification is in the [VRCQ for Unity repository](https://github.com/geniro-art/vrcq-for-unity).

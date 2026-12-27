@@ -73,6 +73,7 @@ interface CameraControl {
   tool: string
   schema: {type: 'boolean' | 'number' | 'integer'; minimum?: number; maximum?: number} | null
   value: Scalar | null
+  default: number | null
 }
 interface Timeline {
   photo_seconds: number | null
@@ -105,7 +106,7 @@ interface ExpressionItem {
   children:number|null
   icon:number|null
   labels:string[]
-  axes:{axis:number;min:number;integer:boolean;enabled:boolean;value:number|null}[]
+  axes:{axis:number;min:number;integer:boolean;enabled:boolean;value:number|null;initial:number|null}[]
 }
 interface ExpressionMenu {
   revision:number
@@ -193,6 +194,9 @@ interface UiState {
   avatar: string
   params: Record<string, Scalar>
   held: string[]
+  gaze: boolean
+  /** Values of the active controls when the avatar loaded. */
+  initial: (number | null)[]
   floats: string[]
   hasExpressions: boolean
   expressionMenu?: ExpressionMenu

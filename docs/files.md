@@ -8,7 +8,6 @@ VRCQ keeps its data in `%LOCALAPPDATA%\VRCQ`, separately for each Windows user. 
 | `mcp.token` | The MCP token | A new one is made when you next turn on MCP |
 | `cloud.sqlite3` | Your encrypted VRChat session | You are unlinked |
 | `Exports` | Exported `.vrcq.json` files | Those files are gone |
-| `Animations` | Motion data made through MCP | Those files are gone |
 | `Avatars`, `Expressions` | Avatar data in an older format | Controls may disappear on older avatars |
 | `Windows` | Settings of extra windows | Extra windows return to defaults |
 | `View` | Working data of WebView2 | It is made again |

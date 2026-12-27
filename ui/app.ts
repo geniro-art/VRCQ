@@ -28,6 +28,7 @@ function paintPage(tab:string){
    paintMicrophone()
    paintAfk()
    paintHeightReset()
+   paintInputResets()
    if(!pressed)paintHeight()
    return
  }
@@ -254,6 +255,9 @@ async function act(b:HTMLButtonElement){
  case 'expression':return menuAction(b)
  case 'shapeReset':return menuAction(b,'reset')
  case 'menuExpand':return menuExpand(b,i)
+ case 'controlReset':return resetControl(index)
+ case 'axisReset':return resetMenuAxis(b)
+ case 'inputReset':return resetInputs(i)
  case 'heightReset':return resetHeight()
  case 'action':{
    const value=Number(b.dataset.slot)
@@ -319,9 +323,9 @@ document.addEventListener('input',e=>{
  }
  if(b.id==='photoDelay'){
    photoDelay=b.valueAsNumber
-   $('.photo-controls output').textContent=photoTime(photoDelay)
+   paintCamera()
  }
- if(b.dataset.lens&&b.type==='range')b.nextElementSibling!.textContent=shortVal(+b.value)
+ if(b.dataset.lens&&b.type==='range')b.nextElementSibling!.textContent=lensValue(+b.value)
  if(b.dataset.slider!==undefined){
    $('#value'+b.dataset.slider).textContent=shortVal(+b.value)
    rpc('touch',{index:+b.dataset.slider,value:+b.value,generation:state.generation}).catch(fail)
@@ -360,6 +364,12 @@ for(const evt of ['pointerup','pointercancel','lostpointercapture'] as const){
  })
 }
 document.addEventListener('keydown',e=>{
+ // Enter that confirms a Japanese conversion never sends.
+ if((e.target as Element).id==='text'&&e.key==='Enter'&&e.ctrlKey&&!e.isComposing){
+   e.preventDefault()
+   if(!e.repeat)$('[data-action="chat"]').click()
+   return
+ }
  if(e.target===input('mcpPort')&&['Enter','Escape'].includes(e.key)){
    e.preventDefault()
    if(e.key==='Escape')editMcpPort(false)

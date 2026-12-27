@@ -15,7 +15,7 @@ Leave **Settings → Advanced → Send port** empty (Auto).
 - Select a folder to open it.
 - The arrow at the end of a folder cycles through **One level**, **Expand all** and **Collapse**.
 - Toggles switch when you select them, and a mark shows the active one.
-- Radial items are sliders. Two-axis and four-axis puppets become one slider per axis.
+- Radial items are sliders. Two-axis and four-axis puppets become one slider per axis. The ↺ button returns a slider to its value when the avatar loaded.
 
 Icons come from your avatar's menu. When an item has no image, VRCQ picks one that suits its name or type.
 

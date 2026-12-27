@@ -100,9 +100,10 @@ function menuSliders(item:ExpressionItem,attr:string){
    ? [left&&right?left+' ↔ '+right:t('横','Horizontal'),down&&up?down+' ↔ '+up:t('縦','Vertical')]
    : item.kind==='RadialPuppet'?[menuLabel(item.label)]:[up||t('上','Up'),right||t('右','Right'),down||t('下','Down'),left||t('左','Left')]
  return `<div class="tree-list menu-axes">${item.axes.map(a=>
-   `<label><span>${directions[a.axis]}</span>
+   `<div class="axis-line"><label><span>${directions[a.axis]}</span>
     <input type="range" ${attr} data-axis-index="${a.axis}" min="${a.min}" max="1" step="${a.integer?1:0.001}"
-       ${state.paused||!a.enabled?'disabled':''}><output></output></label>`
+       ${state.paused||!a.enabled?'disabled':''}><output></output></label>${
+       resetButton('axisReset',directions[a.axis],initialLabel(),`${attr} data-axis-index="${a.axis}"`)}</div>`
  ).join('')}</div>`
 }
 function menuTree(menu:ExpressionMenu){
@@ -248,6 +249,9 @@ function paintExpressions(){
        node.value=String(axis.value??0)
        node.nextElementSibling!.textContent=item.kind==='ShapeKey'?shapeValue(axis.value):shortVal(axis.value)
      }
+   }else if(node.dataset.action==='axisReset'){
+     const axis=item.axes[Number(node.dataset.axisIndex)]
+     node.disabled=state.paused||!axis.enabled||atTarget(axis.value,axis.initial)
    }else if(item.kind==='Toggle'){
      node.setAttribute('aria-checked',String(item.on))
    }else if(item.kind==='Button'){
@@ -266,6 +270,12 @@ function menuExpand(b:HTMLButtonElement,action:string){
 function menuAction(b:HTMLButtonElement,action='activate'){
  if(!b.isConnected||b.disabled)return
  return send('expression',{...expressionTarget(b),action})
+}
+function resetMenuAxis(b:HTMLButtonElement){
+ const {path,generation}=expressionTarget(b),axis=Number(b.dataset.axisIndex)
+ const target=state.expressionMenu?.levels[Number(b.dataset.level)]?.[path.at(-1)!]?.axes[axis]
+ if(target?.initial==null)return
+ return send('expression',{path,generation,action:'axis',axis,value:Math.max(target.min,Math.min(1,target.initial))})
 }
 function filterShapes(b:HTMLInputElement){
  const query=b.value.trim().toLocaleLowerCase()

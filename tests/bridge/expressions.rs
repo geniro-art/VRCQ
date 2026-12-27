@@ -576,3 +576,32 @@ fn expressions_reject_corrupt_and_mismatched_files_and_expire_stale_actions() {
     assert_eq!(r.menu()["levels"].as_array().unwrap().len(), 2);
     assert_eq!(r.menu()["levels"][1][1]["open"], false);
 }
+
+#[test]
+fn numbers_remember_their_value_when_the_avatar_loaded() {
+    let mut r = Rig::new();
+    r.menu_file(menu_fixture());
+    r.menu_avatar(AV);
+    let mood = |r: &mut Rig| {
+        let levels = r.menu()["levels"].clone();
+        levels
+            .as_array()
+            .unwrap()
+            .iter()
+            .flat_map(|level| level.as_array().unwrap())
+            .flat_map(|item| item["axes"].as_array().unwrap())
+            .find(|axis| axis["initial"] == 0.5)
+            .cloned()
+    };
+    let generation = r.state()["generation"].clone();
+    r.ok(json!({"op":"expression","generation":generation,"path":[],"action":"all"}));
+    assert_eq!(mood(&mut r).unwrap()["value"], 0.5);
+    // Neither a change in the game nor a new parameter tree moves it.
+    r.receive("/avatar/parameters/EyesMood", Float(0.75));
+    assert_eq!(mood(&mut r).unwrap()["value"], 0.75);
+    r.menu_avatar(AV);
+    assert!(mood(&mut r).is_some());
+    r.menu_avatar(OTHER);
+    r.menu_avatar(AV);
+    assert!(mood(&mut r).is_none());
+}

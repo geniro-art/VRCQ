@@ -67,7 +67,7 @@ impl Tools {
         for &(n, fields) in EYES {
             let path = format!("/tracking/eye/{n}");
             let desc = format!(
-                "Set eye tracking {path}. Pitch down and yaw right in degrees, distance in metres."
+                "Set eye tracking {path}. Pitch down and yaw right in degrees, distance in metres. VRChat moves the eyes itself again after 10 s without a new value."
             );
             let name = if n == "EyesClosedAmount" {
                 "vrc_eyes_closed_amount".into()

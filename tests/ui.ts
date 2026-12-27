@@ -22,7 +22,17 @@ async function main(){
  const errors:string[]=[],packets:Buffer[]=[],q:((reply:DesktopReply)=>void)[]=[]
  try{
  await new Promise<void>(r=>socket.bind(0,'127.0.0.1',r))
- socket.on('message',m=>packets.push(m))
+ // A set gaze repeats until it is reset. Keep only its changes.
+ const gazes=new Map<string,Buffer>()
+ let repeats=0
+ socket.on('message',m=>{
+   const path=m.toString('latin1',0,m.indexOf(0))
+   if(path.startsWith('/tracking/eye/')){
+     if(gazes.get(path)?.equals(m)){repeats++;return}
+     gazes.set(path,m)
+   }
+   packets.push(m)
+ })
  p.on('pageerror',e=>errors.push(e.message))
  p.setDefaultTimeout(3200)
  createInterface({input:server.stdout}).on('line',line=>q.shift()!(JSON.parse(line)))
@@ -639,7 +649,7 @@ async function main(){
      return outlined(getComputedStyle(el))&&(!el.matches('.switch')||outlined(getComputedStyle(el,'::before')))
    })),'Transparent controls with visible outlines: '+selector)
  }
- await checkOutlines('#cameraLinks button,#cameraResolution select')
+ await checkOutlines('#cameraLinks button:not(.reset),#cameraResolution select')
  assert.ok(await b('camera:photo').evaluate(el=>{
    const css=getComputedStyle(el)
    return css.borderTopColor===css.color&&css.color===getComputedStyle(el.querySelector('svg')!).stroke
@@ -981,6 +991,14 @@ async function main(){
  await p.locator('[data-slider="2"]').click()
  await p.waitForFunction(()=>Number(state.params['Lantern/Glow'])>0)
  assert.ok(packets.at(-1)!.includes(Buffer.from('/avatar/parameters/Lantern/Glow')))
+ // The slider returns to the value the avatar loaded with.
+ const glowReset=b('controlReset:2')
+ clients={initial:[null,null,0.25]}
+ await p.waitForFunction(()=>state.initial[2]===.25)
+ await glowReset.click()
+ await p.waitForFunction(()=>state.params['Lantern/Glow']===.25)
+ assert.ok(await glowReset.isDisabled())
+ clients={}
  await snap('Deck')
  assert.equal(await p.locator('.card').count(),3)
  assert.equal(await p.locator('.profile h2').textContent(),'Lantern')
@@ -1113,6 +1131,22 @@ async function main(){
  await p.waitForFunction(()=>state.held.includes('/chatbox/typing'))
  await p.waitForFunction(()=>!state.held.includes('/chatbox/typing'))
  assert.deepEqual(packets.slice(afterDraft),[typing(true),typing(false)])
+ // Ctrl+Enter sends. Enter alone, or confirming a conversion, does not.
+ await sync.uncheck()
+ await text.fill('Line')
+ await p.waitForTimeout(1500)
+ const beforeKey=packets.length
+ await text.press('Enter')
+ await text.dispatchEvent('keydown',{key:'Enter',ctrlKey:true,isComposing:true})
+ await p.waitForTimeout(120)
+ assert.equal(packets.length,beforeKey)
+ await text.fill('Keys')
+ await text.press('Control+Enter')
+ await p.waitForFunction(()=>($('#text') as HTMLTextAreaElement).value==='')
+ await p.waitForTimeout(120)
+ assert.deepEqual(packets.slice(beforeKey),[Buffer.concat([str('/chatbox/input'),str(',sTF'),str('Keys')])])
+ assert.ok(await text.evaluate(el=>el===document.activeElement))
+ await sync.check()
  await text.fill('')
  assert.equal(await p.locator('#content > p').count(),0)
  assert.equal(await p.locator('#content select').count(),0)
@@ -1161,7 +1195,7 @@ async function main(){
          const pos=rect('[data-path="'+path+'/position"]'),rot=rect('[data-path="'+path+'/rotation"]')
          return pos.top===rot.top&&pos.right<rot.left&&pos.top>=trackers.top&&rot.bottom<=trackers.bottom
        })
-       &&[...document.querySelectorAll('.input-fields,.input-utility,.avatar-chat')].every(b=>b.scrollWidth<=b.clientWidth+1)
+       &&[...document.querySelectorAll('.input-heading,.input-fields,.input-utility,.avatar-chat')].every(b=>b.scrollWidth<=b.clientWidth+1)
        &&[...document.querySelectorAll('.drag-pad')].every(pad=>{
          const face=pad.querySelector('.orbit')!.getBoundingClientRect()
          const values=pad.querySelector('.components')!
@@ -1309,6 +1343,10 @@ async function main(){
  await p.waitForTimeout(100)
  assert.deepEqual(packets.slice(beforeBlink),[floats(blink,[0.25])])
  assert.equal(await p.locator('.blink output').textContent(),'25%')
+ const beforeRepeat=repeats
+ for(let i=0;i<30&&repeats===beforeRepeat;i++)await p.waitForTimeout(100)
+ assert.ok(repeats>beforeRepeat,'A set gaze keeps repeating')
+ await snap('Gaze')
  await p.mouse.move(0,0)
  await p.locator('.blink input').blur()
  await snap('Tracking')
@@ -1355,6 +1393,17 @@ async function main(){
  await p.waitForTimeout(100)
  assert.deepEqual(packets.slice(beforeFine),[floats(position,[0.24,0.12,-0.151])])
  assert.equal(await p.locator('[data-path="'+position+'"] .components').textContent(),'0.24, 0.12, -0.151')
+ // Resetting looks ahead, opens the eyes and stops repeating them.
+ const gazeReset=b('inputReset:eyes'),beforeReset=packets.length
+ await gazeReset.click()
+ await p.waitForFunction(()=>$('.blink output').textContent==='0%'&&!state.gaze)
+ await p.waitForTimeout(100)
+ assert.deepEqual(packets.slice(beforeReset),[floats('/tracking/eye/LeftRightVec',[0,0,1,0,0,1]),floats(blink,[0])])
+ assert.ok(await gazeReset.isDisabled())
+ assert.equal(await orientation('/tracking/eye/LeftRightPitchYaw',2),neutral)
+ const afterReset=repeats
+ await p.waitForTimeout(300)
+ assert.equal(repeats,afterReset)
  // A lost connection replaces the page even while typing, and keeps the message.
  await text.fill('unsent')
  clients={connected:false}

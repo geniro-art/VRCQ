@@ -41,8 +41,9 @@ impl Engine {
             self.release_gimmicks();
         }
     }
-    // Apply the saved Spout preference once per connection. A later rescan or
-    // avatar change must not undo a change made in VRChat.
+    // Apply the saved Spout preference to the first connection only. VRChat can
+    // stop answering for a moment, such as while a world loads, and returning
+    // from that must not undo a change made in the game.
     pub(super) fn initialize_stream_output(&mut self) {
         if self.stream_initialized
             || !self.online

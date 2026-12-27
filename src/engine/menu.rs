@@ -178,7 +178,7 @@ impl Engine {
                     .map(|(i, key)| {
                         json!({"axis":i,"min":item.kind.min(),"integer":tree.types.get(key)==Some(&Scalar::Int),
                            "enabled":matches!(self.menu_type(key),Some(Scalar::Float|Scalar::Int)),
-                           "value": self.params.get(key)})
+                           "value": self.params.get(key), "initial": self.initial.get(key)})
                     })
                     .collect();
                 level.push(

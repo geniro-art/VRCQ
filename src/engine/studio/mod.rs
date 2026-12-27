@@ -144,7 +144,6 @@ impl Engine {
     pub(super) fn studio_command(&mut self, name: &str, args: &Value) -> Res<Value> {
         match name {
             "camera_create_path" => return design::path(&args["points"]),
-            "animation_create" => return design::animation(self, args),
             "timeline_status" => return Ok(self.studio.status()),
             "timeline_stop" => {
                 self.stop_studio();

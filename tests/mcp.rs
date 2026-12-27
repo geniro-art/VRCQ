@@ -705,28 +705,3 @@ fn schedule_rehearsal_stop_and_avatar_guards() {
     assert_eq!(app.call("timeline_play", start)["result"]["isError"], true);
     assert_eq!(app.ok("timeline_status", json!({}))["phase"], "stopped");
 }
-
-#[test]
-fn animation_exports_are_isolated() {
-    let app = App::new();
-    let mut recipe = json!({"kind":"muscle","name":"Bow","curves":[
-        {"property":"Spine Front-Back","keys":[{"at_ms":0,"value":0},{"at_ms":500,"value":0.2}]}]});
-    let export = app.ok("animation_create", recipe.clone());
-    assert_eq!(export["parameter"], "VRCQ_Bow");
-    let file = app.root.join(export["file"].as_str().unwrap());
-    let saved: Value = serde_json::from_slice(&fs::read(file).unwrap()).unwrap();
-    assert_eq!(saved["version"], 1);
-    assert_eq!(saved["curves"], recipe["curves"]);
-    recipe["curves"][0]["keys"][1]["value"] = json!(2);
-    assert_eq!(
-        app.call("animation_create", recipe.clone())["result"]["isError"],
-        true
-    );
-    recipe["name"] = json!("../bad");
-    recipe["kind"] = json!("blendshape");
-    assert_eq!(
-        app.call("animation_create", recipe)["result"]["isError"],
-        true
-    );
-    assert_eq!(app.ok("vrc_state", json!({}))["tx"], 0);
-}
