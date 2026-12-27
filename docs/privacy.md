@@ -1,47 +1,47 @@
-VRCQ がどこと通信し、何を保存するかをまとめます。使用状況を集める機能はありません。
+This page lists who VRCQ talks to and what it stores. VRCQ collects no usage data.
 
-## 通信する相手
+## Who VRCQ talks to
 
-| 相手 | いつ | 何のため |
+| With | When | Why |
 | --- | --- | --- |
-| この PC の VRChat | OSC がオンの間 | 操作の送受信（OSC、OSCQuery） |
-| GitHub | **更新を確認** を押したとき、インストールするとき | 新しい版の確認とダウンロード |
-| VRChat のサーバー | アカウントを[連携](account.md)している間 | 一覧、通知、ホットリロード |
-| MCP クライアント | [MCP](MCP.md) をオンにしている間 | この PC の中からの操作 |
+| VRChat on this PC | While OSC is on | Controls (OSC, OSCQuery) |
+| GitHub | When you check for updates or install | New versions |
+| VRChat's servers | While your account is [linked](account.md) | Lists, notifications, hot reload |
+| MCP clients | While [MCP](MCP.md) is on | Control from this PC |
 
-連携しなければ、VRChat のサーバーと直接通信することはありません。
+If you do not link an account, VRCQ never contacts VRChat's servers directly.
 
-OSC と MCP は、どちらもこの PC の中（`127.0.0.1`）だけで通信します。家庭内のほかの機器やインターネットから、VRCQ に接続することはできません。
+OSC and MCP stay inside this PC (`127.0.0.1`). Other devices at home or on the internet cannot connect to VRCQ.
 
-## 保存するもの
+## What VRCQ stores
 
-| 内容 | 保存する条件 |
+| Data | When |
 | --- | --- |
-| VRCQ の設定、登録した操作 | いつも |
-| VRChat のセッション | **この PC に保存** をオンにして連携したとき |
-| MCP の合い言葉 | MCP をオンにしたとき |
+| Your settings and registered controls | Always |
+| A VRChat session | If you link with **Remember on this PC** on |
+| The MCP token | Once you turn on MCP |
 
-どれも `%LOCALAPPDATA%\VRCQ` に入ります。詳しくは [ファイルと保存場所](files.md)にあります。
+All of it is in `%LOCALAPPDATA%\VRCQ`. See [Files and storage](files.md).
 
-次のものは保存しません。
+VRCQ does not store:
 
-- VRChat のパスワード
-- 送ったチャット
-- 押したキーの記録
-- カメラの映像
+- your VRChat password
+- chat messages you send
+- keys you press
+- video from the camera
 
-## キーの読み取り
+## Reading keys
 
-[マウス・キー操作](keys.md)をオンにしたときだけ、割り当てたキーの状態を見ます。VRChat が一番手前にある間に限り、ほかのソフトを使っているときは見ません。
+VRCQ looks at your assigned keys only after you turn on [Mouse & key bindings](keys.md), and only while VRChat is in front. It does not look while you use other apps.
 
-## 設定ファイルにできないこと
+## What a product's file cannot do
 
-作品に付いてくる `.vrcq.json` は、操作の名前と割り当てを書いたデータです。プログラムを動かす、別の PC に送信する、VRCQ の設定を変える、といったことはできません。
+A `.vrcq.json` file is data: names of controls and their keys. It cannot run programs, send to another PC or change VRCQ's settings.
 
-## MCP をオンにする前に
+## Before you turn on MCP
 
-MCP でつないだクライアントは、アバターを動かし、チャットを送れます。信頼できるものだけをつないでください。`mcp.token` は合い言葉なので、だれにも渡さないでください。
+A connected client can move your avatar and send chat messages. Connect only clients you trust. `mcp.token` works like a password, so never share it.
 
-## 非公式のソフトです
+## VRCQ is unofficial
 
-VRCQ は VRChat Inc. とは関係がありません。VRChat のファイルやメモリは書き換えません。操作には、VRChat が用意した OSC を使います。アカウント連携で使う Web API は非公式のものです。
+VRCQ is not affiliated with VRChat Inc. It does not modify VRChat's files or memory. It controls the game through OSC, which VRChat provides. The web API used for account linking is unofficial.

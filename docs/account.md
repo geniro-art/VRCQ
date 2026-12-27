@@ -1,68 +1,68 @@
-VRChat のアカウントと連携すると、VRCQ から着替え、フレンド、ワールドの一覧を使えるようになります。連携しなくても、アバターやカメラの操作は使えます。
+Link your VRChat account to use Wardrobe, Friends and Worlds in VRCQ. Avatar and camera controls work without it.
 
-![接続のページ。連携の状態、ホットリロード、起動プロフィールが並ぶ](images/ui/vrchat.webp)
+![The VRChat page with the account link, hot reload and launch profiles](images/ui/vrchat.webp)
 
-```callouth 非公式の API を使います
-この機能は、VRChat が公式には提供していない Web API を使います。VRChat の都合で、予告なく使えなくなることがあります。気になる場合は、連携せずに使ってください。
+```callouth This uses an unofficial API
+These features rely on a web API that VRChat does not officially offer. VRChat can change or block it without notice. If that worries you, use VRCQ without linking.
 ```
 
-## 連携する
+## Link
 
-左下の **接続** を開き、**ログイン** か **QR コード** を選びます。どちらでも結果は同じです。
+Open **Connect** at the bottom left and choose **Sign in** or **QR code**. Both give the same result.
 
-### ログイン
+### Sign in
 
-1. **ログイン** を押すと、VRChat のログインページが別のウィンドウで開きます。
-2. いつものようにログインします。2 段階認証もここで済ませます。
-3. 終わるとウィンドウが自動で閉じ、**連携済み** または **今回のみ** と表示されます。
+1. Select **Sign in**. VRChat's own login page opens in a separate window.
+2. Sign in as usual, including two-factor authentication.
+3. The window closes by itself, and VRCQ shows **Linked** or **This session only**.
 
-### QR コード
+### QR code
 
-1. スマートフォンの VRChat アプリにログインしておきます。
-2. **QR コード** を押します。
-3. スマートフォンのカメラで読み取り、アプリで承認します。
+1. Sign in to the VRChat app on your phone.
+2. Select **QR code**.
+3. Scan it with your phone's camera and approve it in the app.
 
-コードには期限があります。切れたら、もう一度作ってください。VRChat は QR コードを作れる回数を制限しているので、しばらく待つように表示されることもあります。その間も **ログイン** は使えます。
+Codes expire. Create another if yours has. VRChat also limits how often codes can be made, so you may be asked to wait. **Sign in** still works in the meantime.
 
-## 次回も連携したままにする
+## Stay linked next time
 
-連携する前に **この PC に保存** をオンにします。オフのままなら、連携は VRCQ を閉じるまでです。最初はオフになっています。
+Turn on **Remember on this PC** before you link. It is off at first, which means the link ends when you close VRCQ.
 
-保存するのは、ログイン後に VRChat が発行するセッションだけです。Windows の機能で暗号化し、この PC の同じ Windows ユーザーだけが読めるようにします。パスワードが VRCQ に渡ることはありません。
+Only the session that VRChat issues after you sign in is saved. Windows encrypts it so that only your Windows user on this PC can read it. VRCQ never receives your password.
 
-家族や友人と共用している Windows ユーザーでは、オフのまま使ってください。
+Leave this off if you share your Windows user with other people.
 
-## 連携をやめる
+## Unlink
 
-**連携解除** を押すと、この PC に保存したセッションを消します。
+**Unlink** deletes the session saved on this PC.
 
-## できるようになること
+## What you get
 
-- [着替え](wardrobe.md)：自分のアバターとお気に入りから選んで着替えます。
-- [フレンド](friends.md)：通知に返事をし、オンラインのフレンドを招待します。
-- [ワールド](worlds.md)：ワールドを選んでインスタンスを作ります。
-- [ホットリロード](hot-reload.md)：アップロードしたアバターを自動で読み込み直します。
+- [Wardrobe](wardrobe.md): change into one of your avatars or favorites.
+- [Friends](friends.md): answer notifications and invite friends who are online.
+- [Worlds](worlds.md): pick a world and open an instance.
+- [Hot reload](hot-reload.md): reload an avatar as soon as you upload it.
 
-招待や承認などは、ボタンを押したときにだけ送ります。VRCQ が自動で返事をすることはありません。
+Invites and answers are sent only when you press a button. VRCQ never replies for you.
 
-## プロフィールとステータスを変える
+## Change your profile and status
 
-左の一覧の **ユーザー** を開きます。
+Open **User** in the page list.
 
-- **ステータス** は、**だれでもおいで**、**オンライン**、**きいてみてね**、**取り込み中** から選びます。
-- **ステータスメッセージ** には 32 文字まで書けます。
-- **代名詞** と **自己紹介** も変えられます。
+- **Status** is **Join Me**, **Online**, **Ask Me** or **Do Not Disturb**.
+- **Status message** takes up to 32 characters.
+- You can also edit your **Pronouns** and **Bio**.
 
-**保存** を押すと反映されます。よく使う色とメッセージは **登録** しておくと、次から 1 回押すだけで切り替えられます。
+Select **Save** to apply. **Keep** stores a color and message, so that you can switch to them later with one press.
 
-## 状態の表示
+## Status messages
 
-| 表示 | 意味 |
+| Message | Meaning |
 | --- | --- |
-| 連携済み | 連携しています。次回も続きます |
-| 今回のみ | 連携しています。VRCQ を閉じると終わります |
-| 再連携が必要です | VRChat がセッションを無効にしました。もう一度連携します |
-| 通信制限中 | 短い時間に通信が続きました。しばらく待ちます |
-| アクセスできません | VRChat が要求を拒否しました |
-| 接続エラー | インターネットの接続を確かめます |
-| 応答エラー | VRChat の仕様が変わった可能性があります。VRCQ の更新を確かめます |
+| Linked | Linked, and will be next time too |
+| This session only | Linked until you close VRCQ |
+| Link again | VRChat ended the session. Link once more |
+| Rate limited | Too many requests in a short time. Wait a while |
+| Access unavailable | VRChat refused the request |
+| Connection error | Check your internet connection |
+| Invalid response | VRChat may have changed. Check for a VRCQ update |

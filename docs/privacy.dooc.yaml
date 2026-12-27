@@ -1,0 +1,9 @@
+system:
+  default_lang: eng
+  languages: [eng, jpn]
+  files:
+    default_layout: false
+document:
+  title: Privacy and safety
+  url: privacy.md
+  icon: icons/privacy.svg

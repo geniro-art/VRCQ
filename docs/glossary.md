@@ -1,18 +1,18 @@
-このガイドに出てくる言葉の説明です。
+Words used in this guide.
 
-| 言葉 | 意味 |
+| Word | Meaning |
 | --- | --- |
-| **アクションメニュー** | VRChat の丸いメニュー。デスクトップでは R キー、VR ではメニューボタンの長押しで開きます。Expression Menu もこの中にあります。 |
-| **Expression Menu** | アバターの作者が用意したメニュー。表情や衣装を切り替えます。VRCQ では一覧で操作できます。 |
-| **OSC** | ソフトの間で値を送り合う方法。VRCQ が VRChat を操作するときに使います。VRChat 側でオンにする必要があります。 |
-| **OSCQuery** | OSC で使える項目を調べる方法。VRCQ は、アバターが持つ値の名前と型を、これで調べます。 |
-| **パラメーター** | アバターが持つ値。衣装の ON / OFF や表情の番号などです。Bool、Int、Float の 3 種類があります。 |
-| **専用ギミック** | 作品ごとに用意された操作。VRCQ に対応したアバターや Prefab を使うと表示されます。 |
-| **マニフェスト** | 作品の操作を書いた設定。.vrcq.json という名前のファイルか、アバターに組み込まれたデータです。 |
-| **シェイプキー** | メッシュの形を変える仕組み。表情や体型の調整に使われます。ブレンドシェイプとも呼びます。 |
-| **Spout** | 同じ PC のソフトの間で映像を渡す方法。VRChat のカメラの映像を、VRCQ や OBS で受け取れます。 |
-| **Camera Dolly** | 決めた経路でカメラを動かす VRChat の機能。使うには VRC+ が必要です。 |
-| **インスタンス** | ワールドの 1 つの部屋。同じワールドでも、インスタンスが違うと出会えません。 |
-| **MCP** | AI クライアントが外部のソフトを使うための規格。VRCQ では、初期設定でオフになっています。 |
-| **NDMF** | アバターのビルドを拡張する Unity の仕組み。VRCQ for Unity が使います。 |
-| **VCC / ALCOM** | VRChat 向けの Unity パッケージを管理するソフト。VRCQ for Unity を入れるときに使います。 |
+| **Action Menu** | VRChat's round menu. Press R on desktop, or hold the menu button in VR. The Expression Menu is inside it. |
+| **Expression Menu** | The menu made by an avatar's author. It changes expressions and outfits. VRCQ shows it as a list. |
+| **OSC** | A way for programs to send values to each other. VRCQ uses it to control VRChat. You turn it on in VRChat. |
+| **OSCQuery** | A way to find out what can be controlled over OSC. VRCQ uses it to read the names and types of your avatar's values. |
+| **Parameter** | A value on an avatar. For example whether an outfit is on, or the number of an expression. There are three types: Bool, Int and Float. |
+| **Gimmick** | A control made for a particular product. It appears when you wear an avatar or prefab that supports VRCQ. |
+| **Manifest** | A description of a product's controls. Either a file ending in .vrcq.json or data embedded in an avatar. |
+| **ShapeKey** | A way to deform a mesh. Used for expressions and body shapes. Also called a blendshape. |
+| **Spout** | A way to share video between programs on one PC. VRCQ and OBS can receive VRChat's camera through it. |
+| **Camera Dolly** | A VRChat feature that moves the camera along a path. It requires VRC+. |
+| **Instance** | One room of a world. People in different instances of a world cannot see each other. |
+| **MCP** | A standard that lets AI clients use other software. It is off in VRCQ by default. |
+| **NDMF** | A Unity framework that extends avatar builds. VRCQ for Unity uses it. |
+| **VCC / ALCOM** | Managers for VRChat Unity packages. Use one of them to add VRCQ for Unity. |

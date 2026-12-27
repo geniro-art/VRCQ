@@ -77,10 +77,10 @@ Section "VRCQ"
   ; Extract before changing the running version. Other VRCQ processes (MCP
   ; or startup watchers) can keep their old image mapped until they exit.
   File /oname=VRCQ.next "${SOURCE}/VRCQ.exe"
-  File "${SOURCE}/Start.txt"
   File "${SOURCE}/LICENSE.txt"
   File "${SOURCE}/ThirdPartyNotices.txt"
-  ; Versions up to 0.0.10 installed these pages. The guide replaces them.
+  ; Versions up to 0.0.12 installed these pages. The guide replaces them.
+  Delete "$INSTDIR\Start.txt"
   Delete "$INSTDIR\docs\MCP.md"
   Delete "$INSTDIR\docs\Studio.md"
   RMDir "$INSTDIR\docs"

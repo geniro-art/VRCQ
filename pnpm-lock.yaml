@@ -9,8 +9,8 @@ importers:
   .:
     devDependencies:
       '@dooc-dev/dooc':
-        specifier: 0.0.67
-        version: 0.0.67
+        specifier: 0.0.69
+        version: 0.0.69
       '@types/node':
         specifier: 24.19.2
         version: 24.19.2
@@ -54,8 +54,8 @@ packages:
   '@dagrejs/graphlib@4.1.0':
     resolution: {integrity: sha512-7oFU4fumrAOl2Rb2Gj9IjxYPyhZNqBd5upBVy/uYjQ3dRaPBccjmgvEeaWTAcFBemhFzUkv6EvPUhCiYrpZIpg==}
 
-  '@dooc-dev/dooc@0.0.67':
-    resolution: {integrity: sha512-o0fJXJUeCVIWk8BR9qysrP3Jc9ZxYUGeErZeBgV+poYKBHL0JA6ILrxwVJ7qrlXXNNuWTRM9W3BU85oSIPu7pg==}
+  '@dooc-dev/dooc@0.0.69':
+    resolution: {integrity: sha512-l6b9TxSfo10RAaEgZorfbnqREwkSuAEb5PAJzfk4NvnLvwtj5XhPPkYDHPuc9+mE9uRy9LEtbE2KKXcg6HsZcA==}
     engines: {node: '>=22'}
     hasBin: true
     peerDependencies:
@@ -1535,7 +1535,7 @@ snapshots:
 
   '@dagrejs/graphlib@4.1.0': {}
 
-  '@dooc-dev/dooc@0.0.67':
+  '@dooc-dev/dooc@0.0.69':
     dependencies:
       '@clack/prompts': 1.9.0
       '@dagrejs/dagre': 3.1.5

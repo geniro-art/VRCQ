@@ -1,61 +1,61 @@
-VRCQ は、値の送受信に OSC、使える操作を調べるのに OSCQuery を使います。どちらも VRChat の標準機能です。
+VRCQ sends and receives values with OSC, and learns what it can control through OSCQuery. Both are standard VRChat features.
 
-## ポート
+## Ports
 
-| 用途 | 初期値 | 方式 |
+| Purpose | Default | Protocol |
 | --- | --- | --- |
-| VRChat への送信 | 9000 | UDP |
-| VRChat からの受信 | 9001 | UDP |
-| OSCQuery | VRChat が決めます | TCP |
-| MCP | 9231 | TCP。オンのときだけ |
+| Send to VRChat | 9000 | UDP |
+| Receive from VRChat | 9001 | UDP |
+| OSCQuery | Chosen by VRChat | TCP |
+| MCP | 9231 | TCP, only while on |
 
-すべて `127.0.0.1` だけを使います。起動プロフィールの番号が n なら、送信は 9000 + 2n、受信は 9001 + 2n です。
+All of them use `127.0.0.1` only. For launch profile n, VRCQ sends to 9000 + 2n and receives on 9001 + 2n.
 
-9001 がほかのソフトに使われているときは、空いているポートで受信します。VRChat はそのポートを知らないので、着替えなどの知らせは届きません。この場合は、約 60 秒ごとの OSCQuery で追いつきます。
+If another app holds 9001, VRCQ receives on a free port. VRChat does not know about it, so messages such as avatar changes do not arrive. VRCQ then catches up through OSCQuery about every 60 seconds.
 
-## 自動検出
+## Automatic detection
 
-1. 同じ Windows セッションで動いている VRChat を探します。
-2. その VRChat が `127.0.0.1` で待ち受けている TCP ポートを調べます。
-3. OSCQuery のサービス名が VRChat のものか確かめます。
-4. パラメーターの名前、型、書き込みの可否を読みます。
+1. Find VRChat in the same Windows session.
+2. Look up the TCP ports it is listening on at `127.0.0.1`.
+3. Check that the OSCQuery service name is VRChat's.
+4. Read parameter names, types and whether they can be written.
 
-VRCQ は OSCQuery のクライアントとしてだけ動きます。自分のサービスを公開せず、mDNS も使いません。
+VRCQ is only an OSCQuery client. It does not advertise a service or use mDNS.
 
-| 状況 | 間隔 |
+| Situation | Interval |
 | --- | --- |
-| VRChat を探している | 5 秒 |
-| アバターを読み込んでいる | 2 秒 |
-| 15 秒間なにも届かない | `HOST_INFO` で接続を確かめます |
-| つながっている | 約 60 秒ごとに一覧を取り直します |
+| Looking for VRChat | 5 seconds |
+| Loading an avatar | 2 seconds |
+| Nothing received for 15 seconds | Checks with `HOST_INFO` |
+| Connected | Rereads the full list about every 60 seconds |
 
-**送信ポート** に番号を入れると、0 番のプロフィールでは OSCQuery を使いません。Expression Menu、カメラの設定、組み込まれた設定は使えなくなります。
+If you enter a **Send port**, VRCQ does not use OSCQuery for profile 0. The Expression Menu, camera settings and embedded profiles are then unavailable.
 
-## 接続の判定
+## What counts as connected
 
-OSCQuery の応答があるか、8 秒以内に OSC が届いていれば、つながっているとみなします。
+VRCQ is connected when OSCQuery responds or an OSC message arrived within the last 8 seconds.
 
-## 送る値
+## What VRCQ sends
 
-| 種類 | アドレス |
+| Type | Address |
 | --- | --- |
-| アバターのパラメーター | `/avatar/parameters/…` |
-| 着替え | `/avatar/change` |
-| 目の高さ | `/avatar/eyeheight` |
-| ボタンと軸 | `/input/…` |
-| チャット | `/chatbox/input`、`/chatbox/typing` |
-| 目線、トラッカー | `/tracking/eye/…`、`/tracking/trackers/…` |
-| カメラ | `/usercamera/…` |
-| ドリー | `/dolly/…` |
+| Avatar parameters | `/avatar/parameters/…` |
+| Avatar change | `/avatar/change` |
+| Eye height | `/avatar/eyeheight` |
+| Buttons and axes | `/input/…` |
+| Chat | `/chatbox/input`, `/chatbox/typing` |
+| Eyes, trackers | `/tracking/eye/…`, `/tracking/trackers/…` |
+| Camera | `/usercamera/…` |
+| Dolly | `/dolly/…` |
 
-複数の VRChat につないでいるときは、選んだすべてに同じ値を送ります。`/avatar/change` だけは、表示している 1 つに送ります。
+With several VRChat windows connected, all of them receive the same values. Only `/avatar/change` goes to just the one shown.
 
-VRChat の説明は、[OSC の概要](https://docs.vrchat.com/docs/osc-overview)、[アバターパラメーター](https://docs.vrchat.com/docs/osc-avatar-parameters)、[入力](https://docs.vrchat.com/docs/osc-as-input-controller)にあります。
+VRChat documents these in its [OSC overview](https://docs.vrchat.com/docs/osc-overview), [avatar parameters](https://docs.vrchat.com/docs/osc-avatar-parameters) and [input](https://docs.vrchat.com/docs/osc-as-input-controller) pages.
 
-## 届いた確認はない
+## There is no receipt
 
-UDP には、相手が受け取ったことを知る仕組みがありません。通信モニターの TX は、送った記録です。スイッチの表示は、VRChat から値が返ってきたときに合わせ直します。
+UDP cannot tell a sender that a message arrived. TX in the monitor records what was sent. Switches follow the real value once VRChat reports it back.
 
-## 受け取る値の検査
+## Checking what arrives
 
-この PC 以外から届いた OSC は捨てます。大きすぎる、深すぎる、形式が違うメッセージも捨てます。数の制限は [上限の一覧](limits.md)にあります。
+VRCQ discards OSC from outside this PC, and messages that are too large, too deeply nested or malformed. The numbers are under [Limits](limits.md).

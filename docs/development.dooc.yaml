@@ -1,0 +1,14 @@
+system:
+  default_lang: eng
+  languages: [eng, jpn]
+  files:
+    default_layout: false
+document:
+  title: Development
+  url: development.md
+  icon: icons/development.svg
+  children:
+    - document:
+        title: BOOTH images
+        url: booth.md
+        icon: icons/booth.svg

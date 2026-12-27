@@ -1,52 +1,52 @@
-**設定** は 3 つに分かれています。アカウント連携は左下の **接続** に、起動プロフィールはその下の VRC アイコンにあります。
+**Settings** has three parts. Your account link is on the **Connect** page at the bottom left, and launch profiles are under the VRC icon below it.
 
-## 一般
+## General
 
-![一般設定の画面](images/ui/general.webp)
+![General settings](images/ui/general.webp)
 
-| 項目 | 内容 | 初期値 |
+| Setting | What it does | Default |
 | --- | --- | --- |
-| 更新を確認 | 新しい版を探します。[インストールと更新](install.md) | |
-| 表示言語 | 日本語、English、한국어、简体中文、Español、Português | 自動 |
-| マウス・キー操作 | ギミックをキーで動かします。[キーとマウス](keys.md) | オフ |
-| ウィンドウ切替 | VRChat と行き来するキーです | `Ctrl`+`Shift`+`Q` |
-| 対応アバターを自動検出 | アバターに合う操作を自動で表示します | オン |
-| VRChatのカメラ使用中は専用ギミックを一時停止 | 撮影中の誤操作を防ぎます | オン |
-| ストリーム出力 | カメラの映像を Spout で出力します | オン |
-| 自動起動 | Unity や VRChat に合わせて開きます。[自動起動](autostart.md) | オフ |
-| VRCQ をアンインストール | インストール版だけに表示されます | |
+| Check for updates | Looks for a new version. [Install and update](install.md) | |
+| Display language | 日本語, English, 한국어, 简体中文, Español, Português | Auto |
+| Mouse & key bindings | Uses gimmicks with keys. [Keys and mouse](keys.md) | Off |
+| Switch windows | The key that goes to and from VRChat | `Ctrl`+`Shift`+`Q` |
+| Detect compatible avatars | Shows matching controls by itself | On |
+| Pause gimmicks while the in-game camera is open | Prevents accidents while shooting | On |
+| Stream output | Shares the camera picture through Spout | On |
+| Automatic startup | Opens with Unity or VRChat. [Automatic startup](autostart.md) | Off |
+| Uninstall VRCQ | Installed edition only | |
 
-表示言語の **自動** は、Windows の言語に合わせます。対応していない言語なら英語になります。
+**Auto** follows the Windows language, or English when that language is not available.
 
-## 外観
+## Appearance
 
-色や形、背景の効果を選びます。[外観](appearance.md)を見てください。
+Colors, shapes and background effects. See [Appearance](appearance.md).
 
-## 詳細設定
+## Advanced
 
-![詳細設定の画面](images/ui/advanced.webp)
+![Advanced settings](images/ui/advanced.webp)
 
-普段は触らなくても大丈夫です。
+Most people never need these.
 
-| 項目 | 内容 | 初期値 |
+| Setting | What it does | Default |
 | --- | --- | --- |
-| OSC 通信 | VRChat とのやり取りを切り替えます。左下の鎖と同じです | オン |
-| 送信ポート | 空欄なら自動です。VRChat 側でポートを変えたときだけ入力します | 自動 |
-| MCP | AI クライアントからの操作を受け付けます。[MCP](MCP.md) | オフ |
-| 手動登録 | `.vrcq.json` の読み込みと、作った操作の管理。[パラメータ](parameters.md) | |
-| 通信モニター | 送受信した内容を表示します | |
+| OSC connection | Switches communication with VRChat. The same as the chain | On |
+| Send port | Empty means Auto. Fill it in only if you changed VRChat's port | Auto |
+| MCP | Accepts control from AI clients. [MCP](MCP.md) | Off |
+| Manual registration | Imports `.vrcq.json` files and manages your controls. [Parameters](parameters.md) | |
+| Monitor | Shows what is sent and received | |
 
-送信ポートを指定すると、OSCQuery による自動検出を使いません。Expression Menu やカメラの設定が表示されなくなるので、理由がなければ空欄にしてください。
+With a fixed send port, VRCQ does not use OSCQuery detection. The Expression Menu and the camera settings then disappear, so leave it empty unless you have a reason.
 
-### 通信モニターの見かた
+### Read the monitor
 
-- **RX** は VRChat から届いた数、**TX** は VRCQ が送った数です。
-- **OSCQuery HTTP** は VRChat に問い合わせた回数です。括弧の中は、そのうち一覧を求めた回数です。
-- **固定** で流れを止め、**消去** で空にします。
-- 直近 60 件だけを表示し、ファイルには残しません。チャットの本文やアバター ID は伏せます。
+- **RX** counts messages from VRChat. **TX** counts messages VRCQ sent.
+- **OSCQuery HTTP** counts questions sent to VRChat. The number in brackets is how many asked for the full list.
+- **Freeze** holds the list still, and **Clear** empties it.
+- It shows the last 60 messages and saves nothing to disk. Chat text and avatar IDs are hidden.
 
-TX が増えるのは「送った」という記録です。VRChat が受け取ったことまでは分かりません。
+A rising TX means "sent". It does not prove that VRChat received it.
 
-## 設定の保存場所
+## Where settings are kept
 
-設定は変えるたびに自動で保存されます。場所とバックアップの方法は [ファイルと保存場所](files.md)にあります。
+Settings save by themselves as you change them. [Files and storage](files.md) explains where, and how to back them up.

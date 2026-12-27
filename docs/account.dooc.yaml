@@ -1,0 +1,26 @@
+system:
+  default_lang: eng
+  languages: [eng, jpn]
+  files:
+    default_layout: false
+document:
+  title: Link your VRChat account
+  url: account.md
+  icon: icons/account.svg
+  children:
+    - document:
+        title: Wardrobe
+        url: wardrobe.md
+        icon: icons/wardrobe.svg
+    - document:
+        title: Friends
+        url: friends.md
+        icon: icons/friends.svg
+    - document:
+        title: Worlds
+        url: worlds.md
+        icon: icons/worlds.svg
+    - document:
+        title: Hot reload
+        url: hot-reload.md
+        icon: icons/hot-reload.svg

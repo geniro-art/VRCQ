@@ -1,36 +1,36 @@
-既存の動きだけでは足りないときに、お辞儀などの新しいモーションを作れます。VRCQ がデータを書き出し、Unity でアバターに加えます。
+When existing motions are not enough, make a new one, such as a bow. VRCQ writes the data and you add it to your avatar in Unity.
 
-[VRCQ for Unity](unity.md) が必要です。
+You need [VRCQ for Unity](unity.md).
 
-## 手順
+## Steps
 
-1. MCP クライアントから `animation_create` を呼びます。`%LOCALAPPDATA%\VRCQ\Animations` に JSON が書き出されます。
-2. Unity でシーン内のアバターのルートを選びます。
-3. **Geniro → VRCQ → Import animation on selected avatar** から、書き出した JSON を選びます。
-4. Unity で動きを確かめ、アバターをアップロードします。
-5. 新しいアバターに着替えて、`param:VRCQ_Bow` のような名前で呼び出します。
+1. Call `animation_create` from an MCP client. It writes a JSON file to `%LOCALAPPDATA%\VRCQ\Animations`.
+2. In Unity, select the root of your avatar in the scene.
+3. Choose **Geniro → VRCQ → Import animation on selected avatar** and select the file.
+4. Check the motion in Unity and upload the avatar.
+5. Wear the new avatar and call the motion by a name such as `param:VRCQ_Bow`.
 
-取り込むと、アバターの Animator Controller と Expression Parameters を複製し、クリップと Bool パラメーターを追加します。元のアセットは変わりません。追加するパラメーターは同期しません。
+Importing duplicates the avatar's Animator Controller and Expression Parameters, then adds a clip and a Bool parameter. Your original assets do not change, and the new parameter is not synced.
 
-VRCQ や MCP からアバターをアップロードすることはありません。
+Neither VRCQ nor MCP ever uploads an avatar.
 
-## データの形
+## Data
 
-| 項目 | 規則 |
+| Field | Rules |
 | --- | --- |
-| `name` | 英数字と `_` で 40 文字まで |
-| `kind` | `muscle` または `blendshape` |
-| `curves` | 1〜96 本 |
-| `curves[].keys` | 2〜256 点。最初は 0 ミリ秒で、時刻の順に書きます |
+| `name` | Up to 40 letters, digits and `_` |
+| `kind` | `muscle` or `blendshape` |
+| `curves` | 1–96 curves |
+| `curves[].keys` | 2–256 points in time order, starting at 0 milliseconds |
 
-| `kind` | `property` | 値 | 動かすレイヤー |
+| `kind` | `property` | Values | Layer |
 | --- | --- | --- | --- |
-| `muscle` | Unity の Humanoid の筋肉名 | −1〜1 | Action |
-| `blendshape` | シェイプキー名。`path` にレンダラーの相対パスも書きます | 0〜100 | FX |
+| `muscle` | A Unity Humanoid muscle name | −1–1 | Action |
+| `blendshape` | A ShapeKey name, with the renderer's relative path in `path` | 0–100 | FX |
 
-最初の点の値は、モーションを止めたときの姿勢にも使います。
+The first point is also the pose used when the motion ends.
 
-お辞儀の一部です。全体は [bow.json](https://github.com/geniro-art/VRCQ/blob/main/examples/Studio/bow.json) にあります。
+This is part of a bow. The full version is [bow.json](https://github.com/geniro-art/VRCQ/blob/main/examples/Studio/bow.json).
 
 ```json
 {
@@ -47,8 +47,8 @@ VRCQ や MCP からアバターをアップロードすることはありませ�
 }
 ```
 
-## 使うとき
+## Use it
 
-`{"value":true}` で始まり、`{"value":false}` で終わります。お辞儀なら、約 2 秒後に終わらせます。続けて使うときは、終わらせてから 0.1 秒以上あけてください。
+Start with `{"value":true}` and end with `{"value":false}`. For the bow, end it after about two seconds. Leave at least 0.1 seconds before starting it again.
 
-アバターにもともとあるアクションや表情と、同じ部分を動かすことがあります。アップロードする前に、止めたときの姿勢まで確かめてください。
+It may move the same parts as your avatar's own actions and expressions. Before you upload, check the pose after it ends as well.

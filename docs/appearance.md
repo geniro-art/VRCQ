@@ -1,31 +1,31 @@
-**設定 → 外観** で、VRCQ の見た目を変えられます。選んだ見た目は次回も続きます。
+Change how VRCQ looks under **Settings → Appearance**. VRCQ remembers your choices.
 
-![外観の設定。テーマ、配色、アクセント、スタイル、効果が並ぶ](images/ui/appearance.webp)
+![Appearance settings with theme, palette, accent, style and effects](images/ui/appearance.webp)
 
-## テーマ
+## Theme
 
-**システム** は Windows の設定に合わせます。**ライト** と **ダーク** は固定です。
+**System** follows Windows. **Light** and **Dark** stay fixed.
 
-## 配色
+## Palette
 
-VRCQ、Neon、Classic、Catppuccin、Everforest、Gruvbox、Kanagawa、Rosé Pine、Solarized、Tokyo Night、Mono、High Contrast の 12 種類です。
+There are twelve: VRCQ, Neon, Classic, Catppuccin, Everforest, Gruvbox, Kanagawa, Rosé Pine, Solarized, Tokyo Night, Mono and High Contrast.
 
-文字が読みにくいときは **High Contrast** を試してください。
+If text is hard to read, try **High Contrast**.
 
-## アクセント
+## Accent
 
-ボタンや印の色です。
+The color of buttons and markers.
 
-- **自動** は、配色に合った色を使います。
-- 色の丸を押すか、`#FF9826` のようなカラーコードで指定できます。
-- 虹色の丸は **ゲーミング** です。色が変わり続けます。
+- **Auto** uses the palette's own color.
+- Select a dot, or enter a hex color such as `#FF9826`.
+- The rainbow dot is **Gaming**, which keeps changing color.
 
-## スタイル
+## Style
 
-角の形を **標準**、**シャープ**、**ラウンド** から選びます。
+Choose **Default**, **Sharp** or **Round** corners.
 
-## 効果
+## Effects
 
-背景の見せ方です。なし、Liquid Glass、Glass、Mica、透明、Wave、CRT から選べます。
+Choose how the background looks: None, Liquid Glass, Glass, Mica, Transparent, Wave or CRT.
 
-Liquid Glass、Glass、Mica、透明は、Windows の機能を使ってウィンドウの後ろを透かします。Windows のバージョンや、「透明効果」の設定によっては透けません。動きが重いと感じたら **なし** にしてください。
+Liquid Glass, Glass, Mica and Transparent use Windows to show what is behind the window. Depending on your Windows version and its transparency setting, they may look solid. If VRCQ feels slow, choose **None**.

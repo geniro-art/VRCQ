@@ -1,81 +1,81 @@
-VRChat のカメラの映像を見ながら、撮影と調整ができます。ゲーム内でカメラを手に持つ必要はありません。
+Watch VRChat's camera, adjust it and take photos without holding it in the game.
 
-![カメラの画面。上に映像と撮影ボタン、下に設定が並ぶ](images/ui/camera.webp)
+![The Camera page with the preview and shutter at the top and settings below](images/ui/camera.webp)
 
-## 写真を撮る
+## Take a photo
 
-1. VRChat のクイックメニューから **カメラ** を開きます。
-2. VRCQ の **カメラ** を開きます。
-3. 映像が出ないときは、中央の **ストリームを開始** か **Spout をオンにする** を押します。
-4. 右側の **撮影** を押します。
+1. Open **Camera** from VRChat's Quick Menu.
+2. Open **Camera** in VRCQ.
+3. If there is no picture, select **Start stream** or **Turn on Spout** in the middle.
+4. Select **Take photo** on the right.
 
-写真は、いつもの VRChat の写真と同じ場所に保存されます。
+Photos are saved in the same place as your other VRChat photos.
 
-**タイマー** を 1〜10 秒にすると、押してから時間をおいて撮ります。待っている間は **取り消す** で中止できます。**ズーム** と **露出** も右側で変えられます。
+Set **Timer** to 1–10 seconds to delay the shot, and select **Cancel** to stop it. **Zoom** and **Exposure** are there too.
 
-## カメラを動かす
+## Move the camera
 
-1. 映像をクリックします。
-2. **操作中** と出たら、`W` `A` `S` `D` で移動し、マウスで向きを変えます。
-3. `Esc` を押すか、もう一度クリックすると終わります。
+1. Click the preview.
+2. When **Controlling** appears, move with `W` `A` `S` `D` and look with the mouse.
+3. Press `Esc` or click again to stop.
 
-ほかのページやウィンドウに切り替えても終わります。VRCQ は操作を始めるときに VRChat の飛行モードをオンにし、終わるとオフに戻します。もともとオンだった場合は、そのままにします。
+Switching pages or windows also stops it. VRCQ turns on VRChat's Flying mode when you start, and turns it off when you stop. If it was already on, it stays on.
 
-速さは、**移動と追従** の **飛行速度** と **旋回速度** で変えられます。ドリーの再生中と、撮影計画の実行中は動かせません。
+Change the speed with **Fly speed** and **Turn speed** under **Motion and tracking**. You cannot move the camera while a dolly or a shot plan is playing.
 
-## モードを選ぶ
+## Choose a mode
 
-オフ、写真、ストリーム、絵文字、マルチレイヤー、プリント、ドローンから選べます。使えるモードは VRChat 側の条件で変わります。
+The modes are Off, Photo, Stream, Emoji, Multilayer, Print and Drone. VRChat decides which ones you can use.
 
-**カメラを閉じる** は、カメラをオフにします。VRCQ からカメラを開くことはできません。ゲームから起動してください。VRChat のクイックメニューか、アクションメニュー（`R`）の **Tools → Camera** で開けます。モードは、カメラが開いている間だけ選べます。
+**Close camera** turns the camera off. VRCQ cannot open the camera. Start it in the game, from VRChat's Quick Menu or from **Tools → Camera** in the Action Menu (`R`). You can choose a mode only while the camera is open.
 
-ゲーム内でカメラを開いている間、VRChat は **操作** ページの移動、視点、ジャンプを受け付けないことがあります。アバターを動かすときは、カメラを閉じてください。
+While the camera is open in the game, VRChat may ignore movement, view and jump from the **Controls** page. Close the camera to move your avatar.
 
-## 細かく調整する
+## Fine-tune the picture
 
-映像の下をスクロールすると、設定が並びます。VRChat が受け付ける項目だけが表示されます。
+Scroll down for more settings. Only those that VRChat accepts are shown.
 
-| まとまり | 主な項目 |
+| Group | Main settings |
 | --- | --- |
-| 映り込みと音声 | 自分、ほかのプレイヤー、環境、グリーンバック、UI を表示、カメラ位置の音声 |
-| レンズと色 | 焦点距離、絞り、焦点を表示、色相、彩度、明度 |
-| 移動と追従 | スムーズ移動、滑らかさ、追従位置、ロールとピッチの補正、飛行、速度 |
-| 撮影オプション | 横向き、トリガーで撮影、投げて閉じる |
+| Visibility and audio | Yourself, other players, environment, green screen, UI, sound from the camera's position |
+| Lens and color | Focal distance, aperture, focus overlay, hue, saturation, lightness |
+| Motion and tracking | Smoothing, tracking offset, roll and pitch leveling, flying, speeds |
+| Capture options | Landscape, trigger to shoot, fling to close |
 
-モードの下には、**自分を追う** と **つかみをロック** もあります。
+Below the mode buttons you can also make the camera look at you, or lock it against being grabbed.
 
-### 背景をグリーンバックにする
+### Use a green screen
 
-**グリーンバック** をオンにすると、VRCQ は先に **環境** をオフにします。もう一度押すと、環境が元どおり映ります。背景の色は、**レンズと色** の色相、彩度、明度で変えられます。
+Turning on the green screen first hides the environment. Select it again to bring the world back. Hue, saturation and lightness under **Lens and color** set the background color.
 
-映像が変わらないときは、VRChat 内でカメラの操作パネルを開いてから試してください。
+If the picture does not change, open the camera's own panel in VRChat and try again.
 
-## ほかのソフトに映像を渡す
+## Send the picture to other apps
 
-VRChat は Spout という仕組みで、カメラの映像をほかのソフトに渡せます。OBS などで受け取れます。
+VRChat shares the camera picture with other apps, such as OBS, through Spout.
 
-- **Spout ON / OFF** は、カメラを開いたまま映像の出力だけを切り替えます。
-- **設定 → 一般 → ストリーム出力** も同じ設定です。最初はオンで、VRChat につながったときに一度だけ反映されます。
+- **Spout ON / OFF** switches only the output and leaves the camera open.
+- **Settings → General → Stream output** is the same setting. It starts on and is applied once each time VRChat connects.
 
-## 解像度を変える
+## Change the resolution
 
-**解像度** の見出しに、`Spout 1920×1080 → 640×360` のように表示されます。左が VRChat から届いた大きさ、右が VRCQ に表示している大きさです。
+The **Resolution** heading reads like `Spout 1920×1080 → 640×360`: what arrives from VRChat, then what VRCQ displays.
 
-| 変えたいもの | 変える場所 |
+| To change | Go to |
 | --- | --- |
-| VRCQ での見え方 | **解像度 → プレビュー**。長辺 640〜1920、5〜30 fps |
-| ほかのソフトに渡る映像 | VRChat のカメラの「ストリームの解像度」 |
+| The view in VRCQ | **Resolution → Preview**. Long side 640–1920, 5–30 fps |
+| The picture other apps receive | Stream Resolution on the VRChat camera |
 
-プレビューの最初の設定は、長辺 640、10 fps です。大きくすると PC の負荷が増えます。写真の解像度には影響しません。
+The preview starts at 640 pixels and 10 fps. Larger settings use more of your PC. They do not affect photo resolution.
 
-## 映像が出ないとき
+## If there is no picture
 
-1. **Spout ON** になっているか見ます。
-2. VRChat のクイックメニューで、カメラを開き直します。
-3. VRChat と VRCQ が同じグラフィックボードで動いているか確かめます。ノート PC では、Windows の「設定 → システム → ディスプレイ → グラフィック」で両方をそろえてください。
+1. Check for **Spout ON**.
+2. Reopen the camera from VRChat's Quick Menu.
+3. Make sure VRChat and VRCQ use the same graphics card. On a laptop, match them in Windows under Settings → System → Display → Graphics.
 
-プレビューには音声が付きません。映像を VRCQ が保存することもありません。
+The preview has no sound, and VRCQ never saves the video.
 
-## 動きのある撮影
+## Moving shots
 
-カメラの経路と演技を時刻どおりに動かすには、[撮影計画](shots.md)を使います。
+To run a camera path and a performance on a schedule, use a [shot plan](shots.md).

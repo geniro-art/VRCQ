@@ -1,8 +1,8 @@
-VRCQ の設定ファイルは、作品の操作を書いた JSON です。ここでは `Lantern` というランタンの作品を例に、最初から作ります。すべての項目は [設定ファイルの仕様](manifest-spec.md)にあります。
+A VRCQ manifest is a JSON file that describes your product's controls. This page builds one for a lantern called `Lantern`. Every field is listed in the [Manifest specification](manifest-spec.md).
 
-## 1. ファイルを作る
+## 1. Create the file
 
-Prefab と同じ場所に、同じ名前で `〜.vrcq.json` を作ります。`Lantern.prefab` なら `Lantern.vrcq.json` です。文字コードは UTF-8 にします。
+Put it next to the prefab with the same name: `Lantern.prefab` gets `Lantern.vrcq.json`. Save it as UTF-8.
 
 ```json
 {
@@ -21,41 +21,41 @@ Prefab と同じ場所に、同じ名前で `〜.vrcq.json` を作ります。`L
 }
 ```
 
-これで、VRCQ には 3 つの操作が並びます。
+VRCQ now shows three controls.
 
-| 操作 | 見え方 | 最初のキー |
+| Control | Looks like | Default key |
 | --- | --- | --- |
-| Light | 押すたびに ON / OFF | `F8` |
-| Lift | 押している間だけ ON | 左クリック |
-| Glow | 0〜1 のスライダー | なし |
+| Light | ON / OFF with each press | `F8` |
+| Lift | On while held | Left click |
+| Glow | A slider from 0 to 1 | None |
 
-## 2. それぞれの意味を知る
+## 2. Know the fields
 
-- `version` は形式の番号です。いつも `1` と書きます。
-- `name` は見出しに出る作品名です。後から変えると、使う人が変えたキーが引き継がれません。
-- `requires` は、この作品を見分けるためのパラメーターです。書いたものをすべて持つアバターで、操作が表示されます。
-- `controls` は操作の一覧です。`address` には、ビルドした後のパラメーター名を書きます。大文字と小文字は区別します。
-- `bindings` は最初のキーです。省くと、画面のボタンだけになります。
+- `version` is the format number. Always write `1`.
+- `name` is the heading. If you change it later, users lose the keys they customized.
+- `requires` identifies your product. Controls appear on avatars that have every parameter listed.
+- `controls` lists the controls. `address` is the parameter's name after the build, and case matters.
+- `bindings` sets default keys. Without it, controls have only their buttons.
 
-```callouth 名前が変わる作品に注意
-Modular Avatar などの設定によっては、ビルドのときにパラメーター名が変わります。`address` には変わった後の名前が必要です。名前が固定されるように作ってください。
+```callouth Watch out for renamed parameters
+Modular Avatar and similar tools can rename parameters during the build. `address` needs the final name, so set up your product so that names stay fixed.
 ```
 
-## 3. VRCQ で試す
+## 3. Try it in VRCQ
 
-1. ファイルを `VRCQ.exe` の隣の `Manifests` フォルダーに置きます。
-2. ランタンを付けたアバターを VRChat で着ます。
-3. **専用ギミック** に操作が出るか見ます。
+1. Put the file in the `Manifests` folder next to `VRCQ.exe`.
+2. Wear an avatar with the lantern in VRChat.
+3. Look for the controls under **Gimmicks**.
 
-ファイルを書き換えて保存すると、2 秒ほどで反映されます。
+When you edit and save the file, the change appears in about two seconds.
 
-出てこないときは、**パラメータ** のページで `Lantern/Light` を検索してください。見つからなければ、名前が違うか、OSC に公開されていません。
+If nothing appears, search for `Lantern/Light` on the **Parameters** page. If it is not there, the name is different or it is not exposed over OSC.
 
-形式に間違いがあるファイルは読み込まれません。ほかのファイルには影響しません。
+A file with a mistake in it is skipped. Other files are not affected.
 
-## 4. 使える場面をしぼる
+## 4. Limit when keys work
 
-道具を出しているときだけキーを使いたい場合は、`when` を足します。
+To read keys only while the item is out, add `when`.
 
 ```json
 {
@@ -64,20 +64,20 @@ Modular Avatar などの設定によっては、ビルドのときにパラメ�
 }
 ```
 
-この例では、`Lantern/On` が 1 で、`Lantern/Fuel` が 1 以上のときだけキーを読みます。`desktop` を `true` にすると、VR モードではキーを読みません。どちらの場合も、画面のボタンは使えます。
+Here, keys work only while `Lantern/On` is 1 and `Lantern/Fuel` is at least 1. With `desktop` set to `true`, keys are not read in VR mode. The buttons in the window work either way.
 
-1 つの操作だけを使えなくしたいときは、その操作の中に `when` を書きます。条件を満たさない間は、画面のボタンも押せなくなります。
+To limit a single control, put `when` inside that control. While the condition is not met, its button is disabled too.
 
-## 5. 配布する
+## 5. Ship it
 
-- Prefab と設定ファイルに、それぞれの `.meta` も含めて配ります。
-- 使う人には、[VRCQ for Unity](unity.md) を入れてビルドするように案内します。
-- VRCQ for Unity なしで使えるようにするなら、[アバターに組み込みます](embed.md)。
+- Include the prefab, the manifest and the `.meta` file of each.
+- Tell users to add [VRCQ for Unity](unity.md) and build.
+- To work without VRCQ for Unity, [embed](embed.md) the profile.
 
-## 整数で切り替わる道具
+## Tools driven by one integer
 
-「構える」「使う」「補充する」が 1 つの整数パラメーターで決まる作品には、専用の書き方があります。[仕様](manifest-spec.md)の「整数の操作」を見てください。[Sample.vrcq.json](https://github.com/geniro-art/VRCQ/blob/main/examples/Sample.vrcq.json) に、すべての項目を使った例があります。
+When a single integer parameter decides between raising, using and refilling a tool, use the form under "Integer controls" in the [specification](manifest-spec.md). [Sample.vrcq.json](https://github.com/geniro-art/VRCQ/blob/main/examples/Sample.vrcq.json) uses every field.
 
-## Unity の画面から作る
+## Create it from the Unity Inspector
 
-VRCQ for Unity を入れていれば、JSON を手で書かずに済みます。Inspector の **VRCQ Manifest** で **Controls** を設定し、**Save controls beside prefab…** を押すと書き出せます。
+With VRCQ for Unity you do not have to write JSON by hand. Set up **Controls** on **VRCQ Manifest** in the Inspector and select **Save controls beside prefab…**.

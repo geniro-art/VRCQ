@@ -43,9 +43,11 @@ try {
 } finally {
     if ([IO.File]::Exists($stage)) { [IO.File]::Delete($stage) }
 }
-foreach ($name in "Start.txt", "LICENSE.txt", "ThirdPartyNotices.txt") {
+foreach ($name in "LICENSE.txt", "ThirdPartyNotices.txt") {
     [IO.File]::Copy((Join-Path $source $name), (Join-Path $dir $name), $true)
 }
+# Versions up to 0.0.12 installed this file.
+[IO.File]::Delete((Join-Path $dir "Start.txt"))
 # Install only examples listed by the current build. Keep local edits.
 foreach ($line in Get-Content -LiteralPath (Join-Path $source "SHA256SUMS")) {
     if ($line -cmatch "^[0-9a-f]{64}  (examples/Studio/[A-Za-z0-9_.-]+\.json)$") {

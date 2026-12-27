@@ -1,39 +1,39 @@
-VRChat を起動していなくても、通知への返事や、フレンドの招待ができます。使うには[連携](account.md)が必要です。
+Answer notifications and invite friends, even while VRChat is closed. You need a [linked account](account.md).
 
-![フレンドの画面。通知と、オンラインのフレンドが並ぶ](images/ui/friends.webp)
+![The Friends page with notifications and friends online](images/ui/friends.webp)
 
-## 通知に返事をする
+## Answer notifications
 
-左の一覧の数字は、通知の件数です。
+The number in the page list is how many you have.
 
-| 通知 | ボタン |
+| Notification | Button |
 | --- | --- |
-| フレンドリクエスト | **承認** |
-| 招待 | **参加** |
-| 招待のリクエスト | **招待** |
-| 招待やリクエストへの返信 | 内容の確認だけ |
+| Friend request | **Accept** |
+| Invite | **Join** |
+| Asks for an invite | **Invite** |
+| Reply to an invite or request | Read only |
 
-**消去** は、通知を一覧から消します。フレンドリクエストを断る操作も兼ねるので、注意してください。
+**Clear** removes a notification. Take care: clearing a friend request also declines it.
 
-## 会いに行く、呼ぶ
+## Meet up
 
-オンラインのフレンドには、いる場所と、使えるボタンが並びます。
+Each friend who is online shows where they are and what you can do.
 
-| ボタン | 動き |
+| Button | What happens |
 | --- | --- |
-| 参加 | そのインスタンスへの招待を、自分に送ります |
-| 参加をリクエスト | 招待してほしいと相手に伝えます |
-| 招待 | 今いるインスタンスに相手を招待します |
+| Join | Sends you an invite to their instance |
+| Request invite | Asks them to invite you |
+| Invite | Invites them to the instance you are in |
 
-**参加** を押しても、すぐには移動しません。ゲーム内に届いた招待を承認すると移動します。
+**Join** does not move you right away. Accept the invite in the game to go there.
 
-**招待** を使うには、自分がワールドに入っている必要があります。
+You need to be in a world to use **Invite**.
 
-## いる場所の見かた
+## Where friends are
 
-| 表示 | 意味 |
+| Text | Meaning |
 | --- | --- |
-| ワールド名 · パブリック など | その公開範囲のインスタンスにいます |
-| プライベート | 場所を公開していません |
-| 移動中 | ワールドを移動しています |
-| Web・アプリ | ゲームではなく、サイトやスマートフォンのアプリを使っています |
+| World name · Public, and so on | In an instance of that kind |
+| Private world | They do not share their location |
+| Travelling | Moving between worlds |
+| Website or app | On the website or the phone app, not in the game |

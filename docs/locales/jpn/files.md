@@ -1,0 +1,76 @@
+VRCQ のデータは、Windows ユーザーごとに `%LOCALAPPDATA%\VRCQ` に保存されます。エクスプローラーのアドレス欄に貼り付けると開けます。
+
+## フォルダーの中身
+
+| 名前 | 内容 | 消すとどうなるか |
+| --- | --- | --- |
+| `settings.json` | 設定と、手動で登録した操作 | 初期設定に戻ります |
+| `mcp.token` | MCP の合い言葉 | 次に MCP をオンにすると作り直します |
+| `cloud.sqlite3` | 暗号化した VRChat のセッション | 連携が切れます |
+| `Exports` | 書き出した `.vrcq.json` | 書き出したファイルがなくなります |
+| `Animations` | MCP で作ったモーションのデータ | 書き出したファイルがなくなります |
+| `Avatars`、`Expressions` | 以前の形式のアバター情報 | 古いアバターで操作が出なくなることがあります |
+| `Windows` | 追加で開いたウィンドウの設定 | 追加ウィンドウが初期設定に戻ります |
+| `View` | WebView2 の作業用データ | 自動で作り直します |
+
+`Manifests` フォルダーだけは、`VRCQ.exe` と同じ場所にあります。
+
+## バックアップと引っ越し
+
+VRCQ を終了してから、`settings.json` をコピーします。別の PC の同じ場所に置けば、設定を引き継げます。`Manifests` のファイルも一緒にコピーしてください。
+
+`cloud.sqlite3` は、別の PC や別の Windows ユーザーでは読めません。移した先で、もう一度[連携](account.md)します。
+
+## settings.json
+
+普段は画面から変えてください。手で直すときは、先に VRCQ を終了します。知らない項目や範囲外の値があると、読み込めません。
+
+| 項目 | 初期値 | 内容 |
+| --- | --- | --- |
+| `osc` | `true` | OSC 通信 |
+| `port` | `0` | 送信ポート。0 は自動 |
+| `launchProfiles` | 0 番が 1 件 | 起動プロフィール。`id`、`name`、`desktop` |
+| `oscTargets` | `[0]` | つなぐプロフィールの番号 |
+| `input` | `false` | マウス・キー操作 |
+| `focusKey` | `"Ctrl+Shift+Q"` | ウィンドウ切替。空ならオフ |
+| `keyOverrides` | なし | 変更したキー |
+| `presets` | `true` | 対応アバターを自動検出 |
+| `pauseGimmicksWithCamera` | `true` | カメラ使用中に専用ギミックを止める |
+| `streamOutput` | `true` | ストリーム出力 |
+| `cameraPreview` | `{"edge":640,"fps":10}` | プレビューの長辺と更新頻度 |
+| `hotReload` | `false` | ホットリロード |
+| `mcp`、`mcpPort` | `false`、`9231` | MCP |
+| `startupHeadless` | `false` | VRChat に合わせた起動を UIなし にする |
+| `unityStartupHeadless` | なし | Unity に合わせた起動を UIなし にする |
+| `locale` | `""` | 表示言語。`ja` `en` `ko` `zh` `es` `pt`、空は自動 |
+| `appearance` | | `theme`、`palette`、`accent`、`style`、`effects` |
+| `sidebar` | `{"collapsed":false,"width":168}` | 左の一覧。幅は 140〜320 |
+| `library` | `[]` | 手動登録。`mode` は `auto`、`always`、`off` |
+
+自動起動のオンとオフは、このファイルではなく Windows に登録します。
+
+| 種類 | 登録先 |
+| --- | --- |
+| インストール版、ZIP 版 | `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` の `VRCQ` |
+| MSIX 版 | Windows の「スタートアップ アプリ」 |
+
+## VRCQ.exe の起動オプション
+
+| オプション | 動き |
+| --- | --- |
+| なし | 画面を開きます。動いていれば、それを表示します |
+| `--mcp-stdio` | MCP の中継として動きます |
+| `--enable-mcp` | MCP をオンにして開きます |
+
+ほかのオプションは、自動起動や追加ウィンドウのために VRCQ が自分で使います。
+
+## インストーラーのオプション
+
+| オプション | 動き |
+| --- | --- |
+| `/S` | 画面を出さずにインストールします |
+| `/D=<パス>` | インストール先。最後に、引用符なしで書きます |
+
+```text
+VRCQ-Setup.exe /S /D=C:\Tools\VRCQ
+```

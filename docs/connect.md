@@ -1,44 +1,44 @@
-VRCQ は、OSC という仕組みで VRChat とやり取りします。VRChat 側で OSC をオンにすれば、あとは自動でつながります。
+VRCQ talks to VRChat through OSC. Turn on OSC in VRChat and the two connect by themselves.
 
-## VRChat で OSC をオンにする
+## Turn on OSC in VRChat
 
-1. アクションメニューを開きます。デスクトップでは `R` キー、VR ではメニューボタンの長押しです。
-2. **オプション → OSC** を開きます。
-3. **Enabled** をオンにします。
+1. Open the Action Menu. Press `R` on desktop, or hold the menu button in VR.
+2. Go to **Options → OSC**.
+3. Turn on **Enabled**.
 
-VRCQ が起動していれば、数秒でつながります。VRCQ の OSC 通信は最初からオンです。
+If VRCQ is open, it connects within a few seconds. OSC is already on in VRCQ.
 
-## 左下の鎖を見る
+## Read the chain
 
-VRCQ の左下には、VRC のアイコンと鎖が並んでいます。鎖が VRChat との接続を表します。
+The bottom left of VRCQ shows a VRC icon and a chain. The chain is your connection.
 
-| 見た目 | 意味 | すること |
+| Chain | Meaning | What to do |
 | --- | --- | --- |
-| 輪がつながり、色が付いている | VRChat とつながっています | そのまま使えます |
-| 輪の間が点滅している | VRChat を探しています | VRChat の起動と OSC の設定を確かめます |
-| 輪が切れている | OSC 通信を止めています | 鎖を押してオンにします |
+| Closed and colored | Connected to VRChat | Nothing. You are ready |
+| Blinking in the middle | Looking for VRChat | Check that VRChat is running with OSC on |
+| Broken | OSC is off in VRCQ | Select the chain to turn it on |
 
-VRC のアイコンは、VRChat の状態を表します。
+The VRC icon shows VRChat itself.
 
-| 見た目 | 意味 |
+| Icon | Meaning |
 | --- | --- |
-| 薄い | 起動していません。**接続** のページの **起動** で始められます |
-| 点線の吹き出し | 起動の途中です |
-| 白い吹き出し | アバターを読み込んでいます |
-| はっきり見える | 起動しています |
+| Faded | Not running. Select **Launch** on the **Connect** page to start it |
+| Dashed speech bubble | Starting |
+| White speech bubble | Loading your avatar |
+| Clear | Running |
 
-鎖を押すと、通信のオンとオフが切り替わります。オンの間は、途切れても自動でつなぎ直します。オフにすると、つなぎ直しもしません。**設定 → 詳細設定 → OSC 通信** も同じスイッチです。
+Select the chain to switch the connection off or on. While it is on, VRCQ reconnects by itself. While it is off, it does not. **Settings → Advanced → OSC connection** is the same switch.
 
-## つながらないとき
+## If it does not connect
 
-1. VRChat のアクションメニューで、OSC が **Enabled** になっているか見直します。
-2. VRCQ の鎖を押してオフにし、もう一度押してオンにします。
-3. **設定 → 詳細設定 → 送信ポート** が空欄（自動）になっているか見ます。
-4. ほかの OSC アプリを閉じて、2 を繰り返します。
-5. VRChat のアバターを着替え直します。
+1. Check again that OSC is **Enabled** in VRChat's Action Menu.
+2. Select the chain to turn it off, then select it again.
+3. Check that **Settings → Advanced → Send port** is empty (Auto).
+4. Close other OSC apps and repeat step 2.
+5. Change avatars in VRChat.
 
-それでも直らなければ [困ったとき](troubleshooting.md)へ進んでください。
+Still stuck? Go to [Troubleshooting](troubleshooting.md).
 
-## VRChat を 2 つ以上起動する
+## Run more than one VRChat
 
-複数の VRChat を使い分けるには、起動プロフィールを使います。[複数の VRChat](profiles.md)を見てください。
+Use launch profiles. See [Several VRChat windows](profiles.md).

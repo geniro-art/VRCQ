@@ -1,81 +1,81 @@
-`*.vrcq.json` の仕様です。バージョンは 1 です。はじめて作る人は、先に [設定ファイルの書き方](Manifest.md)を読んでください。
+The specification of `*.vrcq.json`, version 1. If this is your first manifest, start with [Write a manifest](Manifest.md).
 
-## 全体の決まり
+## General rules
 
-- 文字コードは UTF-8、大きさは 512 KiB までです。
-- ここにない項目を書くと、ファイル全体が無効になります。
-- 操作の定義だけを書けます。送信先、外部プログラム、スクリプト、起動設定、キー入力の許可は書けません。
-- `/avatar/parameters/` を除いた名前を、このページでは「パラメーター名」と呼びます。
+- Files are UTF-8, up to 512 KiB.
+- An unknown field makes the whole file invalid.
+- A manifest only defines controls. It cannot name a destination, an external program, a script, a launch setting or permission to read input.
+- On this page, a "parameter name" is the address without `/avatar/parameters/`.
 
-## トップレベル
+## Top level
 
-| 項目 | 型 | 必須 | 規則 |
+| Field | Type | Required | Rules |
 | --- | --- | --- | --- |
-| `version` | 整数 | はい | `1` |
-| `name` | 文字列 | はい | 1〜64 文字 |
-| `controls` | 配列 | はい | 1〜64 件。`address` は重複できません |
-| `requires` | 配列 | | パラメーター名を 64 件まで。すべて届くと一致します。配布するファイルでは 1 件以上書きます |
-| `avatar` | 文字列 | | `avtr_` で始まる ID。個人用です。配布するファイルには書きません |
-| `bindings` | オブジェクト | | 最初のキー。パラメーター名をキーにします |
-| `desktop` | 真偽値 | | `true` なら VR モードで物理キーを読みません |
-| `when` | オブジェクト | | 物理キーを読む条件 |
-| `sidestep` | オブジェクト | | 短い横移動 |
+| `version` | Integer | Yes | `1` |
+| `name` | String | Yes | 1–64 characters |
+| `controls` | Array | Yes | 1–64 items. Addresses must be unique |
+| `requires` | Array | | Up to 64 parameter names. Matches when all of them are present. Files you share need at least one |
+| `avatar` | String | | An ID starting with `avtr_`. For personal use, not for files you share |
+| `bindings` | Object | | Default keys, by parameter name |
+| `desktop` | Boolean | | `true` ignores physical keys in VR mode |
+| `when` | Object | | Conditions for reading physical keys |
+| `sidestep` | Object | | A short step to the side |
 
-`avatar` と `requires` の両方を書くと、`Manifests` フォルダーの設定は両方が一致したときに使います。手動登録では、画面に出すかどうかを `avatar` だけで決めます。どちらの場合も、物理キーを使うには両方の一致が必要です。
+If a file has both `avatar` and `requires`, a profile in the `Manifests` folder needs both to match. For manual registration, `avatar` alone decides whether controls are shown. Physical keys always need both.
 
-## 操作
+## Controls
 
-`controls` の各項目です。
+The items in `controls`:
 
-| 項目 | 型 | 必須 | 規則 |
+| Field | Type | Required | Rules |
 | --- | --- | --- | --- |
-| `label` | 文字列 | はい | 1〜64 文字 |
-| `kind` | 文字列 | はい | `hold`、`toggle`、`int`、`float` |
-| `address` | 文字列 | はい | `/avatar/parameters/` で始まる完全な名前 |
-| `min`、`max` | 数値 | | `int` と `float` の範囲。初期値は 0 と 1 です。±1,000,000 以内で、`int` では整数にします |
-| `optional` | 真偽値 | | `true` なら、対応する Bool が届いたときだけ表示します。`hold` と `toggle` で使います |
-| `when` | オブジェクト | | この操作を使える条件。満たさない間は、画面のボタンも無効です |
-| `key` | 文字列 | | 古い書き方です。`hold` と `toggle` だけで使えます。同じ操作を `bindings` に書くと無効になります |
+| `label` | String | Yes | 1–64 characters |
+| `kind` | String | Yes | `hold`, `toggle`, `int` or `float` |
+| `address` | String | Yes | A full name starting with `/avatar/parameters/` |
+| `min`, `max` | Number | | The range of `int` and `float`. Defaults are 0 and 1. Within ±1,000,000, and whole numbers for `int` |
+| `optional` | Boolean | | `true` shows the control only when the matching Bool has been reported. For `hold` and `toggle` |
+| `when` | Object | | Conditions for this control. Until they are met, its button is disabled too |
+| `key` | String | | The older form, for `hold` and `toggle` only. It is an error to list the same control in `bindings` as well |
 
-| `kind` | 必要な型 | 動き |
+| `kind` | Needs | Behavior |
 | --- | --- | --- |
-| `hold` | Bool | 押すと `true`、離すと `false` |
-| `toggle` | Bool | 押すたびに反転 |
-| `int` | Int | スライダー。`bindings` で整数の操作にできます |
-| `float` | Float | スライダー |
+| `hold` | Bool | `true` while pressed, `false` on release |
+| `toggle` | Bool | Flips with each press |
+| `int` | Int | A slider, or an integer control through `bindings` |
+| `float` | Float | A slider |
 
-パラメーター名は UTF-8 で 240 バイトまでです。`*` `?` `[` `]` `{` `}` `#` `,` と制御文字は使えません。
+A parameter name is up to 240 bytes of UTF-8, without control characters or `*` `?` `[` `]` `{` `}` `#` `,`.
 
-## キー
+## Keys
 
-`hold` と `toggle` には、次の名前を 1 つ指定できます。
+Give a `hold` or `toggle` one of these names.
 
-| 種類 | 名前 |
+| Group | Names |
 | --- | --- |
-| マウス | `MouseLeft`、`MouseRight`、`MouseMiddle`、`Mouse4`、`Mouse5` |
-| 文字 | `E`、`H`、`J`、`Q`、`T` |
-| 数字 | `Digit1`、`Digit2`、`Digit3` |
-| その他 | `Space`、`Alt`、`F1`〜`F12` |
+| Mouse | `MouseLeft`, `MouseRight`, `MouseMiddle`, `Mouse4`, `Mouse5` |
+| Letters | `E`, `H`, `J`, `Q`, `T` |
+| Digits | `Digit1`, `Digit2`, `Digit3` |
+| Other | `Space`, `Alt`, `F1`–`F12` |
 
-`Alt` は左右を区別しません。`float` と、`controls` にない名前には指定できません。使う人は、自分の PC でほかの文字や数字にも変えられます。
+`Alt` means either side. You cannot bind a `float` or a name that is not in `controls`. Users can choose other letters and digits on their own PC.
 
-同じキーを別々のパラメーターに割り当てると、同時に動きます。
+If different parameters share a key, they all act at once.
 
-## 条件
+## Conditions
 
-`when` には、パラメーター名ごとに条件を書きます。すべてを満たしたときに使えます。まだ届いていないパラメーターは、条件を満たしません。
+`when` holds one condition per parameter name, and all must be met. A parameter that has not been reported never meets its condition.
 
-| 書き方 | 意味 |
+| Form | Meaning |
 | --- | --- |
-| `[1, 2]` | 値が 1 か 2。1〜32 件 |
-| `{"min": 1}` | 1 以上 |
-| `{"min": 1, "max": 5}` | 1 以上 5 以下 |
+| `[1, 2]` | 1 or 2. 1–32 values |
+| `{"min": 1}` | At least 1 |
+| `{"min": 1, "max": 5}` | From 1 to 5 |
 
-Bool は、`false` を 0、`true` を 1 として比べます。1 か所に書ける条件は 16 件までです。
+A Bool counts as 0 for `false` and 1 for `true`. Each `when` takes up to 16 conditions.
 
-## 整数の操作
+## Integer controls
 
-1 つの Int パラメーターに、構える、使う、補充するといった操作をまとめられます。`bindings` に、キー名の代わりにオブジェクトを書きます。
+One Int parameter can carry several actions, such as raise, use and refill. In `bindings`, write an object instead of a key name.
 
 ```json
 {
@@ -92,25 +92,25 @@ Bool は、`false` を 0、`true` を 1 として比べます。1 か所に書�
 }
 ```
 
-| 項目 | 規則 |
+| Field | Rules |
 | --- | --- |
-| `when` | `requires` に含まれる、別の Int パラメーター名 |
-| `enabled` | 操作できる `when` の値。1〜32 件 |
-| `rest` | 何も押していないときの値 |
-| `modifier` | 押している間だけ `value` を送ります。画面では押すたびに切り替わります |
-| `pulses` | 1〜8 件。押すと `value` を約 100 ミリ秒送ります |
-| `pulses[].modified` | `modifier` が有効なとき、代わりに送る値 |
+| `when` | Another Int parameter name listed in `requires` |
+| `enabled` | Values of `when` that allow the control. 1–32 values |
+| `rest` | The value while nothing is pressed |
+| `modifier` | Sends `value` while held. In the window it toggles with each press |
+| `pulses` | 1–8 items. A press sends `value` for about 100 ms |
+| `pulses[].modified` | Sent instead while `modifier` is active |
 
-- 値はどれも操作の `min`〜`max` に収めます。0 も範囲に入っている必要があります。
-- キーは重複できません。`pulses` の `value` も重複できません。
-- パルスが終わると、`modifier` の状態に合う値に戻ります。
-- `when` の値が `enabled` から外れたとき、着替え、一時停止、VRChat が手前でなくなったときは 0 を送ります。
-- 使える間は、同じキーの `hold` や `toggle` より優先します。
-- VR モードでは使えません。
+- Every value, and 0, must fit the control's `min` and `max`.
+- Keys must be unique, and so must the `value` of each pulse.
+- After a pulse, the value returns to whatever `modifier` calls for.
+- VRCQ sends 0 when `when` leaves `enabled`, and on an avatar change, a pause or when VRChat loses focus.
+- While available, these keys take priority over a `hold` or `toggle` with the same key.
+- They do not work in VR mode.
 
-## 短い横移動
+## A short step to the side
 
-`sidestep` は、体を傾ける操作などに合わせて、プレイヤーを少しだけ横に動かします。`desktop` を `true` にする必要があります。
+`sidestep` moves the player slightly sideways along with a control such as leaning. It requires `desktop` to be `true`.
 
 ```json
 {
@@ -129,60 +129,60 @@ Bool は、`false` を 0、`true` を 1 として比べます。1 か所に書�
 }
 ```
 
-| 項目 | 規則 |
+| Field | Rules |
 | --- | --- |
-| `left`、`right` | 同じファイルにある `hold` のパラメーター名 |
-| `offset` | 動いた量を受け取る Float。左が負、右が正です。`controls` には書きません |
-| `range` | `offset` の 1 が表す距離。0.05〜0.3 メートル |
-| `reach` | 姿勢ごとの移動距離。1〜4 件を `upright` の小さい順に書きます |
-| `reach[].upright` | 0〜1。VRChat の Upright がこの値を超える、最後の行を使います |
-| `reach[].metres` | 0.02 から `range` まで |
-| `when` | 動き始める条件。すべてを満たす必要があります |
-| `any` | 条件の組を 8 組まで。どれか 1 組を満たせば動きます |
+| `left`, `right` | Parameter names of two `hold` controls in this file |
+| `offset` | A Float that receives the distance moved. Left is negative. Do not list it in `controls` |
+| `range` | The distance that an `offset` of 1 stands for. 0.05–0.3 metres |
+| `reach` | Distance by stance. 1–4 rows in rising order of `upright` |
+| `reach[].upright` | 0–1. The last row that VRChat's Upright exceeds is used |
+| `reach[].metres` | From 0.02 to `range` |
+| `when` | Conditions to start. All must be met |
+| `any` | Up to 8 sets of conditions. One set must be met |
 
-- アバターが `offset` を持たない場合は動きません。
-- 接地して、前後に止まっているときだけ動きます。
-- `W` `A` `S` `D`、矢印キー、`Space` を押すか、VRChat が手前でなくなると中止します。
-- キーを離すと、受け取った横方向の速さから見積もった距離だけ戻ります。
+- Nothing moves if the avatar lacks `offset`.
+- It works only while grounded and not moving forward or back.
+- `W` `A` `S` `D`, an arrow key, `Space` or losing focus cancels it.
+- On release, the player moves back by a distance estimated from the reported sideways speed.
 
-## 物理キーが働く条件
+## When physical keys work
 
-次のすべてを満たしたときに、キーとマウスを読みます。
+VRCQ reads keys and the mouse when all of these are true.
 
-1. PC で **マウス・キー操作** が許可されている
-2. VRChat につながっていて、一番手前にある
-3. `avatar` と `requires` が一致している
-4. 操作先の型を、OSC か OSCQuery で確認できている
-5. `desktop` と `when` の条件を満たしている
+1. **Mouse & key bindings** is allowed on this PC
+2. VRChat is connected and in front
+3. `avatar` and `requires` match
+4. OSC or OSCQuery has confirmed the type of the target
+5. The conditions in `desktop` and `when` are met
 
-VRCQ が自分で送った値は、確認に使いません。
+Values that VRCQ itself sent do not count as confirmation.
 
-## 設定が重なったとき
+## When profiles overlap
 
-同じ `address` を複数の設定が使うときは、次の順で 1 つを選びます。重ならない操作は、どれも使えます。
+If several profiles use the same `address`, one wins in this order. Everything that does not overlap stays available.
 
-1. **常に優先** にした手動登録
-2. アバターに組み込まれた設定
-3. 手動登録のうち、`avatar` が一致するもの
-4. 手動登録のうち、`requires` が一致するもの、または両方を省いたもの
-5. `Manifests` フォルダーの設定。`avatar` 付きを先にし、同じ順位ならファイル名の順です
+1. Manual registration set to **Override**
+2. Profiles embedded in the avatar
+3. Manual registration whose `avatar` matches
+4. Manual registration whose `requires` matches, or that has neither
+5. The `Manifests` folder. Those with `avatar` come first, then file name order
 
-手動登録どうしでは、後から登録したものを使います。組み込まれた設定どうしでは、最初のものを使います。手動登録と `Manifests` に同じ内容があるときは、**無効** も含めて手動登録の選択に従います。
+Among manual registrations, the newest wins. Among embedded profiles, the first wins. If the same content is in manual registration and in `Manifests`, the manual choice applies, including **Off**.
 
-1 体のアバターで使える操作は、合わせて 256 個までです。
+An avatar can have up to 256 controls in total.
 
-## Manifests フォルダー
+## The Manifests folder
 
-- `VRCQ.exe` と同じ場所の `Manifests` にある `*.vrcq.json` を、ファイル名の順に 64 件まで読みます。中のフォルダーは見ません。
-- 起動、設定の変更、再接続、着替えのときに読み直します。OSC がオンの間は、約 2 秒ごとにも確かめます。
-- `requires` か `avatar` がないファイルは、自動では使いません。
-- **対応アバターを自動検出** をオフにすると、フォルダーの設定も、組み込まれた設定も使いません。
-- MSIX 版では使えません。**設定 → 詳細設定 → 手動登録** で読み込んでください。
+- VRCQ reads up to 64 `*.vrcq.json` files, in name order, from `Manifests` next to `VRCQ.exe`. It ignores subfolders.
+- It rereads them at startup, on a settings change, a reconnection or an avatar change, and about every two seconds while OSC is on.
+- A file with neither `requires` nor `avatar` is never used automatically.
+- Turning off **Detect compatible avatars** disables both this folder and embedded profiles.
+- The MSIX edition does not use it. Import files under **Settings → Advanced → Manual registration**.
 
-## 個人のキーの保存
+## Personal keys
 
-使う人が変えたキーは、`settings.json` の `keyOverrides` に差分だけ保存します。作品の `name`、`avatar`、パラメーター名、操作の種類、パルスの `value` で見分けます。`label` や順番を変えても引き継がれます。
+Keys that a user changes are stored as differences in `keyOverrides` in `settings.json`. They are identified by the profile's `name`, `avatar`, parameter name, kind and pulse `value`, so changing a `label` or the order is safe.
 
-## 以前の形式
+## Older format
 
-`*.bindings.json` も読み込めます。同じ名前の設定で `bindings` が空で、整数の操作が 1 件だけの場合に限ります。新しく作るときは `bindings` に書いてください。
+`*.bindings.json` still works, but only for a profile of the same name with empty `bindings` and exactly one integer control. Use `bindings` for new work.

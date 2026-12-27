@@ -1,0 +1,38 @@
+system:
+  default_lang: eng
+  languages: [eng, jpn]
+  files:
+    default_layout: false
+document:
+  title: Finding your way around
+  url: use.md
+  icon: icons/use.svg
+  children:
+    - document:
+        title: Gimmicks
+        url: gimmicks.md
+        icon: icons/gimmicks.svg
+    - document:
+        title: Keys and mouse
+        url: keys.md
+        icon: icons/keys.svg
+    - document:
+        title: Avatar
+        url: avatar.md
+        icon: icons/avatar.svg
+    - document:
+        title: Expression Menu
+        url: expressions.md
+        icon: icons/expressions.svg
+    - document:
+        title: Camera
+        url: camera.md
+        icon: icons/camera.svg
+    - document:
+        title: Shot plans
+        url: shots.md
+        icon: icons/shots.svg
+    - document:
+        title: Parameters
+        url: parameters.md
+        icon: icons/parameters.svg

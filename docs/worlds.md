@@ -1,33 +1,33 @@
-最近行ったワールドとお気に入りから、新しいインスタンスを作れます。使うには[連携](account.md)が必要です。
+Open a new instance of a recent or favorite world. You need a [linked account](account.md).
 
-![ワールドの画面。画像と名前、人数が並ぶ](images/ui/worlds.webp)
+![The Worlds page with pictures, names and player counts](images/ui/worlds.webp)
 
-## インスタンスを作る
+## Open an instance
 
-1. **最近** か **お気に入り** を選びます。
-2. 行きたいワールドを押します。
-3. **公開範囲** と **地域** を選びます。
-4. **作成** を押します。
-5. ゲーム内に届いた招待を承認します。
+1. Choose **Recent** or **Favorites**.
+2. Select a world.
+3. Choose **Who can join** and a **Region**.
+4. Select **Create**.
+5. Accept the invite that arrives in the game.
 
-![インスタンスを作る画面。公開範囲と地域を選ぶ](images/ui/world-open.webp)
+![The dialog for a new instance with access and region](images/ui/world-open.webp)
 
-VRChat の外からプレイヤーを直接移動させることはできません。そのため、VRCQ は自分に招待を送ります。
+Nothing outside VRChat can move a player directly, so VRCQ sends you an invite instead.
 
-## 公開範囲
+## Who can join
 
-| 選択 | 入れる人 |
+| Choice | Who gets in |
 | --- | --- |
-| インバイト | 自分が招待した人 |
-| インバイト+ | 招待した人。中にいる人への参加リクエストもできます |
-| フレンド | 自分のフレンド |
-| フレンド+ | 中にいる人のフレンド |
-| パブリック | だれでも |
+| Invite | People you invite |
+| Invite+ | People who are invited. Others can ask those inside |
+| Friends | Your friends |
+| Friends+ | Friends of anyone inside |
+| Public | Anyone |
 
-最初は、一番狭い **インバイト** が選ばれています。
+The narrowest choice, **Invite**, is selected at first.
 
-地域は、集まる人に近い場所を選ぶと遅れが少なくなります。
+Pick a region close to the people joining for the least delay.
 
-## 一覧が古いとき
+## If the list is out of date
 
-右上の **更新** を押します。最近のワールドは 50 件まで表示します。
+Select **Refresh** at the top right. Recent holds up to 50 worlds.

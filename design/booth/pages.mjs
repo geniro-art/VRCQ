@@ -1,5 +1,5 @@
-// Render the BOOTH thumbnail and guide pages, with an index.html to view them all, to build/booth: mise run booth [number,...]
-// The photographs come from Unity: see design/booth/unity/README.md
+// Render the BOOTH thumbnail and guide pages to build/booth-images, and build/booth/index.html to view them all: mise run build:booth [number,...]
+// The photographs come from Unity: see docs/booth.md
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
 import fs from 'node:fs'
@@ -46,7 +46,10 @@ function connect(shots){
  card(56,373,'PC でも VR でも','どちらの遊び方でも使える',icon('desktop',162,944,130,C.ink,2)+
   `<g fill="none" stroke="${C.orange}" stroke-width="11" stroke-linejoin="round" stroke-linecap="round"><path d="M262 906h118q14 0 14 14v52q0 14-14 14h-30l-14-18h-30l-14 18h-30q-14 0-14-14v-52q0-14 14-14ZM274 906q0-34 47-34t47 34"/></g>`)+
  card(453,374,'着替えても OK','今のアバターに自動で対応',wear(453,'wear-1')+wear(641,'wear-3')+'<path d="M640 810v256M453 1066h374" stroke="#000" stroke-width="10"/>'+arrow(604,1010,676,1010,C.orange,16))+
- card(851,373,'Unity なしで OK','操作とカメラはすぐ使える',icon('avatar',958,944,136,C.ink,2.2)+icon('camera',1118,944,136,C.orange,2.2))
+ card(851,373,'いろいろできる','VRChat をもっと便利に',
+  [['heart','フレンド'],['globe','ワールド'],['shirt','着替え'],['camera','カメラ'],['chat','チャット'],['height','身長']].map(([name,label],i)=>{
+   const x=918+i%3*120,y=876+(i>2)*118
+   return icon(name,x,y,62,i%2?C.orange:C.ink,2.2)+text(x,y+60,25,label,{anchor:'middle',weight:700})}).join(''))
 }
 
 function avatars(shots){
@@ -57,23 +60,14 @@ function avatars(shots){
 }
 
 function camera(shots){
- const y=892,h=248,box=(x,art)=>frame([[x,y],[x+274,y],[x+274,y+h],[x,y+h]],'#00d640',art),im=(x,name,extra='')=>`<image href="${photo(name)}" x="${x}" y="${y}" width="274" height="${h}" preserveAspectRatio="xMidYMid slice" ${extra}/>`
- const caption=(x,name,label)=>icon(name,x+30,1190,52,C.ink,2.4)+text(x+68,1204,label.length>5?29:38,label,{weight:700})
- return heading('camera','カメラ','カメラをみながらメニューを操作！',50)+
- frame([[56,270],[1224,270],[1224,862],[56,862]],'#16191d',image(shots.camera,56,270,1168,592)+tag(106,624,'カメラ','camera',34)+tag(910,516,'メニュー','sliders',30))+
- box(56,im(56,'photo-zoom'))+caption(56,'zoom','ズーム')+
- `<filter id="blur" x="-10%" width="120%" y="-10%" height="120%"><feGaussianBlur stdDeviation="7"/></filter>`+box(354,im(354,'photo-back','filter="url(#blur)"')+im(354,'photo-cut'))+caption(354,'aperture','ボケ')+
- box(652,im(652,'photo-square')+`<rect x="652" y="${y}" width="137" height="${h}" fill="#05071c" opacity=".62"/><path d="M789 ${y}v${h}" stroke="#fff" stroke-width="6"/>`)+caption(652,'sun','明るさ')+
- box(950,im(950,'photo-cut'))+caption(950,'contrast','グリーンバック')
-}
-
-function menu(shots){
- return heading('layers','Expression Menu','アバターのメニューを、一覧からすぐ選べます')+needsUnity(
- frame([[56,270],[640,270],[640,1090],[56,1090]],'#16191d',image(shots.menu,56,270,584,820))+
- [['表情','face',['face-happy','face-wink','face-surprise']],['衣装・髪','shirt',['wear-1','wear-2','wear-3']]].map(([label,name,shots],i)=>{
-  const y=i?604:270,h=i?486:310
-  return frame([[664,y],[1224,y],[1224,y+h],[664,y+h]],C.sky,shots.map((n,k)=>`<image href="${photo(n)}" x="${664+k*186.700}" y="${y}" width="187" height="${h}" preserveAspectRatio="xMidYMid slice"/>${k?`<path d="M${664+k*186.700} ${y}v${h}" stroke="#000" stroke-width="10"/>`:''}`).join('')+tag(682,y+h-78,label,name,34))
- }).join(''))
+ const row=(x,label,name,photos,align)=>frame([[x,885],[x+572,885],[x+572,1100],[x,1100]],C.sky,photos.map((file,k)=>
+  `<image href="${photo(file)}" x="${x+k*190.700}" y="885" width="191" height="215" preserveAspectRatio="${align} slice"/>${k?`<path d="M${x+k*190.700} 885v215" stroke="#000" stroke-width="10"/>`:''}`).join('')+tag(x+16,1036,label,name,28))
+ // The viewfinder of the camera that is open in the game.
+ const finder='<path d="M92 372v-66h66M686 306h66v66M752 759v66h-66M158 825H92v-66" fill="none" stroke="#fff" stroke-width="8"/>'
+ return heading('camera','カメラを見ながら','Expression Menu を操作！',50)+needsUnity(
+ frame([[56,270],[788,270],[788,861],[56,861]],C.sky,image(photo('photo-square'),56,270,732,591)+finder+tag(112,742,'ゲーム内のカメラ','camera',34))+
+ frame([[812,270],[1224,270],[1224,861],[812,861]],'#16191d',image(shots.menu,812,270,412,591))+
+ row(56,'表情','face',['face-happy','face-wink','face-surprise'],'xMidYMid')+row(652,'衣装・髪','shirt',['wear-1','wear-2','wear-3'],'xMidYMin'))
 }
 
 function shapes(shots){
@@ -112,9 +106,9 @@ function start(){
 
 // Every page on one sheet, with the images inlined so the file works anywhere.
 function gallery(names){
- const titles=['サムネイル','つながる','アバター操作','カメラ','Expression Menu','Runtime ShapeKey','専用ギミック','はじめかた']
- const items=names.map((name,i)=>[name,titles[i]]).filter(([name])=>fs.existsSync(`build/booth/pages/${name}.png`)).map(([name,title])=>
-  `<li><button><img src="data:image/png;base64,${fs.readFileSync(`build/booth/pages/${name}.png`,'base64')}" alt="${title}" width="1280" height="1280"></button><p>${name.split('-')[0]}. ${title}</p></li>`)
+ const titles=['サムネイル','つながる','アバター操作','カメラと Expression Menu','Runtime ShapeKey','専用ギミック','はじめかた']
+ const items=names.map((name,i)=>[name,titles[i]]).filter(([name])=>fs.existsSync(`build/booth-images/${name}.png`)).map(([name,title])=>
+  `<li><button><img src="data:image/png;base64,${fs.readFileSync(`build/booth-images/${name}.png`,'base64')}" alt="${title}" width="1280" height="1280"></button><p>${name.split('-')[0]}. ${title}</p></li>`)
  fs.writeFileSync('build/booth/index.html',`<!DOCTYPE html>
 <html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>VRCQ BOOTH 画像一覧</title>
@@ -181,7 +175,7 @@ try{
  const shots={}
  await app.locator('[data-action="go:expressions"]').click()
  await app.locator('.menu-tools[aria-label="表情"] [data-action="menuExpand:level"]').click()
- shots.menu=await snap(330,820/584)
+ shots.menu=await snap(340,591/412)
  // Name the preview's example ShapeKeys after the ones in the photographs.
  await app.route('**/ipc',async route=>{
   const response=await route.fetch().catch(()=>null)
@@ -229,21 +223,17 @@ try{
  shots.gimmick=await snap(400,258/564,'.profile',8)
  shots.gimmicks=await snap(340,403/572,'.profile',10)
  await app.unrouteAll({behavior:'ignoreErrors'})
- // Show a photograph in place of the preview's test pattern.
- await app.locator('[data-action="go:camera"]').click()
- await app.locator('#cameraSettings section').first().waitFor()
- await app.evaluate(src=>new MutationObserver((_,o)=>{const image=document.querySelector('#cameraImage');if(image&&image.src!==src)image.src=src}).observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['src']}),photo('photo'))
- await app.evaluate(src=>{document.querySelector('#cameraImage').src=src},photo('photo'))
- shots.camera=await snap(660,592/1168,'main',0,false)
  const page=await browser.newPage({viewport:{width:1280,height:1280}})
- const pages=[['thumbnail',thumbnail],['connect',connect],['avatar',avatars],['camera',camera],['menu',menu],['shapekey',shapes],['gimmicks',gimmicks],['start',start]]
+ const pages=[['thumbnail',thumbnail],['connect',connect],['avatar',avatars],['camera',camera],['shapekey',shapes],['gimmicks',gimmicks],['start',start]]
  const only=process.argv[2]?.split(',')
- fs.mkdirSync('build/booth/pages',{recursive:true})
+ fs.mkdirSync('build/booth-images',{recursive:true})
+ // Pages that were renumbered or removed must not stay beside the new ones.
+ for(const file of fs.readdirSync('build/booth-images'))if(!pages.some(([name],i)=>file===`${i+1}-${name}.png`))fs.rmSync(`build/booth-images/${file}`)
  for(const [i,[name,draw]] of pages.entries()){
   if(only&&!only.includes(String(i+1)))continue
   await page.setContent(`<style>body{margin:0;background:${C.orange}}svg{display:block}</style><svg xmlns="http://www.w3.org/2000/svg" width="1280" height="1280" viewBox="0 0 1280 1280">${draw(shots)}</svg>`)
   await page.evaluate(()=>document.fonts.ready)
-  await page.screenshot({path:`build/booth/pages/${i+1}-${name}.png`})
+  await page.screenshot({path:`build/booth-images/${i+1}-${name}.png`})
  }
  gallery(pages.map(([name],i)=>`${i+1}-${name}`))
 }finally{

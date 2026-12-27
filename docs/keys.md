@@ -1,41 +1,41 @@
-専用ギミックは、キーやマウスでも操作できます。最初はオフなので、使う前に許可します。
+Gimmicks also work with the keyboard and mouse. This is off at first, so you need to allow it.
 
-## キー操作をオンにする
+## Turn on keys
 
-**設定 → 一般** で **マウス・キー操作** をオンにします。
+Turn on **Mouse & key bindings** in **Settings → General**.
 
-VRCQ がキーを読むのは、次の条件がそろったときだけです。
+VRCQ reads a key only when both of these are true:
 
-- VRChat が一番手前にある
-- 今のアバターに、その操作があると確認できている
+- VRChat is the front window
+- VRCQ has confirmed that your current avatar has that control
 
-着替えた直後は、確認が終わるまでキーが働きません。押したキーは VRChat にも届きます。たとえば左クリックに割り当てた操作は、ゲーム内のクリックと同時に働きます。
+Right after an avatar change, keys wait for that confirmation. Your input still reaches VRChat, so a control on left click acts together with the click in the game.
 
-オフのままでも、画面のボタンは使えます。
+You can always use the buttons in the window, even with keys off.
 
-## キーを変える
+## Change a key
 
-![キー割り当ての画面。操作ごとにキーを選ぶ欄が並ぶ](images/ui/keys.webp)
+![The key binding dialog with a list of keys for each control](images/ui/keys.webp)
 
-1. **マウス・キー操作** の横の **割り当て** を押します。
-2. 右上で作品を選びます。
-3. 操作ごとにキーを選びます。
-4. **保存** を押します。
+1. Select **Edit keys** beside **Mouse & key bindings**.
+2. Choose the product at the top right.
+3. Choose a key for each control.
+4. Select **Save**.
 
-使えるのは、左・右・ホイールのクリック、マウス 4、マウス 5、`Space`、`Alt`、`A`〜`Z`、`0`〜`9`、`F1`〜`F12` です。
+You can use left, right and middle click, Mouse 4, Mouse 5, `Space`, `Alt`, `A`–`Z`, `0`–`9` and `F1`–`F12`.
 
-- **割り当てなし** にすると、その操作はキーで動かなくなります。
-- 行の右端の矢印は、その操作だけを初期値に戻します。
-- **この設定を初期化** は、選んでいる作品のキーをすべて初期値に戻します。
+- **Unassigned** removes the key from that control.
+- The arrow at the end of a row restores that control's default.
+- **Reset profile** restores every key of the selected product.
 
-変更はこの PC にだけ保存されます。作品のファイルは変わりません。
+Changes stay on this PC. The product's file is not modified.
 
-同じキーを別々の作品に割り当てると、同時に動きます。困る場合は、片方のキーを変えるか、[専用ギミック](gimmicks.md)で片方を **OFF** にしてください。
+If two products share a key, both act at once. Change one of the keys, or switch one product **OFF** under [Gimmicks](gimmicks.md).
 
-## ウィンドウを切り替える
+## Switch windows
 
-`Ctrl` + `Shift` + `Q` を押すと、VRChat から VRCQ に切り替わります。もう一度押すと戻ります。
+`Ctrl` + `Shift` + `Q` brings VRCQ to the front from VRChat. Press it again to go back.
 
-**設定 → 一般 → ウィンドウ切替** で、キーを変えたりオフにしたりできます。`Ctrl` か `Alt` を含む組み合わせ、または `F1`〜`F11` を選べます。
+Change it or turn it off under **Settings → General → Switch windows**. Use a combination with `Ctrl` or `Alt`, or one of `F1`–`F11`.
 
-キーの横に **（使用中）** と出たら、別のソフトが同じキーを使っています。ほかの組み合わせに変えてください。
+If you see **(in use)** beside the key, another app has claimed it. Choose a different one.

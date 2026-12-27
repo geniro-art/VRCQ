@@ -1,10 +1,10 @@
-VRCQ のソースコードを変更したい人と、対応作品を試したい人のためのページです。
+This page is for people who want to change VRCQ's source code or test products against it.
 
-## 用意するもの
+## What you need
 
-[mise](https://mise.jdx.dev/getting-started.html) だけを入れてください。Rust、Node.js、pnpm などは、`mise.toml` に書かれたバージョンを mise が入れます。
+Install only [mise](https://mise.jdx.dev/getting-started.html). It installs Rust, Node.js, pnpm and the rest at the versions in `mise.toml`.
 
-画面とエンジンの開発は、Linux、macOS、WSL でもできます。Windows 版のビルドは WSL で行います。
+You can work on the window and the engine on Linux, macOS or WSL. Windows builds are made in WSL.
 
 ```sh
 git clone https://github.com/geniro-art/VRCQ.git
@@ -13,80 +13,86 @@ mise trust
 mise run setup
 ```
 
-コマンドの一覧は `mise tasks` で見られます。
+List every command with `mise tasks`.
 
-## シミュレーター
+## Simulator
 
-VRChat がなくても、画面と MCP を試せます。
+Try the window and MCP without VRChat.
 
 ```sh
 mise run dev
 ```
 
-ブラウザーで `http://127.0.0.1:5173` を開きます。`ui/` のファイルを保存すると、画面に反映されます。Rust を変えたときは起動し直します。
+Open `http://127.0.0.1:5173` in a browser. Changes to files in `ui/` appear when you save. Restart after changing Rust code.
 
-ポートを選び、MCP も動かすときは次のようにします。
+To choose the port and run MCP as well:
 
 ```sh
 mise run preview 5173 9232
 ```
 
-- MCP の接続先は `http://127.0.0.1:9232/mcp` です。
-- 合い言葉は、端末に表示された `LOCALAPPDATA` の中の `VRCQ/mcp.token` にあります。
-- `vrc_state` の `simulation` が `true` であることを、最初に確かめてください。
+- MCP is at `http://127.0.0.1:9232/mcp`.
+- The token is `VRCQ/mcp.token` inside the `LOCALAPPDATA` shown in the terminal.
+- First check that `simulation` is `true` in `vrc_state`.
 
-シミュレーターは架空のアバターを使います。OSC を VRChat には送らず、動画も作りません。
+The simulator uses a made-up avatar. It never sends OSC to VRChat and does not create videos.
 
-## テスト
+## Tests
 
-| コマンド | 内容 |
+| Command | What it checks |
 | --- | --- |
-| `mise run lint` | 整形、Clippy、Ruff |
-| `mise run typecheck` | TypeScript の型 |
-| `mise run test:rust` | エンジン、MCP、設定 |
-| `mise run test:ui` | Chromium で画面とインストーラーを操作 |
-| `mise run docs:check` | このガイドのリンクと英語版 |
-| `mise run test` | 上のすべて |
+| `mise run lint` | Formatting, Clippy and Ruff |
+| `mise run typecheck` | TypeScript types |
+| `mise run test:rust` | Engine, MCP and settings |
+| `mise run test:ui` | The window and installer in Chromium |
+| `mise run docs:check` | Links and translations in this guide |
+| `mise run test` | All of the above |
 
-## Windows 版をビルドする
+## Build for Windows
 
-WSL で、最初に一度だけ `mise run windows:sdk` を実行し、MSVC の SDK をダウンロードします。Microsoft のライセンスに同意したことになります。別の場所の SDK は `VRCQ_WINSDK` で指定できます。
+In WSL, run `mise run windows:sdk` once to download the MSVC SDK. This accepts Microsoft's license. Set `VRCQ_WINSDK` to use an SDK in another location.
 
-| コマンド | 作るもの |
+| Command | Produces |
 | --- | --- |
-| `mise run build:windows` | `build/vrcq` の実行用フォルダー |
-| `mise run windows:install` | ビルドして、手元の Windows に入れます |
-| `mise run windows:archives` | ZIP と unitypackage |
-| `mise run windows:installer` | 署名なしのインストーラー |
-| `mise run windows:msix` | 署名なしの MSIX |
-| `mise run windows:store` | Microsoft Store 用の MSIX |
-| `mise run release` | すべてのテストと、署名付きの配布ファイル |
+| `mise run build:windows` | A runnable folder in `build/vrcq` |
+| `mise run windows:install` | The same, installed on your Windows |
+| `mise run windows:archives` | The ZIP and unitypackage |
+| `mise run windows:installer` | An unsigned installer |
+| `mise run windows:msix` | An unsigned MSIX |
+| `mise run windows:store` | An MSIX for Microsoft Store |
+| `mise run release` | All tests, then signed release files |
 
-署名用の鍵は `VRCQ_SIGNING_KEY` で指定します。鍵をリポジトリに入れないでください。
+Set the signing key with `VRCQ_SIGNING_KEY`. Never put a key in the repository.
 
-## このガイドを直す
+## Edit the documents
 
-ガイドは [dooc](https://www.npmjs.com/package/@dooc-dev/dooc) で作っています。ファイルはすべて `docs/` にあります。
+Every document is made with [dooc](https://www.npmjs.com/package/@dooc-dev/dooc). `dooc.yaml` at the top of the repository brings together the README, this guide and `AGENTS.md`. Only the guide in `docs/` is distributed. Pages are written in English, with translations in `locales/`. Switch languages with the globe at the bottom left.
 
-| 場所 | 内容 |
+| Location | Contents |
 | --- | --- |
-| `*.md`、`dooc.yaml` | 日本語の本文と、ページの順番、題名、アイコン |
-| `en/` | 英語版。ファイル名は日本語版と同じです |
-| `icons/*.svg` | ページのアイコン |
-| `images/ui/` | 画面の画像。ダークテーマ用は `themes/dark/` にあります |
+| `README.md` | The introduction on GitHub |
+| `locales/<language>/README.md` | Its translations, in five languages |
+| `docs/*.md` | The guide in English |
+| `docs/*.dooc.yaml` | One chapter each: the order, titles and icons of its pages |
+| `docs/dooc.yaml` | The order of the chapters in the distributed guide. Keep `dooc.yaml` the same |
+| `docs/locales/jpn/` | The guide in Japanese, with the same file names. Page titles are in `titles.json` |
+| `docs/icons/*.svg` | Page icons |
+| `docs/images/ui/`, `docs/images/ui-ja/` | Screenshots in English and Japanese. Dark versions are in `docs/themes/dark/` |
 
-| コマンド | 内容 |
+| Command | What it does |
 | --- | --- |
-| `mise run docs` | ブラウザーで見ながら編集します |
-| `mise run docs:check` | 間違ったリンク、足りない英語版、アイコンの違いを探します |
-| `mise run docs:build` | 1 つの HTML にまとめて `build/docs` に出します |
-| `mise run docs:images` | 画面の画像を、日英とライト・ダークで撮り直します |
+| `mise run docs` | Opens the guide in a browser for editing |
+| `mise run docs:check` | Finds broken links, missing translations and mismatched icons |
+| `mise run docs:build` | Builds a single HTML file with both languages in `build/docs` |
+| `mise run docs:images` | Takes every screenshot again in both languages and themes |
 
-- ページを足すときは、日本語、英語、アイコンをそろえ、両方の `dooc.yaml` に加えます。
-- 題名は `dooc.yaml` に書き、本文は `##` から始めます。
-- 画面の文言を変えたら、`mise run docs:images` で画像も撮り直します。
-- `MCP.md`、`Studio.md`、`Manifest.md` は、ほかの場所からリンクされています。名前を変えないでください。
+- For a new page in the guide, add the English page, the Japanese page and an icon, then list it in its chapter and `titles.json`.
+- Write the title in the chapter's `.dooc.yaml`, and start the page's headings at `##`.
+- After changing text in the window, run `mise run docs:images`.
+- Other places link to `MCP.md`, `Studio.md` and `Manifest.md`. Do not rename them.
 
-## ライセンス
+[BOOTH images](booth.md) explains how to make the images for the shop page.
 
-VRCQ は MIT ライセンスです。画面とガイドのアイコンには、[ISC ライセンス](https://github.com/geniro-art/VRCQ/blob/main/ui/lucide-LICENSE.txt)の [Lucide](https://lucide.dev) を元にしたものがあります。
+## License
+
+VRCQ is under the MIT license. Some icons in the window and this guide are based on [Lucide](https://lucide.dev), under the [ISC license](https://github.com/geniro-art/VRCQ/blob/main/ui/lucide-LICENSE.txt).

@@ -1,0 +1,26 @@
+system:
+  default_lang: eng
+  languages: [eng, jpn]
+  files:
+    default_layout: false
+document:
+  title: Control with MCP
+  url: MCP.md
+  icon: icons/MCP.svg
+  children:
+    - document:
+        title: MCP tools
+        url: mcp-tools.md
+        icon: icons/mcp-tools.svg
+    - document:
+        title: State stream and HTTP
+        url: mcp-stream.md
+        icon: icons/mcp-stream.svg
+    - document:
+        title: Shot plan JSON
+        url: Studio.md
+        icon: icons/Studio.svg
+    - document:
+        title: New motions
+        url: animation.md
+        icon: icons/animation.svg

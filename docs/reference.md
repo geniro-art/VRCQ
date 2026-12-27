@@ -1,11 +1,11 @@
-VRCQ の中身を詳しく知りたい人のための資料です。普段使うだけなら、読まなくても困りません。
+These pages are for people who want to know how VRCQ works inside. You do not need them for everyday use.
 
-| ページ | 内容 |
+| Page | Contents |
 | --- | --- |
-| [しくみ](architecture.md) | 部品の分担と、データの流れ |
-| [OSC と OSCQuery](osc.md) | VRChat との通信、ポート、検出 |
-| [ファイルと保存場所](files.md) | 設定ファイル、起動オプション |
-| [上限の一覧](limits.md) | 件数、大きさ、時間の制限 |
-| [更新と署名](updates.md) | 配布ファイル、検証、MSIX |
+| [How it works](architecture.md) | The parts and how data flows |
+| [OSC and OSCQuery](osc.md) | Talking to VRChat, ports, detection |
+| [Files and storage](files.md) | Settings files and command-line options |
+| [Limits](limits.md) | Counts, sizes and times |
+| [Updates and signatures](updates.md) | Release files, verification, MSIX |
 
-作品の設定ファイルは [設定ファイルの仕様](manifest-spec.md)、MCP は [MCP ツール一覧](mcp-tools.md)にあります。
+For product files, see the [Manifest specification](manifest-spec.md). For MCP, see [MCP tools](mcp-tools.md).

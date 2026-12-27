@@ -1,0 +1,18 @@
+system:
+  default_lang: eng
+  languages: [eng, jpn]
+  files:
+    default_layout: false
+document:
+  title: Getting started
+  url: start.md
+  icon: icons/start.svg
+  children:
+    - document:
+        title: Install and update
+        url: install.md
+        icon: icons/install.svg
+    - document:
+        title: Connect to VRChat
+        url: connect.md
+        icon: icons/connect.svg

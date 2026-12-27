@@ -91,9 +91,14 @@ async function capture(browser:Browser,url:string,ja:boolean,theme:'light'|'dark
      return canvas.toDataURL('image/webp',.86)
    },png)
    assert.ok(webp.startsWith('data:image/webp'),name+' was not encoded')
-   const path=`docs/${ja?'':'en/'}${theme==='dark'?'themes/dark/':''}images/ui/${name}.webp`
-   fs.mkdirSync(dirname(path),{recursive:true})
-   fs.writeFileSync(path,Buffer.from(webp.split(',')[1]!,'base64'))
+   const folder=ja?'images/ui-ja':'images/ui'
+   const paths=[`docs/${theme==='dark'?'themes/dark/':''}${folder}/${name}.webp`]
+   // GitHub resolves images from the translated page, and dooc from docs/.
+   if(ja&&theme==='light')paths.push(`docs/locales/jpn/${folder}/${name}.webp`)
+   for(const path of paths){
+     fs.mkdirSync(dirname(path),{recursive:true})
+     fs.writeFileSync(path,Buffer.from(webp.split(',')[1]!,'base64'))
+   }
    await page.close()
  }))
  assert.deepEqual(errors,[])

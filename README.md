@@ -8,7 +8,7 @@
 
 Unofficial tool. Not affiliated with or endorsed by VRChat Inc.
 
-**English** | [日本語](README.ja.md) | [한국어](README.ko.md) | [简体中文](README.zh.md) | [Español](README.es.md) | [Português](README.pt.md)
+**English** | [日本語](https://github.com/geniro-art/VRCQ/blob/main/locales/jpn/README.md) | [한국어](https://github.com/geniro-art/VRCQ/blob/main/locales/kor/README.md) | [简体中文](https://github.com/geniro-art/VRCQ/blob/main/locales/zho/README.md) | [Español](https://github.com/geniro-art/VRCQ/blob/main/locales/spa/README.md) | [Português](https://github.com/geniro-art/VRCQ/blob/main/locales/por/README.md)
 
 </div>
 
@@ -20,16 +20,29 @@ Run the installer and open VRCQ from Start. In VRChat, turn on **Options → OSC
 
 ## Screenshots
 
-| **Avatar controls** | **Camera** |
-| --- | --- |
-| ![Avatar controls](docs/en/themes/dark/images/ui/avatar.webp) | ![Camera](docs/en/themes/dark/images/ui/camera.webp) |
-| Move, use your hands, change height and send chat messages. | Shoot and adjust the VRChat camera from your desktop. |
-| **Expression** | **Gimmicks** |
-| ![Expression](docs/en/themes/dark/images/ui/expressions.webp) | ![Gimmicks](docs/en/themes/dark/images/ui/deck.webp) |
-| Open the Expression Menu as a list. Needs [VRCQ for Unity](https://geniro-art.github.io/vrcq-for-unity/). | Use supported avatar gimmicks with buttons, keys and the mouse. |
-| **Wardrobe** | **Friends** |
-| ![Wardrobe](docs/en/themes/dark/images/ui/wardrobe.webp) | ![Friends](docs/en/themes/dark/images/ui/friends.webp) |
-| Change into your own or favorite avatars. | See who is online, answer invites and join. |
+<p align="center">
+<img src="docs/themes/dark/images/ui/avatar.webp" width="400" alt="Avatar controls">
+<img src="docs/themes/dark/images/ui/camera.webp" width="400" alt="Camera">
+</p>
+
+- **Avatar controls**: Move, use your hands, change height and send chat messages.
+- **Camera**: Shoot and adjust the VRChat camera from your desktop.
+
+<p align="center">
+<img src="docs/themes/dark/images/ui/expressions.webp" width="400" alt="Expression">
+<img src="docs/themes/dark/images/ui/deck.webp" width="400" alt="Gimmicks">
+</p>
+
+- **Expression**: Open the Expression Menu as a list. Needs [VRCQ for Unity](https://geniro-art.github.io/vrcq-for-unity/).
+- **Gimmicks**: Use supported avatar gimmicks with buttons, keys and the mouse.
+
+<p align="center">
+<img src="docs/themes/dark/images/ui/wardrobe.webp" width="400" alt="Wardrobe">
+<img src="docs/themes/dark/images/ui/friends.webp" width="400" alt="Friends">
+</p>
+
+- **Wardrobe**: Change into your own or favorite avatars.
+- **Friends**: See who is online, answer invites and join.
 
 ## Features
 
@@ -52,6 +65,6 @@ Run the installer and open VRCQ from Start. In VRChat, turn on **Options → OSC
 
 ## Guide
 
-**[Read the guide](docs/en/index.md)**
+**[Read the guide](docs/index.md)**
 
 Everything from first steps to the manifest and MCP specifications.

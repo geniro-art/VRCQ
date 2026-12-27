@@ -1,75 +1,75 @@
-VRCQ のデータは、Windows ユーザーごとに `%LOCALAPPDATA%\VRCQ` に保存されます。エクスプローラーのアドレス欄に貼り付けると開けます。
+VRCQ keeps its data in `%LOCALAPPDATA%\VRCQ`, separately for each Windows user. Paste that into the address bar of File Explorer to open it.
 
-## フォルダーの中身
+## In the folder
 
-| 名前 | 内容 | 消すとどうなるか |
+| Name | Contents | If you delete it |
 | --- | --- | --- |
-| `settings.json` | 設定と、手動で登録した操作 | 初期設定に戻ります |
-| `mcp.token` | MCP の合い言葉 | 次に MCP をオンにすると作り直します |
-| `cloud.sqlite3` | 暗号化した VRChat のセッション | 連携が切れます |
-| `Exports` | 書き出した `.vrcq.json` | 書き出したファイルがなくなります |
-| `Animations` | MCP で作ったモーションのデータ | 書き出したファイルがなくなります |
-| `Avatars`、`Expressions` | 以前の形式のアバター情報 | 古いアバターで操作が出なくなることがあります |
-| `Windows` | 追加で開いたウィンドウの設定 | 追加ウィンドウが初期設定に戻ります |
-| `View` | WebView2 の作業用データ | 自動で作り直します |
+| `settings.json` | Settings and controls you registered | Everything returns to defaults |
+| `mcp.token` | The MCP token | A new one is made when you next turn on MCP |
+| `cloud.sqlite3` | Your encrypted VRChat session | You are unlinked |
+| `Exports` | Exported `.vrcq.json` files | Those files are gone |
+| `Animations` | Motion data made through MCP | Those files are gone |
+| `Avatars`, `Expressions` | Avatar data in an older format | Controls may disappear on older avatars |
+| `Windows` | Settings of extra windows | Extra windows return to defaults |
+| `View` | Working data of WebView2 | It is made again |
 
-`Manifests` フォルダーだけは、`VRCQ.exe` と同じ場所にあります。
+Only the `Manifests` folder is elsewhere, next to `VRCQ.exe`.
 
-## バックアップと引っ越し
+## Back up or move to another PC
 
-VRCQ を終了してから、`settings.json` をコピーします。別の PC の同じ場所に置けば、設定を引き継げます。`Manifests` のファイルも一緒にコピーしてください。
+Close VRCQ and copy `settings.json`. Put it in the same place on the other PC to carry over your settings. Copy your files in `Manifests` too.
 
-`cloud.sqlite3` は、別の PC や別の Windows ユーザーでは読めません。移した先で、もう一度[連携](account.md)します。
+`cloud.sqlite3` cannot be read on another PC or by another Windows user. [Link](account.md) again after moving.
 
 ## settings.json
 
-普段は画面から変えてください。手で直すときは、先に VRCQ を終了します。知らない項目や範囲外の値があると、読み込めません。
+Change settings in the window when you can. If you edit the file, close VRCQ first. VRCQ cannot load a file with unknown fields or values out of range.
 
-| 項目 | 初期値 | 内容 |
+| Field | Default | Contents |
 | --- | --- | --- |
-| `osc` | `true` | OSC 通信 |
-| `port` | `0` | 送信ポート。0 は自動 |
-| `launchProfiles` | 0 番が 1 件 | 起動プロフィール。`id`、`name`、`desktop` |
-| `oscTargets` | `[0]` | つなぐプロフィールの番号 |
-| `input` | `false` | マウス・キー操作 |
-| `focusKey` | `"Ctrl+Shift+Q"` | ウィンドウ切替。空ならオフ |
-| `keyOverrides` | なし | 変更したキー |
-| `presets` | `true` | 対応アバターを自動検出 |
-| `pauseGimmicksWithCamera` | `true` | カメラ使用中に専用ギミックを止める |
-| `streamOutput` | `true` | ストリーム出力 |
-| `cameraPreview` | `{"edge":640,"fps":10}` | プレビューの長辺と更新頻度 |
-| `hotReload` | `false` | ホットリロード |
-| `mcp`、`mcpPort` | `false`、`9231` | MCP |
-| `startupHeadless` | `false` | VRChat に合わせた起動を UIなし にする |
-| `unityStartupHeadless` | なし | Unity に合わせた起動を UIなし にする |
-| `locale` | `""` | 表示言語。`ja` `en` `ko` `zh` `es` `pt`、空は自動 |
-| `appearance` | | `theme`、`palette`、`accent`、`style`、`effects` |
-| `sidebar` | `{"collapsed":false,"width":168}` | 左の一覧。幅は 140〜320 |
-| `library` | `[]` | 手動登録。`mode` は `auto`、`always`、`off` |
+| `osc` | `true` | OSC connection |
+| `port` | `0` | Send port. 0 is Auto |
+| `launchProfiles` | One, number 0 | Launch profiles: `id`, `name`, `desktop` |
+| `oscTargets` | `[0]` | Profile numbers to connect |
+| `input` | `false` | Mouse & key bindings |
+| `focusKey` | `"Ctrl+Shift+Q"` | Switch windows. Empty is off |
+| `keyOverrides` | None | Keys you changed |
+| `presets` | `true` | Detect compatible avatars |
+| `pauseGimmicksWithCamera` | `true` | Pause gimmicks while the camera is open |
+| `streamOutput` | `true` | Stream output |
+| `cameraPreview` | `{"edge":640,"fps":10}` | Long side and frame rate of the preview |
+| `hotReload` | `false` | Hot reload |
+| `mcp`, `mcpPort` | `false`, `9231` | MCP |
+| `startupHeadless` | `false` | Start with VRChat without a window |
+| `unityStartupHeadless` | None | Start with Unity without a window |
+| `locale` | `""` | `ja` `en` `ko` `zh` `es` `pt`, or empty for Auto |
+| `appearance` | | `theme`, `palette`, `accent`, `style`, `effects` |
+| `sidebar` | `{"collapsed":false,"width":168}` | The page list. Width is 140–320 |
+| `library` | `[]` | Manual registration. `mode` is `auto`, `always` or `off` |
 
-自動起動のオンとオフは、このファイルではなく Windows に登録します。
+Whether automatic startup is on is stored in Windows, not in this file.
 
-| 種類 | 登録先 |
+| Edition | Stored in |
 | --- | --- |
-| インストール版、ZIP 版 | `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` の `VRCQ` |
-| MSIX 版 | Windows の「スタートアップ アプリ」 |
+| Installed, ZIP | `VRCQ` under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` |
+| MSIX | Startup apps in Windows |
 
-## VRCQ.exe の起動オプション
+## VRCQ.exe options
 
-| オプション | 動き |
+| Option | Behavior |
 | --- | --- |
-| なし | 画面を開きます。動いていれば、それを表示します |
-| `--mcp-stdio` | MCP の中継として動きます |
-| `--enable-mcp` | MCP をオンにして開きます |
+| None | Opens the window, or shows the one already running |
+| `--mcp-stdio` | Runs as an MCP relay |
+| `--enable-mcp` | Opens with MCP turned on |
 
-ほかのオプションは、自動起動や追加ウィンドウのために VRCQ が自分で使います。
+VRCQ uses a few other options itself for automatic startup and extra windows.
 
-## インストーラーのオプション
+## Installer options
 
-| オプション | 動き |
+| Option | Behavior |
 | --- | --- |
-| `/S` | 画面を出さずにインストールします |
-| `/D=<パス>` | インストール先。最後に、引用符なしで書きます |
+| `/S` | Installs without showing a window |
+| `/D=<path>` | Install location. Write it last and without quotes |
 
 ```text
 VRCQ-Setup.exe /S /D=C:\Tools\VRCQ

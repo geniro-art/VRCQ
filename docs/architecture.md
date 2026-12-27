@@ -1,62 +1,62 @@
-VRCQ は Rust で書いた 1 つの Windows アプリです。画面は WebView2 で表示し、すべての操作を 1 か所のエンジンに集めてから VRChat に送ります。
+VRCQ is a single Windows app written in Rust, with a WebView2 window. Every action goes through one engine before it reaches VRChat.
 
-```graphth VRCQ の部品と通信
-[ui]: 画面 @VRCQ
-[keys]: キーとマウス @VRCQ
-[mcp]: MCP サーバー @VRCQ
-[engine]: エンジン @VRCQ
-[cloud]: アカウント連携 @VRCQ
-[client]: MCP クライアント
+```graphth The parts of VRCQ and what they talk to
+[ui]: Window @VRCQ
+[keys]: Keys and mouse @VRCQ
+[mcp]: MCP server @VRCQ
+[engine]: Engine @VRCQ
+[cloud]: Account link @VRCQ
+[client]: MCP client
 [game]: VRChat
-[web]: VRChat のサーバー
+[web]: VRChat servers
 
 [ui] -> [engine]
 [keys] -> [engine]
 [client] -> [mcp]: stdio / HTTP
 [mcp] -> [engine]
-[engine] -> [game]: OSC（送受信）
+[engine] -> [game]: OSC (both ways)
 [cloud] -> [web]: HTTPS / WebSocket
 [ui] -> [cloud]
 ```
 
-## 操作を 1 か所に集める
+## One place for every action
 
-画面、キー、MCP から同じ操作が来ることがあります。エンジンは、だれがどの入力を押しているかを覚え、すべてが離したときに解除を送ります。画面とキーは MCP より優先します。
+The window, a key and MCP may all press the same control. The engine remembers who is holding what and sends the release when everyone has let go. The window and keys have priority over MCP.
 
-次のときは、押したままの入力を自動で離します。
+VRCQ releases held inputs by itself when:
 
-- 画面からの連絡が 1.5 秒途絶えたとき
-- MCP で指定した時間がたったとき
-- キーを押したまま、VRChat が手前でなくなったとき
-- 着替え、一時停止、切断、終了のとき
+- the window has not responded for 1.5 seconds
+- the time given over MCP is up
+- VRChat loses focus while a key is down
+- the avatar changes, or VRCQ pauses, disconnects or closes
 
-## 部品
+## Parts
 
-| 部品 | 場所 | 役割 |
+| Part | Location | Role |
 | --- | --- | --- |
-| 画面 | `ui/` | TypeScript と CSS。1 つの HTML にまとめて実行ファイルに入れます |
-| エンジン | `src/engine/` | OSC の送受信、操作の選択、押下の管理、撮影計画 |
-| 設定と形式 | `src/model/` | 設定ファイル、`.vrcq.json` の検証 |
-| 検出 | `src/query.rs` | OSCQuery でパラメーターと型を読みます |
-| MCP | `src/mcp/` | HTTP サーバーと stdio の中継 |
-| アカウント連携 | `src/cloud/`、`src/hot_reload/` | 一覧、通知、アバターの更新確認 |
-| Windows | `src/desktop/`、`src/startup/` | ウィンドウ、キーの読み取り、自動起動 |
-| インストーラー | `src/installer/` | バージョンの選択、ダウンロード、検証 |
+| Window | `ui/` | TypeScript and CSS, bundled into the program as one HTML page |
+| Engine | `src/engine/` | OSC, choosing controls, held inputs, shot plans |
+| Settings and formats | `src/model/` | The settings file and `.vrcq.json` validation |
+| Detection | `src/query.rs` | Reads parameters and types through OSCQuery |
+| MCP | `src/mcp/` | The HTTP server and stdio relay |
+| Account link | `src/cloud/`, `src/hot_reload/` | Lists, notifications, new avatar builds |
+| Windows | `src/desktop/`, `src/startup/` | Window, key reading, automatic startup |
+| Installer | `src/installer/` | Version choice, download, verification |
 
-画面は `127.0.0.1` のサーバーを使わず、WebView2 の中の通信でエンジンとやり取りします。外部のページや画像を直接読み込むことはできません。フレンドなどの画像は、アプリ側が取得して渡します。
+The window talks to the engine inside WebView2, not through a server on `127.0.0.1`. It cannot load outside pages or images. Pictures of friends and worlds are fetched by the app and handed over.
 
-## キーの読み取り
+## Reading keys
 
-システム全体のキーを監視するフックは使いません。VRChat が手前にある間だけ、割り当てたキーの状態を 8 ミリ秒ごとに見ます。
+VRCQ does not install a system-wide keyboard hook. While VRChat is in front, it checks the assigned keys every 8 milliseconds.
 
-## アバターが変わったとき
+## When the avatar changes
 
-1. VRChat が `/avatar/change` を送ります。
-2. VRCQ は古い値を捨て、押している入力を離します。
-3. OSCQuery でパラメーターの一覧と型を読み直します。
-4. 組み込まれた設定、手動登録、`Manifests` から、合う操作を選びます。
-5. 型を確かめられた操作から、キーが使えるようになります。
+1. VRChat sends `/avatar/change`.
+2. VRCQ drops old values and releases held inputs.
+3. It rereads parameters and types through OSCQuery.
+4. It picks matching controls from embedded profiles, manual registration and `Manifests`.
+5. Keys start working for each control once its type is confirmed.
 
-## アカウント連携
+## Account link
 
-招待などの送信は、ボタンを押したときだけ行います。一覧はページを開いている間だけ取得し、しばらく使い回します。着替えだけは、VRChat のサーバーではなく OSC で行います。
+Invites and answers are sent only when you press a button. Lists load only while their page is open and are reused for a while. Avatar changes go over OSC, not through VRChat's servers.

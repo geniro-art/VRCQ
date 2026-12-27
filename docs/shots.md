@@ -1,53 +1,53 @@
-撮影計画は、カメラの動きとアバターの演技を時刻どおりに再生する機能です。「3 秒かけて顔に寄り、2 秒目に笑う」といった映像を、何度でも同じように撮れます。
+A shot plan plays camera moves and avatar actions at exact times. "Push in on the face over three seconds and smile at two" comes out the same every time.
 
-```callouth 必要なもの
-カメラを動かすには VRChat の Camera Dolly を使います。Camera Dolly には VRC+ が必要です。アバターの演技だけの計画なら、VRC+ はなくても動きます。
+```callouth What you need
+Camera moves use VRChat's Camera Dolly, which requires VRC+. A plan with only avatar actions works without it.
 ```
 
-## 計画を用意する
+## Prepare a plan
 
-計画は JSON というテキストファイルです。用意する方法は 2 つあります。
+A plan is a text file in JSON. There are two ways to make one.
 
-- 自分で書くか、[作例](https://github.com/geniro-art/VRCQ/blob/main/examples/Studio/portrait.json)を直して使います。書き方は [撮影計画の JSON](Studio.md) にあります。
-- [MCP](MCP.md) でつないだ AI クライアントに作ってもらいます。
+- Write one, or edit the [example](https://github.com/geniro-art/VRCQ/blob/main/examples/Studio/portrait.json). See [Shot plan JSON](Studio.md).
+- Ask an AI client connected through [MCP](MCP.md).
 
-## 撮影の手順
+## Shoot
 
-1. VRChat でドリーの設定を開き、時間ベース、ループなしにします。
-2. 残しておきたいドリーの経路があれば、VRChat で書き出します。計画を実行すると、今の経路は上書きされます。
-3. VRCQ の **カメラ** を下へスクロールし、**撮影計画** の **JSON を開く** でファイルを選びます。
-4. **内容を確認** で、カメラと演技の予定を見ます。
-5. VRChat のドリーで **Capture** を **None** にして、**リハーサル** を押します。
-6. 動きがよければ、録画方法を選んで再生します。
+1. In VRChat's dolly settings, choose time-based playback and turn looping off.
+2. Export any dolly path you want to keep. Running a plan replaces the current one.
+3. On VRCQ's **Camera** page, scroll to **Shot plan**, select **Open JSON** and choose the file.
+4. Select **Review** to see the camera moves and actions.
+5. Set the dolly's **Capture** to **None** in VRChat, then select **Rehearse**.
+6. When you are happy with it, choose a recording mode and play it.
 
-リハーサルでは、カメラもアバターも実際に動きます。周りの人にも見えます。
+A rehearsal really moves the camera and your avatar. People around you can see it.
 
-### 録画方法
+### Recording modes
 
-| 選択 | VRCQ がすること | VRChat 側の設定 |
+| Choice | What VRCQ does | Set in VRChat |
 | --- | --- | --- |
-| 録画なし | 動きだけを再生します | Capture を **None** にします |
-| Dolly Video | 再生に合わせて VRChat が録画します | Capture を **Video** にし、音声を選びます |
+| No recording | Plays the movement | **Capture** to **None** |
+| Dolly Video | VRChat records during playback | **Capture** to **Video**, and choose the audio |
 
-録画なしを選んでも、Capture が Video のままだと録画が始まります。**再生の前に、必ず VRChat 側を確かめてください。** VRCQ からは Capture の設定も、動画が保存されたかどうかも確認できません。
+If Capture is still set to Video, VRChat records even when you choose No recording. **Always check VRChat before you play.** VRCQ cannot see the Capture setting or whether a video was saved.
 
-VRChat の録画は 60 秒までです。それより長く撮るときは、録画なしにして OBS などで録画します。
+VRChat records up to 60 seconds. For longer shots, choose No recording and capture with OBS or similar.
 
-## 時刻を決めて撮る
+## Schedule a shot
 
-**開始日時（現地時間）** を入れて **予約** を押すと、その時刻に 1 回だけ始まります。VRCQ と VRChat は起動したままにしてください。PC がスリープして 1 秒以上遅れると、予約は中止されます。
+Enter a **Start time (local)** and select **Schedule**. The shot runs once at that time. Keep VRCQ and VRChat open. If the PC sleeps and the start is more than one second late, the shot is cancelled.
 
-## 途中で止める
+## Stop partway
 
-映像の右側に、進み具合と **停止** が表示されます。次のときは自動で止まります。
+Progress and **Stop** appear to the right of the picture. A shot also stops by itself when:
 
-- 着替えたとき
-- 接続が切れたとき、OSC をオフにしたとき
-- VRCQ の設定を変えたとき
-- 操作が 0.25 秒より遅れたとき
+- you change avatars
+- the connection drops or OSC is turned off
+- you change VRCQ's settings
+- an action runs more than 0.25 seconds late
 
-止まると、押していた操作を離し、変えたスイッチや数値を元に戻します。戻せるのは、始める前の値が VRChat から届いていたものだけです。歩いた距離、体の向き、ドリーの経路は戻りません。
+VRCQ then releases what it was holding and restores the switches and values it changed. It can only restore values that VRChat had reported beforehand. Distance walked, the direction you face and the dolly path are not restored.
 
-## ドリーを手で動かす
+## Run a dolly by hand
 
-**VRChat · Camera Dolly** では、計画がなくても、VRChat で作ったドリーの再生と停止ができます。撮影レート、撮影時間、経路を常に表示するかどうかも変えられます。
+**VRChat · Camera Dolly** plays and stops a dolly you made in VRChat, without a plan. You can also set the capture rate, the duration and whether paths stay visible.

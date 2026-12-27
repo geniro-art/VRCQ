@@ -1,0 +1,22 @@
+system:
+  default_lang: eng
+  languages: [eng, jpn]
+  files:
+    default_layout: false
+document:
+  title: Settings
+  url: settings.md
+  icon: icons/settings.svg
+  children:
+    - document:
+        title: Appearance
+        url: appearance.md
+        icon: icons/appearance.svg
+    - document:
+        title: Automatic startup
+        url: autostart.md
+        icon: icons/autostart.svg
+    - document:
+        title: Several VRChat windows
+        url: profiles.md
+        icon: icons/profiles.svg

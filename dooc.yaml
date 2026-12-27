@@ -1,0 +1,65 @@
+# Every document in this repository. docs/dooc.yaml is the guide that ships with VRCQ.
+system:
+  default_lang: eng
+  languages: [eng, jpn, kor, zho, spa, por]
+  accent_color: "#BA5B00"
+  licence: LICENSE
+  files:
+    default_layout: false
+document:
+  title: VRCQ
+  url: README.md
+  icon: docs/images/icon.svg
+  children:
+    - document:
+        title: Overview
+        url: docs/index.dooc.yaml
+        icon: docs/icons/use.svg
+    - document:
+        title: Getting started
+        url: docs/start.dooc.yaml
+        icon: docs/icons/start.svg
+    - document:
+        title: Finding your way around
+        url: docs/use.dooc.yaml
+        icon: docs/icons/use.svg
+    - document:
+        title: Link your VRChat account
+        url: docs/account.dooc.yaml
+        icon: docs/icons/account.svg
+    - document:
+        title: Settings
+        url: docs/settings.dooc.yaml
+        icon: docs/icons/settings.svg
+    - document:
+        title: Troubleshooting
+        url: docs/troubleshooting.dooc.yaml
+        icon: docs/icons/troubleshooting.svg
+    - document:
+        title: Privacy and safety
+        url: docs/privacy.dooc.yaml
+        icon: docs/icons/privacy.svg
+    - document:
+        title: For creators
+        url: docs/creators.dooc.yaml
+        icon: docs/icons/creators.svg
+    - document:
+        title: Control with MCP
+        url: docs/MCP.dooc.yaml
+        icon: docs/icons/MCP.svg
+    - document:
+        title: Reference
+        url: docs/reference.dooc.yaml
+        icon: docs/icons/reference.svg
+    - document:
+        title: Development
+        url: docs/development.dooc.yaml
+        icon: docs/icons/development.svg
+    - document:
+        title: Glossary
+        url: docs/glossary.dooc.yaml
+        icon: docs/icons/glossary.svg
+    - document:
+        title: AGENTS.md
+        url: AGENTS.md
+        icon: docs/icons/MCP.svg

@@ -1,20 +1,20 @@
-自分の作品やアバターを VRCQ に対応させると、使う人は専用のボタンやキーで操作できるようになります。プログラムを書く必要はありません。
+Support VRCQ, and people who use your work get dedicated buttons and keys for it. You do not need to write a program.
 
-## どの方法を選ぶか
+## Choose a way
 
-| 作りたいもの | 方法 | 使う人の手間 |
+| Goal | How | What users do |
 | --- | --- | --- |
-| 自分のアバターのメニューを VRCQ で操作したい | [VRCQ for Unity](unity.md) を入れてビルドする | なし |
-| 配布する Prefab に専用の操作を付けたい | [設定ファイル](Manifest.md)を Prefab の隣に置く | VRCQ for Unity を入れてビルドする |
-| VRCQ for Unity なしでも使えるようにしたい | 設定を[アバターに組み込む](embed.md) | なし |
-| アップロード済みのアバターで使いたい | 設定ファイルをそのまま配る | `Manifests` フォルダーに置く |
+| Use my own avatar's menu in VRCQ | Build with [VRCQ for Unity](unity.md) | Nothing |
+| Ship a prefab with its own controls | Put a [manifest](Manifest.md) beside the prefab | Build with VRCQ for Unity |
+| Work without VRCQ for Unity | [Embed](embed.md) the profile in the avatar | Nothing |
+| Support avatars already uploaded | Share the manifest file itself | Put it in the `Manifests` folder |
 
-## 作品を作るときのお願い
+## Please keep in mind
 
-- OSC を使わなくても、作品が動くようにしてください。VRCQ を使わない人もいます。
-- パラメーターには、作品名を含む固有の名前を付けてください。`Lantern/Light` のような形です。別の作品との取り違えを防げます。
-- アバター ID は設定に書かないでください。
+- Make your work usable without OSC. Not everyone uses VRCQ.
+- Give parameters names of their own, such as `Lantern/Light`. This prevents mix-ups with other products.
+- Leave avatar IDs out of files you share.
 
-## 試すための道具
+## Try it without VRChat
 
-VRChat を起動しなくても、画面での見え方を[シミュレーター](development.md)で確かめられます。
+The [simulator](development.md) shows how controls look without starting VRChat.

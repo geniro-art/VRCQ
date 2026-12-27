@@ -1,41 +1,41 @@
-VRChat を複数起動して、VRCQ から切り替えながら操作できます。複数のアカウントで撮影や動作確認をするときに使います。
+Run several copies of VRChat and switch between them in VRCQ. This helps when you shoot or test with more than one account.
 
-VRChat を 1 つだけ使う場合は、設定を変える必要はありません。
+With a single VRChat, you do not need to change anything.
 
-## 起動プロフィールを追加する
+## Add a launch profile
 
-1. 左下の VRC アイコンを押し、**プロフィールを追加** を選びます。
-2. **プロフィール番号** を決めます。最初からある設定は 0 番です。
-3. 必要なら **表示名** を付けます。
-4. VR 機器を使わない場合は **デスクトップモードで起動** をオンにします。
+1. Select the VRC icon at the bottom left, then **Add profile**.
+2. Choose a **Profile number**. The one you already have is 0.
+3. Enter a **Display name** if you like.
+4. Turn on **Launch in desktop mode** if you will not use a headset.
 
-番号ごとにログイン情報が分かれています。新しい番号で起動したときは、VRChat へのログインが必要です。32 件まで登録できます。
+Each number has its own sign-in, so a new one asks you to sign in to VRChat. You can add up to 32.
 
-## 切り替えて、起動する
+## Switch and launch
 
-1. 左下の VRC アイコンを押し、使うプロフィールを選びます。
-2. まだ起動していないときは、**接続** のページで **起動** を押します。
+1. Select the VRC icon at the bottom left and choose a profile.
+2. If it is not running yet, select **Launch** on the **Connect** page.
 
-操作は、選んだプロフィールの VRChat だけに届きます。VRCQ の設定もプロフィールごとに保存します。
+Controls go only to the VRChat of the chosen profile. VRCQ also keeps its settings for each profile.
 
-## 同時に操作する
+## Control them at the same time
 
-プロフィールの行にある、外向きの矢印のボタンを押すと、その番号を選んだ VRCQ がもう 1 つ開きます。ウィンドウごとに 1 つの VRChat を操作します。
+The outward arrow on a profile's row opens another VRCQ window for that profile. Each window controls one VRChat.
 
-新しいウィンドウは設定を別に持ちます。最初は、ウィンドウ切替、MCP、ホットリロードがオフです。元のウィンドウと同じ番号を開いたときは、二重に入力しないよう、キー操作もオフになります。
+The new window keeps its own settings. Window switching, MCP and Hot reload start off. Keys also start off when both windows use the same number, so that nothing is pressed twice.
 
-## ポートの割り当て
+## Ports
 
-VRCQ は、番号ごとに違う OSC のポートを指定して VRChat を起動します。
+VRCQ gives each number its own OSC ports when it launches VRChat.
 
-| 番号 | VRChat が受け取る | VRChat が送る |
+| Number | VRChat receives | VRChat sends |
 | --- | --- | --- |
 | 0 | 9000 | 9001 |
 | 1 | 9002 | 9003 |
 | 2 | 9004 | 9005 |
 | n | 9000 + 2n | 9001 + 2n |
 
-1 番以降を VRCQ 以外から起動するときは、次のように自分で指定します。
+To start number 1 or higher without VRCQ, pass the ports yourself.
 
 ```text
 --profile=1 --osc=9002:127.0.0.1:9003

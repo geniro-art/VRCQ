@@ -1,62 +1,62 @@
-VRCQ for Unity は、アバターの情報を VRCQ に渡すための Unity パッケージです。入れてからビルドすると、メニューや作品の操作がアバターに組み込まれます。
+VRCQ for Unity is a package that passes your avatar's details to VRCQ. Build with it installed, and your menu and product controls are embedded in the avatar.
 
-操作する側の PC には、Unity もこのパッケージも必要ありません。
+The PC you play on needs neither Unity nor this package.
 
-## 必要なもの
+## Requirements
 
-| 必要なもの | バージョン |
+| Requirement | Version |
 | --- | --- |
 | Unity | 2022.3 |
-| VRChat Avatars SDK | 3.10.5 以上 |
-| NDMF | 1.15.3 以上 |
+| VRChat Avatars SDK | 3.10.5 or later |
+| NDMF | 1.15.3 or later |
 
-Modular Avatar はなくても使えます。
+Modular Avatar is optional.
 
-## 入れる
+## Install
 
-1. [配布ページ](https://geniro-art.github.io/vrcq-for-unity/)から、VCC か ALCOM にリポジトリを追加します。
-2. アバターのプロジェクトに **VRCQ for Unity** を追加します。
-3. NDMF が見つからないときは、[nadena.dev のリポジトリ](https://vpm.nadena.dev/vpm.json)も追加します。
-4. いつものように、Windows 向けに Build & Test かアップロードをします。
+1. From the [package page](https://geniro-art.github.io/vrcq-for-unity/), add the repository to VCC or ALCOM.
+2. Add **VRCQ for Unity** to your avatar project.
+3. If NDMF cannot be found, also add the [nadena.dev repository](https://vpm.nadena.dev/vpm.json).
+4. Build & Test or upload for Windows as usual.
 
-コンポーネントを付ける必要はありません。以前の `.unitypackage` 版を使っていた場合は、先に削除してください。
+There is no component to add. If you used the old `.unitypackage`, delete it first.
 
-NDMF の **Apply on Build** はオンのままにします。
+Leave **Apply on Build** on in NDMF.
 
-## 組み込まれるもの
+## What gets embedded
 
-- Expression Menu の階層、項目の種類、アイコン
-- Prefab の隣にある `.vrcq.json` の内容
-- 選んだ Runtime ShapeKey
+- The structure, item types and icons of your Expression Menu
+- The contents of `.vrcq.json` files beside your prefabs
+- The Runtime ShapeKeys you chose
 
-情報は、保存も同期もしない Bool パラメーターの名前として入ります。同期ビットは使いません。元のアセットは書き換えません。
+They are carried in the names of Bool parameters that are neither saved nor synced, so they use no sync bits. Your original assets are not modified.
 
-組み込んだ内容は、OSCQuery でほかのソフトからも読めます。公開できない情報は、パラメーター名やアイコンに含めないでください。
+Other software can read them through OSCQuery. Keep private information out of parameter names and icons.
 
-## アイコンを指定する
+## Choose icons
 
-メニューのアイコンは、そのまま VRCQ に表示されます。VRCQ 用に別の絵を使いたいときは、アイコンと同じ場所に `〜.vrcq.svg` を置いてビルドします。`Fear.png` なら `Fear.vrcq.svg` です。
+VRCQ shows your menu's own icons. To use a different picture in VRCQ, put a `.vrcq.svg` file beside the icon and build: `Fear.png` uses `Fear.vrcq.svg`.
 
-使えるのは、パスや基本の図形でできた動かない SVG です。外部の画像、スクリプト、スタイルシートを含むものは使えません。1 色で背景が透明な SVG は、VRCQ のアクセント色で表示されます。
+Use a static SVG made of paths and basic shapes. Files with external images, scripts or style sheets are not accepted. A one-color SVG with a transparent background takes on VRCQ's accent color.
 
 ## Runtime ShapeKey
 
-メニューにないシェイプキーも、VRCQ から動かせるようにします。最初はオフです。
+Lets VRCQ move ShapeKeys that are not in your menu. It is off at first.
 
-1. **Geniro → VRCQ → Runtime ShapeKey** を開きます。
-2. キーを選びます。
-3. ビルドし直します。
+1. Open **Geniro → VRCQ → Runtime ShapeKey**.
+2. Choose the keys.
+3. Build again.
 
-| 種類 | 見える人 | 同期ビット |
+| Type | Who sees it | Sync bits |
 | --- | --- | --- |
-| Local | 自分だけ | 使いません |
-| Global | ほかの人にも | 使います |
+| Local | Only you | None |
+| Global | Everyone | Used |
 
-まばたき、リップシンク、既存のアニメーションが使っているキーは、壊さないように自動で外します。同期ビットが足りないときは、選ぶ数を減らしてください。
+Keys used by blinking, lip sync or existing animations are left out automatically so that nothing breaks. If you run out of sync bits, choose fewer keys.
 
-## そのほかのメニュー
+## Other menu items
 
-- **Geniro → VRCQ → Sync manual controls on selected avatar** は、手で書いた設定だけを更新します。アップロード済みのアバターを選んで使います。
-- **Geniro → VRCQ → Import animation on selected avatar** は、[MCP で作ったモーション](animation.md)を取り込みます。
+- **Geniro → VRCQ → Sync manual controls on selected avatar** updates only hand-written controls. Select an avatar that is already uploaded.
+- **Geniro → VRCQ → Import animation on selected avatar** imports a [motion made through MCP](animation.md).
 
-パッケージの仕様は、[VRCQ for Unity のリポジトリ](https://github.com/geniro-art/vrcq-for-unity)にあります。
+The package's own specification is in the [VRCQ for Unity repository](https://github.com/geniro-art/vrcq-for-unity).

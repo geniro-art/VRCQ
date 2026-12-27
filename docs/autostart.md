@@ -1,29 +1,29 @@
-Unity や VRChat を開いたとき、VRCQ も一緒に開くようにできます。
+VRCQ can open together with Unity or VRChat.
 
-## 設定する
+## Set it up
 
-**設定 → 一般 → 自動起動** で、Unity と VRChat のそれぞれについて選びます。
+Under **Settings → General → Automatic startup**, choose one option each for Unity and VRChat.
 
-| 選択 | 動き |
+| Choice | Behavior |
 | --- | --- |
-| オフ | 自動では開きません。最初はこの設定です |
-| UIあり | 最小化した状態で開きます。タスクバーから表示できます |
-| UIなし | 画面を作らずに動きます。操作やキーの割り当ては働きます |
+| Off | Does not open by itself. This is the default |
+| With UI | Opens minimized. Bring it up from the taskbar |
+| No UI | Runs without a window. Controls and keys still work |
 
-変更は、次に Unity や VRChat を起動したときから有効です。
+Changes take effect the next time you start Unity or VRChat.
 
-**UIなし** で動いているときに画面を見たくなったら、スタートメニューから VRCQ を開いてください。動いている VRCQ がそのまま表示されます。
+To see the window while VRCQ runs with **No UI**, open VRCQ from the Start menu. The running copy appears.
 
-## 閉じるタイミング
+## When it closes
 
-- VRChat に合わせて開いた VRCQ は、VRChat を終了すると閉じます。
-- Unity に合わせて開いた VRCQ は、Unity を閉じても残ります。
-- 自分で VRCQ を閉じたときは、次に Unity や VRChat を起動するまで開きません。
+- If it opened with VRChat, it closes when VRChat does.
+- If it opened with Unity, it stays open after Unity closes.
+- If you close it yourself, it stays closed until you next start Unity or VRChat.
 
-Unity Hub を開いただけでは起動しません。
+Opening Unity Hub alone does not start VRCQ.
 
-## Windows での登録
+## What is registered in Windows
 
-どちらかをオンにすると、サインインしたときから、起動を待つ小さなプログラムが動きます。両方をオフにすると登録も消えます。
+With either option on, a small program waits from the moment you sign in to Windows. Turning both off removes it.
 
-ZIP 版のフォルダーを移動したり削除したりするときは、先に両方をオフにしてください。
+Turn both off before you move or delete the ZIP edition's folder.

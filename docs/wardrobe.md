@@ -1,21 +1,21 @@
-アバターを画像の一覧から選んで着替えられます。使うには[連携](account.md)と、VRChat との[接続](connect.md)が必要です。
+Choose an avatar from pictures and change into it. You need a [linked account](account.md) and a [connection](connect.md) to VRChat.
 
-![着替えの画面。アバターの画像と名前が並ぶ](images/ui/wardrobe.webp)
+![The Wardrobe page with avatar pictures and names](images/ui/wardrobe.webp)
 
-## 着替える
+## Change avatars
 
-1. 左の **アバター** の下にある **着替え** を開きます。
-2. **自分のアバター** か **お気に入り** を選びます。
-3. 着たいアバターを押します。
+1. Open **Wardrobe** under **Avatar** on the left.
+2. Choose **My avatars** or **Favorites**.
+3. Select the avatar you want.
 
-着替えが終わると、そのアバターに枠が付きます。
+It is outlined once you are wearing it.
 
-名前で検索できます。画像の下には、対応する機種（PC、Android、iOS）とパフォーマンスランクが出ます。
+You can search by name. Below each picture are the supported platforms (PC, Android, iOS) and the performance rank.
 
-## 選べないアバター
+## Avatars you cannot select
 
-お気に入りの中で薄く表示されるのは、作者が非公開にしたアバターです。着ることはできません。
+A dimmed favorite is one that its author has made private. It can no longer be worn.
 
-## 一覧が古いとき
+## If the list is out of date
 
-一覧は 30 分ほど保持します。アップロードしたばかりのアバターが見えなければ、右上の **更新** を押してください。1 つの一覧に表示するのは 800 体までです。
+VRCQ keeps the list for about 30 minutes. If a new upload is missing, select **Refresh** at the top right. A list holds up to 800 avatars.

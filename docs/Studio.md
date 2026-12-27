@@ -1,8 +1,8 @@
-撮影計画は、カメラの動きと演技をまとめた 1 つの JSON です。[カメラ](camera.md)の画面で開くか、MCP の `timeline_create` に渡して使います。撮影の手順は [撮影計画](shots.md)にあります。
+A shot plan is one JSON object with camera moves and actions. Open it on the [Camera](camera.md) page or pass it to `timeline_create` over MCP. [Shot plans](shots.md) explains how to shoot with one.
 
-## 例
+## Example
 
-6 秒かけて近づきながら、2 秒目に表情を変え、5 秒目に戻します。
+Push in over six seconds, change expression at two seconds and change back at five.
 
 ```json
 {
@@ -19,80 +19,80 @@
 }
 ```
 
-`Expression` の数字の意味は、アバターごとに違います。
+What each `Expression` number means depends on the avatar.
 
-全身から顔へ寄る 12 秒の例が [portrait.json](https://github.com/geniro-art/VRCQ/blob/main/examples/Studio/portrait.json) にあります。身長と立つ位置に合わせて、座標を直してください。
+[portrait.json](https://github.com/geniro-art/VRCQ/blob/main/examples/Studio/portrait.json) is a 12-second move from the full body to the face. Adjust its coordinates to your height and position.
 
-## 全体
+## Top level
 
-| 項目 | 必須 | 規則 |
+| Field | Required | Rules |
 | --- | --- | --- |
-| `duration_ms` | はい | 100〜3,600,000。全体の長さ（ミリ秒） |
-| `recording` | | `none`（初期値）または `dolly` |
-| `camera` | | カメラの点。2〜50 個 |
-| `events` | | 演技。512 個まで |
+| `duration_ms` | Yes | 100–3,600,000. Total length in milliseconds |
+| `recording` | | `none` (default) or `dolly` |
+| `camera` | | 2–50 camera points |
+| `events` | | Up to 512 actions |
 
-`dolly` は VRChat の録画を使います。カメラの経路があり、長さが 60 秒以内のときに選べます。
+`dolly` uses VRChat's recorder. It needs a camera path and a length of 60 seconds or less.
 
-画面から開くファイルは 256 KB まで、MCP のリクエストは全体で 64 KiB までです。
+A file opened in the window can be up to 256 KB. An MCP request can be up to 64 KiB in total.
 
-## カメラの点
+## Camera points
 
-| 項目 | 必須 | 規則 |
+| Field | Required | Rules |
 | --- | --- | --- |
-| `at_ms` | はい | 最初は 0、最後は `duration_ms`。点の間は 100〜60,000 |
-| `position` | はい | `[x, y, z]`。プレイヤーを基準にしたメートル |
-| `rotation` | はい | `[x, y, z]`。オイラー角（度） |
-| `zoom` | | 20〜150 |
-| `focal_distance` | | 0〜10 |
-| `aperture` | | 1.4〜32 |
+| `at_ms` | Yes | Starts at 0 and ends at `duration_ms`. Points are 100–60,000 apart |
+| `position` | Yes | `[x, y, z]` in metres, relative to the player |
+| `rotation` | Yes | `[x, y, z]` Euler angles in degrees |
+| `zoom` | | 20–150 |
+| `focal_distance` | | 0–10 |
+| `aperture` | | 1.4–32 |
 
-点と点の間は、VRChat のドリーがなめらかにつなぎます。プレイヤーの正面 2 メートルから顔を撮るなら、`position` を `[0, 1.5, 2]`、`rotation` を `[0, 180, 0]` にするのが目安です。
+VRChat's dolly moves smoothly between points. To shoot the face from two metres in front, start with a `position` of `[0, 1.5, 2]` and a `rotation` of `[0, 180, 0]`.
 
-## 演技
+## Actions
 
-| 項目 | 規則 |
+| Field | Rules |
 | --- | --- |
-| `at_ms` | 0 以上、`duration_ms` 未満 |
-| `tool` | [MCP ツール](mcp-tools.md)の名前、または `param:パラメーター名` |
-| `arguments` | そのツールの引数 |
+| `at_ms` | At least 0 and less than `duration_ms` |
+| `tool` | The name of an [MCP tool](mcp-tools.md), or `param:` and a parameter name |
+| `arguments` | That tool's arguments |
 
-- 時刻の順に実行します。同じ時刻なら、書いた順です。
-- `param:パラメーター名` を使うと、アバターごとに変わるツール名を調べずに済みます。値の型と範囲は、元のツールと同じです。
-- 使えるのは、移動、視点、目線、トラッカー、カメラの設定、アバターの操作です。
-- チャット、音声、着替え、ほかの撮影計画の呼び出しは使えません。
+- Actions run in time order. Those at the same time run in the order written.
+- `param:` saves you from looking up tool names that change with each avatar. Types and ranges are those of the original tool.
+- You can use movement, view, eyes, trackers, camera settings and avatar controls.
+- Chat, voice, avatar changes and other timeline tools are not allowed.
 
-## AI クライアントに頼む
+## Ask an AI client
 
-送信せずに内容だけを確かめる頼み方の例です。
+This request checks a plan without sending anything:
 
-> examples/Studio/portrait.json を読み、vrc_state で接続先を確認してから、内容を timeline_create の引数として渡して。返った id で timeline_preview を呼び、カメラと演技の予定を見せて。再生・予約・録画はしないで。
+> Read examples/Studio/portrait.json, check the connection with vrc_state, then pass its contents to timeline_create. Call timeline_preview with the returned id and show me the planned camera moves and actions. Do not play, schedule or record.
 
-| ツール | 引数の例 |
+| Tool | Example arguments |
 | --- | --- |
 | `camera_create_path` | `{"points":[…]}` |
 | `timeline_set_recording` | `{"id":"…","recording":"dolly"}` |
-| `timeline_preview` | `{"id":"…"}`。`"live":true` を足すと実際に動きます |
+| `timeline_preview` | `{"id":"…"}`. Add `"live":true` to really move |
 | `timeline_play` | `{"id":"…"}` |
 | `timeline_schedule` | `{"id":"…","start_at":"2030-01-02T19:00:00+09:00"}` |
 
-`start_at` にはタイムゾーンを書きます。録画方法を変えると `id` も変わるので、次からは新しいものを使います。計画は VRCQ の画面と共有され、1 件だけ保持します。使い回すときは、JSON を保存しておいてください。
+Include a time zone in `start_at`. Changing the recording mode also changes the `id`, so use the new one from then on. The window and MCP share a single plan. Save the JSON if you want to use it again.
 
-## 実行のしくみ
+## What happens during a shot
 
-1. ドリーの経路を VRChat の `/dolly/Import` に送ります。今ある経路は上書きされます。
-2. VRChat から完了の返事は来ないので、350 ミリ秒待ちます。
-3. `/dolly/Play` と演技を同時に始めます。
-4. 演技を PC の時計に合わせて送ります。AI クライアントの返事は待ちません。
-5. 終わると、押していた入力を離し、変えた値を戻します。
+1. VRCQ sends the path to VRChat's `/dolly/Import`, replacing the current one.
+2. VRChat does not confirm this, so VRCQ waits 350 milliseconds.
+3. `/dolly/Play` and the actions start together.
+4. Actions follow the PC's clock. They do not wait for the AI client.
+5. At the end, VRCQ releases held inputs and restores the values it changed.
 
-操作が 250 ミリ秒を超えて遅れると、そこで中止します。予約した時刻を 1 秒過ぎても始められなければ、予約を取り消します。
+The shot stops if an action is more than 250 milliseconds late. A scheduled shot is cancelled if it cannot start within one second.
 
-次のときも中止します。
+It also stops when:
 
-- 切断、一時停止、着替え、設定の変更
-- `timeline_stop` か `vrc_stop` が呼ばれたとき
+- the connection drops, VRCQ is paused, or the avatar or settings change
+- `timeline_stop` or `vrc_stop` is called
 
-戻すのは、始める前の値が届いていたスイッチと数値だけです。移動した距離、体の向き、ドリーの経路は戻りません。着替えなどで操作の一覧が変わったら、計画を作り直してください。
+Only switches and numbers whose earlier values were reported are restored. Distance moved, the direction you face and the dolly path are not. If the list of controls changes, for example with an avatar change, create the plan again.
 
-カメラの仕様は、VRChat Wiki の [Camera Dolly](https://wiki.vrchat.com/wiki/Camera/Camera_Dolly) も参考になります。
+VRChat Wiki has more about [Camera Dolly](https://wiki.vrchat.com/wiki/Camera/Camera_Dolly).

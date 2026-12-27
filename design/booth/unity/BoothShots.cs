@@ -1,5 +1,5 @@
 // Photographs an avatar in a small VRChat-like world for the BOOTH pages.
-// See README.md in this folder. Run with: -executeMethod BoothShots.Run
+// See docs/booth.md. Run with: -executeMethod BoothShots.Run
 using System;
 using System.Collections.Generic;
 using System.IO;

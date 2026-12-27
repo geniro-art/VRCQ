@@ -1,58 +1,58 @@
-VRCQ の状態は、呼び出して 1 回だけ受け取ることも、変わるたびに受け取り続けることもできます。
+Read VRCQ's state once when you need it, or keep receiving it as it changes.
 
-| 方法 | 向いている使い方 |
+| Way | Suits |
 | --- | --- |
-| `vrc_state` ツール | AI クライアントが必要なときに見る |
-| リソース `vrcq://avatar/state` | MCP クライアントが読む |
-| `GET /events` | 自作のソフトが変化を受け取り続ける |
+| The `vrc_state` tool | An AI client checking when needed |
+| The resource `vrcq://avatar/state` | MCP clients |
+| `GET /events` | Your own software, following changes |
 
-## 接続と認証
+## Connection and authentication
 
-VRCQ は IPv4 の `127.0.0.1` だけで待ち受けます。初期設定の URL は次のとおりです。
+VRCQ listens only on IPv4 `127.0.0.1`. The default addresses are:
 
 ```text
 http://127.0.0.1:9231/mcp
 http://127.0.0.1:9231/events
 ```
 
-ポートは、**設定 → 詳細設定 → MCP** の **編集** で変えられます。1024〜65535 の範囲です。
+Change the port with **Edit** under **Settings → Advanced → MCP**, from 1024 to 65535.
 
-すべてのリクエストに、認証のヘッダーを付けます。値は `%LOCALAPPDATA%\VRCQ\mcp.token` に入っている 64 文字の 16 進数です。
+Every request needs an authentication header. The value is the 64 hexadecimal characters in `%LOCALAPPDATA%\VRCQ\mcp.token`.
 
 ```text
-Authorization: Bearer <mcp.token の中身>
+Authorization: Bearer <contents of mcp.token>
 ```
 
-## 状態の内容
+## The state
 
-| フィールド | 内容 |
+| Field | Contents |
 | --- | --- |
-| `connected`、`osc`、`paused` | 接続、OSC の設定、一時停止 |
-| `simulation` | シミュレーターなら `true` |
-| `avatar`、`generation` | アバター ID、操作一覧の世代。一覧が変わると増えます |
-| `params` | VRChat から届いた値。確かめられていない送信値は含みません。`prefix` はここだけに効きます |
-| `telemetry` | カメラの設定や姿勢、頭と手首の姿勢、目の高さなど。OSC のパスごとに値の配列が入ります |
-| `cameraOpen`、`gimmicksPausedByCamera` | カメラが開いているか、ギミックが止まっているか |
-| `timeline` | 撮影計画の進み具合 |
-| `receive`、`remote` | OSC の受信ポート、送信先のポート |
-| `rx`、`tx` | 受信した数、送信した数 |
-| `mcpHeld` | MCP が押しているアドレス |
-| `disabledProfiles` | オフにしている専用ギミック |
-| `dollyImport` | ドリーの読み込みを VRChat が受け付けるか |
+| `connected`, `osc`, `paused` | Connection, OSC setting, pause |
+| `simulation` | `true` in the simulator |
+| `avatar`, `generation` | Avatar ID, and a number that grows when the list of controls changes |
+| `params` | Values reported by VRChat. Unconfirmed sent values are left out. `prefix` applies only here |
+| `telemetry` | Camera settings and pose, head and wrist poses, eye height and more. An array of values for each OSC path |
+| `cameraOpen`, `gimmicksPausedByCamera` | Whether the camera is open, and whether gimmicks are paused |
+| `timeline` | Progress of the shot plan |
+| `receive`, `remote` | OSC receive port and destination port |
+| `rx`, `tx` | Messages received and sent |
+| `mcpHeld` | Addresses held by MCP |
+| `disabledProfiles` | Gimmick profiles that are turned off |
+| `dollyImport` | Whether VRChat accepts a Dolly import |
 
-VRChat の画面の映像と音声は含みません。
+VRChat's picture and sound are not included.
 
-自動検出では、接続したとき、着替えたとき、約 60 秒ごとに OSCQuery から値を取り直します。その間は、届いた OSC で更新します。アバターが止まっていると、受信数が増えないことがあります。
+With automatic detection, VRCQ reads all values from OSCQuery on connecting, on an avatar change and about every 60 seconds, and updates them from OSC in between. While your avatar is still, the receive count may not grow.
 
-## 状態ストリーム
+## State stream
 
-`GET /events` は Server-Sent Events です。つないだ直後と、状態が変わったときに `state` イベントが届きます。
+`GET /events` uses Server-Sent Events. A `state` event arrives when you connect and whenever the state changes.
 
-- 1 つのイベントに、状態の全体が入ります。
-- 届くのは最大で毎秒 20 回です。受け取りが遅いと、途中の状態をまとめます。
-- 変化がないときは、5 秒ごとに空のコメントを送ります。
+- Each event holds the complete state.
+- There are at most 20 events a second. Slow readers get updates merged.
+- When nothing changes, an empty comment arrives every five seconds.
 
-Windows PowerShell で、接続状況と受信・送信の数を表示する例です。`Ctrl` + `C` で終わります。
+This Windows PowerShell example prints the connection and message counts. Press `Ctrl` + `C` to stop.
 
 ```powershell
 $client = [Net.WebClient]::new()
@@ -71,33 +71,33 @@ try {
 }
 ```
 
-## HTTP の MCP
+## MCP over HTTP
 
-[Streamable HTTP](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) に対応しています。
+VRCQ supports [Streamable HTTP](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports).
 
-| エンドポイント | 内容 |
+| Endpoint | Contents |
 | --- | --- |
-| `POST /mcp` | JSON-RPC 2.0 のリクエスト |
-| `GET /mcp` | ツール一覧の変更通知（SSE） |
-| `GET /events` | 状態ストリーム（SSE） |
+| `POST /mcp` | JSON-RPC 2.0 requests |
+| `GET /mcp` | Tool list change notifications (SSE) |
+| `GET /events` | State stream (SSE) |
 
-- `Content-Type: application/json` と `Content-Length` が必要です。本文は 64 KiB までです。
-- 対応するプロトコルは `2025-11-25`、`2025-06-18`、`2025-03-26` です。
-- 1 つの接続で 1 つのリクエストを受け付け、応答の後に閉じます。
-- 同時に処理するのは 24 接続までです。
+- `Content-Type: application/json` and `Content-Length` are required. The body can be up to 64 KiB.
+- Supported protocol versions are `2025-11-25`, `2025-06-18` and `2025-03-26`.
+- Each connection carries one request and closes after the response.
+- Up to 24 connections are served at once.
 
-## エラー
+## Errors
 
-| 応答 | 原因 |
+| Response | Cause |
 | --- | --- |
-| 400 | リクエストの形式、またはプロトコルのバージョンが違います |
-| 401 | `Authorization` がない、または合いません |
-| 403 | `Host` か `Origin` がこの PC のものではありません |
-| 404、405 | パスかメソッドが違います |
-| 411 | `Content-Length` がありません |
-| 413 | 本文が 64 KiB を超えています |
-| 415 | `Content-Type` が JSON ではありません |
-| 431 | ヘッダーが大きすぎるか、届くのに時間がかかりました |
-| 503 | 混み合っています。少し待ってやり直します |
+| 400 | Malformed request, or an unsupported protocol version |
+| 401 | `Authorization` is missing or wrong |
+| 403 | `Host` or `Origin` is not this PC |
+| 404, 405 | Wrong path or method |
+| 411 | No `Content-Length` |
+| 413 | The body is larger than 64 KiB |
+| 415 | `Content-Type` is not JSON |
+| 431 | Headers are too large or arrived too slowly |
+| 503 | Busy. Wait a moment and try again |
 
-ツールの引数が違うときは、JSON-RPC の `-32602` を返します。VRCQ の処理が 2 秒以上遅れたリクエストは、実行せずに捨てます。遅れて急に動くのを防ぐためです。
+Wrong tool arguments return JSON-RPC `-32602`. If VRCQ falls more than two seconds behind, it drops the request instead of running it, so nothing moves unexpectedly late.

@@ -1,35 +1,35 @@
-VRCQ は、VRChat をデスクトップから操作する Windows 用のソフトです。アバターを動かす、カメラで撮る、着替える、フレンドに返事をする。そうした操作を、ゲームの外にある 1 つのウィンドウで行えます。
+VRCQ is a Windows app for controlling VRChat from your desktop. Move your avatar, take photos, change outfits or answer a friend, all from one window outside the game.
 
-![VRCQ のアバター画面。左に操作の一覧、中央に移動や手のボタンが並ぶ](images/ui/avatar.webp)
+![The Avatar page in VRCQ, with the page list on the left and movement buttons in the middle](images/ui/avatar.webp)
 
-## 最初の 3 ステップ
+## Three steps to get going
 
-1. [VRCQ をインストール](install.md)して、スタートメニューから開きます。
-2. VRChat のアクションメニューで **オプション → OSC → Enabled** をオンにします。
-3. VRCQ の左下にある鎖がつながれば準備完了です。つながらないときは [VRChat とつなぐ](connect.md)を見てください。
+1. [Install VRCQ](install.md) and open it from the Start menu.
+2. In VRChat's Action Menu, turn on **Options → OSC → Enabled**.
+3. When the chain at the bottom left of VRCQ closes, you are connected. If it does not, see [Connect to VRChat](connect.md).
 
-Unity も VRChat へのログインも、最初は必要ありません。
+You need neither Unity nor a VRChat sign-in to start.
 
-## やりたいことから探す
+## Find what you want to do
 
-| やりたいこと | 読むページ |
+| I want to | Read |
 | --- | --- |
-| 移動、ジャンプ、チャット、身長の変更 | [アバター](avatar.md) |
-| 写真や動画の撮影 | [カメラ](camera.md) |
-| 対応アバターのギミックをキーで操作 | [専用ギミック](gimmicks.md) と [キーとマウス](keys.md) |
-| Expression Menu をマウスで操作 | [Expression Menu](expressions.md) |
-| 着替え、フレンドへの招待、ワールドを開く | [VRChat と連携する](account.md) |
-| アップロードしたアバターをすぐ反映 | [ホットリロード](hot-reload.md) |
-| AI クライアントから操作 | [MCP](MCP.md) |
-| 自分の作品を VRCQ に対応させる | [ギミックを作る人へ](creators.md) |
-| うまく動かない | [困ったとき](troubleshooting.md) |
+| Move, jump, chat or change my height | [Avatar](avatar.md) |
+| Take photos or videos | [Camera](camera.md) |
+| Use a supported avatar's gimmicks with keys | [Gimmicks](gimmicks.md) and [Keys and mouse](keys.md) |
+| Use my Expression Menu with the mouse | [Expression Menu](expressions.md) |
+| Change avatars, invite friends or open worlds | [Link your VRChat account](account.md) |
+| See a newly uploaded avatar right away | [Hot reload](hot-reload.md) |
+| Let an AI client control VRChat | [MCP](MCP.md) |
+| Make my own work support VRCQ | [For creators](creators.md) |
+| Fix a problem | [Troubleshooting](troubleshooting.md) |
 
-## 知っておいてほしいこと
+## Good to know
 
-- VRCQ は非公式のソフトです。VRChat Inc. とは関係がなく、承認も受けていません。
-- 操作の送信先は、この PC で動いている VRChat だけです。詳しくは [プライバシーと安全](privacy.md)にまとめています。
-- VRCQ は汎用のソフトで、特定の製品の設定は入っていません。
+- VRCQ is unofficial. It is not affiliated with or endorsed by VRChat Inc.
+- Controls go only to the VRChat running on this PC. [Privacy and safety](privacy.md) has the details.
+- VRCQ is a general tool. It ships with no settings for any particular product.
 
-```callouth このガイドの対象
-0.0.12 以降の画面に合わせて書いています。それより前の版は、**更新を確認** から更新してください。
+```callouth What this guide covers
+This guide covers version 0.0.12 and later. Update older versions with **Check for updates**.
 ```

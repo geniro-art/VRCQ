@@ -1,40 +1,40 @@
-VRChat の丸い Expression Menu を、一覧にして操作できます。深い階層にある項目も、マウスですぐに選べます。
+Use VRChat's round Expression Menu as a list. Items buried several levels deep are one click away.
 
-![Expression Menu の画面。表情や衣装の項目がツリーで並ぶ](images/ui/expressions.webp)
+![The Expression Menu page with expressions and outfits in a tree](images/ui/expressions.webp)
 
-## 使うための準備
+## Prepare the avatar
 
-アバターを、[VRCQ for Unity](unity.md) を入れたプロジェクトでビルドします。メニューの情報がアバターに入るので、アップロードした後は別の PC の VRCQ でも使えます。
+Build your avatar in a project that has [VRCQ for Unity](unity.md). The menu travels inside the avatar, so after you upload it, it also works with VRCQ on other PCs.
 
-「このメニューを使うには、VRCQ for Unity を入れてアバターをビルドしてください」と表示されるときは、この準備が済んでいません。
+"To use this menu, build your avatar with VRCQ for Unity" means this has not been done yet.
 
-**設定 → 詳細設定 → 送信ポート** は、空欄（自動）にしておいてください。
+Leave **Settings → Advanced → Send port** empty (Auto).
 
-## メニューを操作する
+## Use the menu
 
-- フォルダーを押すと、中の項目が開きます。
-- 右端の矢印は、押すたびに **1段**、**全段**、**閉じる** と切り替わります。
-- ON/OFF の項目は、押すと切り替わります。選ばれている項目には印が付きます。
-- 回して調整する項目は、スライダーになります。2 軸や 4 軸のパペットは、軸ごとのスライダーに分かれます。
+- Select a folder to open it.
+- The arrow at the end of a folder cycles through **One level**, **Expand all** and **Collapse**.
+- Toggles switch when you select them, and a mark shows the active one.
+- Radial items are sliders. Two-axis and four-axis puppets become one slider per axis.
 
-項目の横のアイコンは、アバターのメニューにある画像です。画像がなければ、名前や種類に合うものを VRCQ が選びます。
+Icons come from your avatar's menu. When an item has no image, VRCQ picks one that suits its name or type.
 
-## 押せない項目があるとき
+## If you cannot select an item
 
-| 状態 | 理由 |
+| State | Reason |
 | --- | --- |
-| 項目が薄い | アバターがその値の変更を許可していません |
-| 専用ギミックと同じ操作 | [専用ギミック](gimmicks.md)から操作します |
-| **VRChat 内で操作** と出る | VRChat の外からは動かせません |
+| Dimmed | The avatar does not allow that value to change |
+| Shared with a gimmick | Use it from [Gimmicks](gimmicks.md) |
+| **Use in VRChat** | It cannot be used from outside the game |
 
-**Quick Actions** の身長は、ワールドの設定に従います。
+Height in **Quick Actions** follows the world's rules.
 
-## シェイプキーを動かす
+## Move ShapeKeys
 
-メニューにないシェイプキーも、準備すれば VRCQ から動かせます。表情の微調整や、撮影のときに便利です。
+With some preparation, VRCQ can also move ShapeKeys that are not in your menu. This is handy for small expression changes and photos.
 
-1. Unity で **Geniro → VRCQ → Runtime ShapeKey** を開きます。
-2. 動かしたいキーを選びます。**Local** は自分だけに見え、**Global** はほかの人にも見えます。
-3. アバターをビルドし直します。
+1. In Unity, open **Geniro → VRCQ → Runtime ShapeKey**.
+2. Choose the keys. Only you see **Local** keys. Others also see **Global** ones.
+3. Build the avatar again.
 
-メッシュごとのフォルダーに、0〜100% のスライダーが並びます。多いときは **シェイプキーを検索** で絞り込めます。**初期値に戻す** は、ビルドしたときの値に戻します。
+Each mesh gets a folder with sliders from 0 to 100%. Narrow a long list with **Find a ShapeKey**. **Reset to default** returns to the value at build time.

@@ -1,58 +1,58 @@
-**専用ギミック** には、着ているアバターが持つ作品ごとの操作が並びます。ランタンを点ける、道具を構える、といった操作です。
+**Gimmicks** lists the controls of the products on your current avatar, such as lighting a lantern or raising a tool.
 
-![専用ギミックの画面。Basic と Sample という 2 つの作品の操作が並ぶ](images/ui/deck.webp)
+![The Gimmicks page with the controls of two products, Basic and Sample](images/ui/deck.webp)
 
-## 操作を表示する
+## Get the controls to appear
 
-作品がすでに VRCQ に対応していれば、着替えるだけで表示されます。対応のしかたは作品によって違います。
+If a product already supports VRCQ, just wear the avatar. What you need to do depends on the product.
 
-| 作品の対応方法 | 使う人がすること |
+| How the product supports VRCQ | What you do |
 | --- | --- |
-| 設定がアバターに組み込まれている | なにもしない |
-| VRCQ for Unity でビルドする | [VRCQ for Unity](unity.md) を入れてアップロードする |
-| `〜.vrcq.json` が付属している | 下の手順でファイルを置く |
+| Its settings are embedded in the avatar | Nothing |
+| It is built with VRCQ for Unity | Add [VRCQ for Unity](unity.md) and upload |
+| It comes with a `.vrcq.json` file | Place the file as shown below |
 
-### 付属のファイルを置く
+### Place a supplied file
 
-1. `VRCQ.exe` と同じ場所に `Manifests` という名前のフォルダーを作ります。
-2. 作品に付いてきた `〜.vrcq.json` を入れます。
-3. 2 秒ほど待つと、VRCQ が読み込みます。再起動は要りません。
+1. Create a folder named `Manifests` next to `VRCQ.exe`.
+2. Put the product's `.vrcq.json` file in it.
+3. Wait about two seconds. You do not need to restart VRCQ.
 
-インストール版の `VRCQ.exe` は、初期設定では `%LOCALAPPDATA%\Programs\VRCQ` にあります。
+By default, the installed `VRCQ.exe` is in `%LOCALAPPDATA%\Programs\VRCQ`.
 
-ファイルを直接読み込むこともできます。**設定 → 詳細設定 → 手動登録** の **読み込む** から選んでください。
+You can also select **Import** under **Settings → Advanced → Manual registration** and choose the file.
 
-## 操作する
+## Use the controls
 
-| 種類 | 動き |
+| Type | Behavior |
 | --- | --- |
-| 長押し | ボタンを押している間だけ働きます |
-| ON / OFF | 押すたびに切り替わります |
-| 押す | 1 回だけ働きます |
-| スライダー | 動かした値が送られます |
+| Hold | Active while you hold the button |
+| ON / OFF | Switches each time you press it |
+| Press | Acts once |
+| Slider | Sends the value you choose |
 
-ボタンの横に、割り当てられたキーやマウスのボタンが表示されます。キーでも操作するには、[キーとマウス](keys.md)で許可が必要です。
+The assigned key or mouse button is shown beside each control. To use it, you must first [allow keys](keys.md).
 
-- 見出しを押すと、その作品の操作をたたみます。たたんでもキーは働きます。
-- 見出しの横の **ON** を押すと、その作品の操作だけを止めます。VRCQ を起動し直すと ON に戻ります。
+- Select a heading to fold that product's controls. Its keys keep working.
+- Select **ON** beside a heading to switch off only that product. It is back on the next time VRCQ starts.
 
-## カメラを開くと止まる
+## Gimmicks pause while the camera is open
 
-初期設定では、VRChat 内でカメラを開いている間、専用ギミックは一時停止します。撮影中のクリックで道具が動いてしまうのを防ぐためです。カメラを閉じると再開します。
+By default, gimmicks pause while you have the in-game camera open, so a click for a photo does not also fire a tool. They resume when you close the camera.
 
-撮影しながら使いたいときは、**設定 → 一般 → VRChatのカメラ使用中は専用ギミックを一時停止** をオフにします。
+To use both together, turn off **Settings → General → Pause gimmicks while the in-game camera is open**.
 
-カメラを閉じたのに止まったままなら、VRCQ の **カメラ** でモードを **オフ** にしてください。
+If gimmicks stay paused after you close the camera, set the mode to **Off** on VRCQ's **Camera** page.
 
-## 表示されないとき
+## If nothing appears
 
-1. 左下の鎖がつながっているか見ます。
-2. **設定 → 一般 → 対応アバターを自動検出** がオンか見ます。
-3. 一度ほかのアバターに着替えてから戻します。
-4. 鎖をオフにし、もう一度オンにします。
+1. Check that the chain at the bottom left is closed.
+2. Check that **Settings → General → Detect compatible avatars** is on.
+3. Change to another avatar and back.
+4. Turn the chain off and on again.
 
-ボタンが薄くて押せないときは、アバターがその操作を今は受け付けていません。道具を出す、電源を入れるなど、作品側の条件を満たすと使えるようになります。
+A dimmed button means the avatar does not accept that control right now. Take out the item or switch it on in the game first.
 
-## 自分で操作を作る
+## Make your own controls
 
-アバターのパラメーターを選んで、ボタンやスライダーを作れます。[パラメータ](parameters.md)を見てください。
+You can turn any avatar parameter into a button or a slider. See [Parameters](parameters.md).

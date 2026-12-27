@@ -1,0 +1,30 @@
+system:
+  default_lang: eng
+  languages: [eng, jpn]
+  files:
+    default_layout: false
+document:
+  title: Reference
+  url: reference.md
+  icon: icons/reference.svg
+  children:
+    - document:
+        title: How it works
+        url: architecture.md
+        icon: icons/architecture.svg
+    - document:
+        title: OSC and OSCQuery
+        url: osc.md
+        icon: icons/osc.svg
+    - document:
+        title: Files and storage
+        url: files.md
+        icon: icons/files.svg
+    - document:
+        title: Limits
+        url: limits.md
+        icon: icons/limits.svg
+    - document:
+        title: Updates and signatures
+        url: updates.md
+        icon: icons/updates.svg

@@ -1,70 +1,70 @@
-**アバター** のページでは、どのアバターでも使える基本の操作ができます。VRCQ に対応していないアバターでも構いません。
+The **Avatar** page has the basic controls that work with every avatar, whether or not it supports VRCQ.
 
-![アバターの画面。移動、手、AFK、身長、チャットの操作が並ぶ](images/ui/avatar.webp)
+![The Avatar page with movement, hands, AFK, height and chat](images/ui/avatar.webp)
 
-## 移動と手
+## Movement and hands
 
-中央に体の操作、左右に手の操作があります。
+Body controls are in the middle, with the left and right hands on either side.
 
-| ボタン | 動き |
+| Button | Behavior |
 | --- | --- |
-| 前進、後退、左移動、右移動 | 押している間だけ動きます |
-| 左を向く、右を向く | 押している間だけ視点が回ります |
-| 左にスナップ、右にスナップ | VR で、決まった角度だけ向きを変えます |
-| ジャンプ、走る | ゲーム内の操作と同じです |
-| つかむ、使う、離す | 手ごとに働きます。主に VR 用です |
-| メニュー | クイックメニューを開きます |
-| 座位・立位（VR） | VR で遊ぶ姿勢を切り替えます。ワールドの椅子に座る操作ではありません |
+| Forward, Back, Left, Right | Move while held |
+| Turn left, Turn right | Turn the view while held |
+| Snap left, Snap right | Turn by a fixed angle in VR |
+| Jump, Run | The same as in the game |
+| Grab, Use, Drop | Act on that hand. Mainly for VR |
+| Quick menu | Opens the Quick Menu |
+| Sit / stand (VR) | Switches your play posture in VR. It does not sit on a chair in a world |
 
-### マイク
+### Microphone
 
-VRChat の設定に合わせて、クリックで切り替えるか、押している間だけ話すかが変わります。ミュートの状態は、VRChat から知らせが届くと表示されます。
+Depending on your VRChat settings, click to toggle the microphone or hold the button to talk. The mute state appears once VRChat reports it.
 
-## AFK とセーフモード
+## AFK and Safe Mode
 
-- **AFK** は、離席中の表示を切り替えます。VRChat が実際に AFK になると点灯します。
-- **セーフモードをオン** は、VRChat のセーフモードを有効にします。VRCQ からは状態の確認も解除もできません。解除はクイックメニューで行ってください。
+- **AFK** switches your away state. It lights up when VRChat is actually AFK.
+- **Enable Safe Mode** turns on VRChat's Safe Mode. VRCQ cannot see its state or turn it off. Use the Quick Menu for that.
 
-## アバターの身長
+## Avatar height
 
-スライダーか数値の欄で、目の高さをメートル単位で変えられます。右端のボタンで元の身長に戻ります。変えられる範囲は、ワールドの設定に従います。
+Use the slider or the number to set your eye height in metres. The button at the end restores your original height. The world decides the allowed range.
 
-## チャット
+## Chat
 
-1. チャットボックスに文章を入力します。144 文字まで入ります。
-2. **今すぐ送信** を押すと、周りの人に表示されます。
+1. Type a message of up to 144 characters.
+2. Select **Send now** to show it to people around you.
 
-**下書きを送る** を押すと、VRChat の入力欄に文章が入った状態で開きます。ゲーム内で見直してから送れます。
+**Send draft** opens VRChat's own text box with the message filled in, so you can check it in the game before sending.
 
-- **入力中を同期** がオンの間は、文字を打つと頭の上に入力中の表示が出ます。入力を止めて 2 秒たつと消えます。本文は、送信のボタンを押すまで送られません。
-- **通知音** をオンにすると、送信したときに音が鳴ります。
-- 続けて送るときは、1.5 秒以上あけてください。
+- While **Sync typing** is on, others see that you are typing. It stops two seconds after your last key. The text itself is not sent until you press a send button.
+- **Sound** plays the notification sound with your message.
+- Leave at least 1.5 seconds between messages.
 
-## 軸・目線・トラッカー
+## Axes, eyes & trackers
 
-ページの下の **軸・目線・トラッカー** を開くと、細かい操作ができます。撮影用のポーズや、動作の確認に向いています。
+Open **Axes, eyes & trackers** at the bottom for fine control. It is useful for posing and for testing.
 
-| 項目 | 動かすもの |
+| Group | Controls |
 | --- | --- |
-| 軸 | 移動、視点、持っている物の位置と回転 |
-| 目線 | 目の向き、注視する点、まばたき |
-| トラッカー | 頭と、1〜8 番のトラッカーの位置と回転 |
+| Axes | Movement, view, and the position and rotation of held items |
+| Eyes | Gaze direction, gaze target and blinking |
+| Trackers | Position and rotation of the head and trackers 1–8 |
 
-### コンパスで動かす
+### Use the compass
 
-見出しの十字の矢印を選ぶと、丸いコンパスが出ます。
+Select the four-way arrows in a heading to show round compasses.
 
-- **軸** は、押した方向に動きます。中心から離れるほど強くなり、離すと止まります。
-- **目線** と **トラッカー** は、クリックで少しずつ、ドラッグで続けて動きます。
-- コンパスの下に、今の値が並びます。数値を左右にドラッグすると、その軸だけが動きます。
-- `Shift` を押しながら動かすと、10 分の 1 の細かさになります。
+- **Axes** move in the direction you press. The farther from the center, the stronger. They stop when you let go.
+- **Eyes** and **Trackers** move one step per click, or continuously as you drag.
+- The current values are below the compass. Drag a number sideways to change only that axis.
+- Hold `Shift` for one-tenth of the speed.
 
-角度のコンパスにポインターを重ねると、X が赤、Y が緑、Z が青で表示されます。トラッカーの回転は、左右がヨー、上下がピッチです。ロールは 3 番目の数値で変えます。
+Point at an angle compass to see X in red, Y in green and Z in blue. For tracker rotation, left and right change yaw, up and down change pitch, and the third number changes roll.
 
-### 数値で入力する
+### Type numbers
 
-見出しの **123** を選ぶと、数値の欄に変わります。値をカンマで区切って入力し、**送信** を押します。位置の単位はメートル、角度の単位は度です。
+Select **123** in a heading to switch to number fields. Enter the values separated by commas and select **Send**. Positions are in metres and angles in degrees.
 
-```callouth トラッカーを使う前に
-頭のトラッカーは、ほかのトラッカーの位置合わせの基準になります。体の追従がおかしくなったら、VRChat 側でキャリブレーションをやり直してください。
+```callouth Before you move trackers
+The head tracker is the reference that aligns the others. If your body tracking looks wrong afterwards, calibrate again in VRChat.
 ```

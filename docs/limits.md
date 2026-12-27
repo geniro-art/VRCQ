@@ -1,70 +1,70 @@
-VRCQ には、誤操作や壊れたデータで動かなくなるのを防ぐための上限があります。
+VRCQ has limits that keep mistakes and damaged data from breaking it.
 
-## 設定ファイルと操作
+## Manifests and controls
 
-| 対象 | 上限 |
+| Item | Limit |
 | --- | --- |
-| `.vrcq.json` 1 個 | 512 KiB |
-| 1 ファイルの操作 | 64 件 |
-| 1 体のアバターで使える操作 | 256 件 |
-| `Manifests` フォルダー | 64 ファイル |
-| 手動登録 | 64 件 |
+| One `.vrcq.json` | 512 KiB |
+| Controls in one file | 64 |
+| Controls on one avatar | 256 |
+| `Manifests` folder | 64 files |
+| Manual registration | 64 |
 | `settings.json` | 2 MiB |
-| 起動プロフィール | 32 件、番号は 0〜28267 |
+| Launch profiles | 32, numbered 0–28267 |
 
-## アバター
+## Avatars
 
-| 対象 | 上限 |
+| Item | Limit |
 | --- | --- |
-| 扱うパラメーター | 2,048 件 |
-| パラメータ画面に出る件数 | 250 件 |
-| 組み込みデータの断片 | 形式ごとに 8,192 個 |
-| 展開した組み込みデータ | 8 MiB |
-| Expression Menu の項目 | 1,024 件 |
-| アイコン 1 枚 | Base64 で 32,768 文字 |
+| Parameters handled | 2,048 |
+| Rows shown under Parameters | 250 |
+| Pieces of embedded data | 8,192 for each format |
+| Embedded data, uncompressed | 8 MiB |
+| Expression Menu items | 1,024 |
+| One icon | 32,768 Base64 characters |
 
-## 操作の時間
+## Timing
 
-| 対象 | 値 |
+| Item | Value |
 | --- | --- |
-| チャットの長さ | UTF-16 で 144 コード単位 |
-| チャットの間隔 | 1.5 秒 |
-| MCP の長押し | 5 秒まで。省略時は 0.2 秒 |
-| 整数パルス | 約 0.1 秒 |
-| 撮影タイマー | 0〜10 秒 |
+| Chat message | 144 UTF-16 code units |
+| Between chat messages | 1.5 seconds |
+| MCP hold | Up to 5 seconds, 0.2 if omitted |
+| Integer pulse | About 0.1 seconds |
+| Photo timer | 0–10 seconds |
 
-## 撮影計画
+## Shot plans
 
-| 対象 | 上限 |
+| Item | Limit |
 | --- | --- |
-| 長さ | 0.1 秒〜1 時間 |
-| ドリーの録画 | 60 秒 |
-| カメラの点 | 2〜50 個、間隔は 0.1〜60 秒 |
-| 演技 | 512 件 |
-| 許される遅れ | 演技は 0.25 秒、予約は 1 秒 |
-| 画面で開くファイル | 256 KB |
+| Length | 0.1 seconds to 1 hour |
+| Dolly recording | 60 seconds |
+| Camera points | 2–50, 0.1–60 seconds apart |
+| Actions | 512 |
+| Allowed delay | 0.25 seconds for an action, 1 second for a schedule |
+| File opened in the window | 256 KB |
 
-## 通信
+## Communication
 
-| 対象 | 上限 |
+| Item | Limit |
 | --- | --- |
-| OSC のアドレス | 512 バイト |
-| OSC の引数 | 64 個 |
-| OSC のバンドル | 512 メッセージ、8 段 |
-| OSCQuery の一覧 | 16 MiB |
-| MCP のリクエスト | 64 KiB |
-| MCP の同時接続 | 24 |
-| 状態ストリーム | 毎秒 20 回 |
-| 通信モニター | 直近 60 件 |
+| OSC address | 512 bytes |
+| OSC arguments | 64 |
+| OSC bundle | 512 messages, 8 levels |
+| OSCQuery list | 16 MiB |
+| MCP request | 64 KiB |
+| MCP connections at once | 24 |
+| State stream | 20 events a second |
+| Monitor | The last 60 messages |
 
-## アカウント連携
+## Account link
 
-| 対象 | 値 |
+| Item | Value |
 | --- | --- |
-| 1 つの一覧 | 800 件 |
-| 最近のワールド | 50 件 |
-| アバター、お気に入りの保持 | 30 分 |
-| フレンド、通知、最近のワールドの保持 | 10 分 |
-| 手動で更新できる間隔 | 10 秒。フレンドは 60 秒 |
-| ホットリロードの確認 | 60 秒ごと。通知が使えるときは 10 分ごと |
-| ステータスメッセージ | 32 文字 |
+| One list | 800 items |
+| Recent worlds | 50 |
+| Avatars and favorites are kept for | 30 minutes |
+| Friends, notifications and recent worlds are kept for | 10 minutes |
+| Between manual refreshes | 10 seconds, or 60 for friends |
+| Hot reload checks | Every 60 seconds, or 10 minutes when notifications work |
+| Status message | 32 characters |

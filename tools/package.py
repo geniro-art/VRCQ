@@ -189,11 +189,8 @@ def desktop_files(out):
     (out / "ThirdPartyNotices.txt").write_text(
         notices.render(), encoding="utf-8", newline="\n"
     )
-    guide = (ROOT / "docs/Start.txt").read_text(encoding="utf-8")
-    assert guide.startswith("VRCQ ")
-    (out / "Start.txt").write_text(
-        guide.replace("VRCQ", f"VRCQ {VERSION}", 1), encoding="utf-8", newline="\n"
-    )
+    # Builds up to 0.0.12 left this here.
+    (out / "Start.txt").unlink(missing_ok=True)
     for relative in DESKTOP_FILES:
         (out / relative).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / relative, out / relative)
@@ -203,7 +200,6 @@ def desktop_files(out):
             "VRCQ.exe",
             "LICENSE.txt",
             "ThirdPartyNotices.txt",
-            "Start.txt",
             *DESKTOP_FILES,
         )
     }

@@ -1,43 +1,43 @@
-VRCQ の画面は、左の一覧でページを選び、中央で操作する作りです。
+Choose a page from the list on the left, and work with it in the middle.
 
-![横に広げた VRCQ。中央にアバター、右に専用ギミックとフレンドが並ぶ](images/ui/wide.webp)
+![A wide VRCQ window with Avatar in the middle, and Gimmicks and Friends beside it](images/ui/wide.webp)
 
-## 左の一覧
+## The page list
 
-| ページ | できること | 必要なもの |
+| Page | What it does | Needs |
 | --- | --- | --- |
-| [操作](avatar.md) | 移動、手、身長、チャット、トラッカー | なし |
-| [着替え](wardrobe.md) | アバターの切り替え | アカウント連携 |
-| [Expression Menu](expressions.md) | メニューとシェイプキー | VRCQ for Unity でビルドしたアバター |
-| [専用ギミック](gimmicks.md) | 作品ごとの操作 | 対応アバター |
-| [パラメータ](parameters.md) | アバターの値の確認と操作の追加 | なし |
-| [カメラ](camera.md) | 映像の確認、撮影、[撮影計画](shots.md) | なし |
-| [ユーザー](account.md) | プロフィール、ステータス | アカウント連携 |
-| [フレンド](friends.md) | 通知、招待 | アカウント連携 |
-| [ワールド](worlds.md) | インスタンスの作成 | アカウント連携 |
-| [接続](account.md) | アカウント連携、[起動プロフィール](profiles.md) | なし |
-| [設定](settings.md) | 一般、外観、詳細設定 | なし |
+| [Controls](avatar.md) | Movement, hands, height, chat, trackers | Nothing extra |
+| [Wardrobe](wardrobe.md) | Change avatars | A linked account |
+| [Expression Menu](expressions.md) | Menus and ShapeKeys | An avatar built with VRCQ for Unity |
+| [Gimmicks](gimmicks.md) | Controls for each product | A supported avatar |
+| [Parameters](parameters.md) | Read avatar values, add controls | Nothing extra |
+| [Camera](camera.md) | Preview, photos and [shot plans](shots.md) | Nothing extra |
+| [User](account.md) | Profile and status | A linked account |
+| [Friends](friends.md) | Notifications, invites | A linked account |
+| [Worlds](worlds.md) | Open instances | A linked account |
+| [Connect](account.md) | Account and [launch profiles](profiles.md) | Nothing extra |
+| [Settings](settings.md) | General, Appearance, Advanced | Nothing extra |
 
-着替えは、連携すると **アバター** の下に現れます。フレンドとワールドは、VRChat を起動していなくても使えます。ほかの操作ページには VRChat との[接続](connect.md)が必要です。
+Wardrobe appears under **Avatar** once you link your account. Friends and Worlds work even when VRChat is closed. The other control pages need a [connection](connect.md) to VRChat.
 
-## 一覧の幅を変える
+## Resize the list
 
-- 一覧の上にあるボタンで、アイコンだけの表示に切り替えます。
-- 一覧の右端をドラッグすると幅が変わります。ダブルクリックで元の幅に戻ります。
+- The button above the list collapses it to icons.
+- Drag its right edge to change the width. Double-click the edge to reset it.
 
-## 横に広げる
+## Make the window wide
 
-ウィンドウを横に広げると、開いているページの右にほかのページが並びます。見出しを押すと、そのページが中央に移ります。
+As you widen the window, more pages appear to the right of the open one. Select a heading to move that page to the middle.
 
-並べるページは **設定 → 外観 → 横に並べるパネル** で選びます。オンにした順に並び、番号が付きます。点線のボタンは、オンでも今は表示されていないページです。ウィンドウの幅が足りないか、連携や対応アバターが必要です。ポインターを重ねると理由が出ます。
+Choose the pages under **Settings → Appearance → Side panels**. They appear in the order you turn them on, as numbered. A dashed button is on but not visible at the moment: the window is too narrow, or the page needs a linked account or a supported avatar. Point at it to see why.
 
-## ウィンドウのボタン
+## Window buttons
 
-- 最小化ボタンの左にあるピンを押すと、VRCQ が常に手前に表示されます。もう一度押すと戻ります。起動するたびにオフから始まります。
-- `Ctrl` + `Shift` + `Q` で、VRChat と VRCQ を行き来できます。変え方は [キーとマウス](keys.md)にあります。
+- The pin beside Minimize keeps VRCQ on top. Select it again to unpin. It starts off every time.
+- `Ctrl` + `Shift` + `Q` switches between VRChat and VRCQ. You can change it under [Keys and mouse](keys.md).
 
-ウィンドウを閉じると VRCQ は終了します。
+Closing the window closes VRCQ.
 
-## すぐに止めたいとき
+## Stop everything quickly
 
-左下の[鎖](connect.md)を押してオフにします。押したままの操作を離し、VRChat への送信を止めます。
+Select the [chain](connect.md) at the bottom left to turn it off. VRCQ releases anything it is holding and stops sending to VRChat.

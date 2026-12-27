@@ -1,34 +1,34 @@
-Unity からアバターをアップロードし直したとき、着替え直さなくても新しい版に切り替わるようにします。アバターの調整を何度も繰り返す人に向いています。
+When you upload an avatar again from Unity, Hot reload switches you to the new build without changing avatars. It suits people who tweak and upload many times.
 
-## 自動で読み込み直す
+## Reload automatically
 
-1. VRChat のアカウントと[連携](account.md)します。
-2. 左下の **接続** で **ホットリロード** をオンにします。
-3. いつものように Unity からアップロードします。
+1. [Link](account.md) your VRChat account.
+2. Turn on **Hot reload** on the **Connect** page.
+3. Upload from Unity as usual.
 
-VRCQ は、着ているアバターの Windows 版が新しくなったことを見つけると、VRChat に読み込み直しを頼みます。Android 版だけの更新では動きません。
+When VRCQ sees a new Windows build of the avatar you are wearing, it asks VRChat to reload it. An Android-only update does nothing.
 
-見つけるまでの時間は、VRChat からの通知が届けば数秒です。通知が使えない間は、約 60 秒ごとに確かめます。
+It takes a few seconds if VRChat's notification arrives. Without notifications, VRCQ checks about every 60 seconds.
 
-オフにすると確認をやめます。連携はそのまま残ります。
+Turning it off stops the checks and keeps your account linked.
 
-## 手で読み込み直す
+## Reload by hand
 
-**再読み込み** を押すと、今のアバターを読み込み直します。連携していなくても使えます。
+**Reload** reloads your current avatar. You do not need a linked account.
 
-## 状態の表示
+## Status messages
 
-| 表示 | 意味 |
+| Message | Meaning |
 | --- | --- |
-| 通知待ち | VRChat からの知らせを待っています |
-| 定期確認中 | 決まった間隔で確かめています |
-| アバター待ち | 着ているアバターがまだ分かりません |
-| Windows 版の準備待ち | VRChat 側の処理が終わるのを待っています |
-| 再読み込みを要求済み | VRChat に頼みました |
-| アバターを再確認できません | 切り替わったことを確かめられませんでした |
+| Listening | Waiting for word from VRChat |
+| Polling | Checking at regular intervals |
+| Waiting for avatar | Your current avatar is not known yet |
+| Waiting for Windows build | VRChat is still processing the upload |
+| Reload requested | VRChat has been asked |
+| Could not confirm avatar | VRCQ could not tell whether it changed |
 
-## 反映されないとき
+## If nothing changes
 
-VRChat は、読み込み直しが終わったことを VRCQ に知らせません。見た目が変わらなければ、ゲーム内で別のアバターに着替えてから戻してください。
+VRChat does not tell VRCQ when a reload is finished. If your avatar looks the same, change to another avatar in the game and back.
 
-Build & Test のアバターは、VRChat のサーバーにアップロードされないので対象外です。
+Build & Test avatars are not included, because they are never uploaded to VRChat.

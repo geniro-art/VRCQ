@@ -1,44 +1,44 @@
-**パラメータ** には、アバターが持つ値が並びます。今の値を確かめて、ボタンのない操作を自分で追加できます。
+**Parameters** lists the values on your avatar. Check their current state, or add a control for something that has no button.
 
-![パラメータの画面。名前と値の一覧が並ぶ](images/ui/parameters.webp)
+![The Parameters page with names and values](images/ui/parameters.webp)
 
-## 値を見る
+## Read values
 
-名前で検索すると、一覧を絞り込めます。一度に表示するのは 250 件までです。
+Search by name to narrow the list. It shows up to 250 entries at once.
 
-名前の横には、値の種類が付きます。`Bool` はオンとオフ、`Int` は整数、`Float` は小数です。この一覧は見るためのものです。値を変えたいときは、次のように操作を追加します。
+The label beside a name is its type: `Bool` is on or off, `Int` is a whole number and `Float` is a decimal. This list is read-only. To change a value, add a control.
 
-## 操作を追加する
+## Add a control
 
-気になる値を、[専用ギミック](gimmicks.md)のボタンにできます。
+Turn a value into a button under [Gimmicks](gimmicks.md).
 
-1. 値の横の **追加** を押します。**操作を作成** の画面が開きます。
-2. **表示名** を付けます。
-3. **操作** の種類を選びます。
-4. 必要なら **ショートカット** にキーを選びます。
-5. **対象** を選び、**登録** を押します。
+1. Select **Add** beside the value. The **New control** dialog opens.
+2. Enter a **Display name**.
+3. Choose the type under **Control**.
+4. Choose a **Shortcut** if you want one.
+5. Choose a **Match** and select **Save control**.
 
-| 操作 | 向いている値 |
+| Control | Suits |
 | --- | --- |
-| 押している間 | 押すと ON、離すと OFF にしたいもの |
-| 切り替え | 衣装や小物の ON / OFF |
-| 小数 | 明るさや大きさなど、なめらかに変えるもの |
-| 整数 | 番号で切り替えるもの |
+| Hold | Things that should be on only while you press |
+| Toggle | Outfits and accessories |
+| Float | Smooth values such as brightness or size |
+| Int | Things chosen by number |
 
-| 対象 | 表示されるとき |
+| Match | Appears when |
 | --- | --- |
-| このアバターだけ | 今のアバターを着ているとき |
-| このパラメーターを検出 | 同じ名前の値を持つアバターを着ているとき |
-| すべてのアバター | いつでも |
+| Only this avatar | You wear the current avatar |
+| When this parameter exists | You wear any avatar with a parameter of that name |
+| Any avatar | Always |
 
-アバターが変更を許可していない値は、登録しても動きません。ショートカットを使うには、[キーとマウス](keys.md)で許可が必要です。
+A control has no effect on a value that the avatar does not allow to change. Shortcuts work once you [allow keys](keys.md).
 
-## 登録した操作を管理する
+## Manage your controls
 
-登録した操作は **設定 → 詳細設定 → 手動登録** に並びます。
+Your controls are listed under **Settings → Advanced → Manual registration**.
 
-- **自動** は、対象に合うアバターで表示します。
-- **常に優先** は、対象に関係なく表示し、ほかの設定より優先します。
-- **無効** は、登録を残したまま使わないようにします。
+- **Auto** shows them on matching avatars.
+- **Override** always shows them, ahead of other settings.
+- **Off** keeps them without using them.
 
-**書き出し** で `%LOCALAPPDATA%\VRCQ\Exports` に `.vrcq.json` として保存できます。ほかの人に渡すときは [設定ファイルの書き方](Manifest.md)も見てください。
+**Export** saves a `.vrcq.json` file in `%LOCALAPPDATA%\VRCQ\Exports`. If you plan to share it, also read [Write a manifest](Manifest.md).

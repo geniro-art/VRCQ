@@ -1,103 +1,103 @@
-困っていることに近い項目を選んでください。どの場合も、最初に左下の鎖が[つながっているか](connect.md)を見ると早く解決します。
+Open the item closest to your problem. In every case, start by checking that the chain at the bottom left is [closed](connect.md).
 
 <details>
-<summary>VRChat とつながらない</summary>
+<summary>VRCQ does not connect to VRChat</summary>
 
-1. VRChat のアクションメニューで **オプション → OSC → Enabled** をオンにします。
-2. VRCQ の左下の鎖を、オフにしてからオンにします。
-3. **設定 → 詳細設定 → 送信ポート** を空欄にして保存します。
+1. Turn on **Options → OSC → Enabled** in VRChat's Action Menu.
+2. Turn the chain in VRCQ off and on again.
+3. Clear **Settings → Advanced → Send port** and save.
 
 </details>
 
 <details>
-<summary>「受信ポート 9001 は使用中です。」と表示される</summary>
+<summary>"Receive port 9001 is in use."</summary>
 
-ほかの OSC アプリが、VRChat からの知らせを先に受け取っています。VRCQ から操作はできますが、着替えなどに気づくのが遅れることがあります。
+Another OSC app is receiving VRChat's messages. You can still control VRChat, but VRCQ may notice avatar changes late.
 
-1. ほかの OSC アプリを閉じます。
-2. VRCQ の鎖を、オフにしてからオンにします。
+1. Close the other OSC app.
+2. Turn the chain in VRCQ off and on again.
 
-どちらのアプリも使いたいときは、もう一方のアプリの受信ポートを変えてください。
-
-</details>
-
-<details>
-<summary>専用ギミックに何も出ない</summary>
-
-[専用ギミック](gimmicks.md)の「表示されないとき」を順に試します。作品が VRCQ に対応しているかどうかは、作者の説明を確認してください。
+To use both, change the receive port of the other app.
 
 </details>
 
 <details>
-<summary>キーを押しても動かない</summary>
+<summary>Gimmicks is empty</summary>
 
-- **設定 → 一般 → マウス・キー操作** がオンか見ます。
-- VRChat のウィンドウをクリックして、一番手前にします。
-- 着替えた直後は、少し待ちます。
-- VR モードでは、作品によってキーを使えません。
-- VRChat のカメラを開いていると、初期設定では止まります。
-- その作品が **ON** になっているか、[専用ギミック](gimmicks.md)で見ます。
+Follow "If nothing appears" under [Gimmicks](gimmicks.md). Ask the product's author whether it supports VRCQ.
 
 </details>
 
 <details>
-<summary>1 回押したのに 2 回動く、勝手に動く</summary>
+<summary>Keys do nothing</summary>
 
-同じアバターの値を、ほかの OSC アプリも動かしている可能性があります。ほかのアプリを閉じて試してください。同じキーを複数の作品に割り当てていないかも、[キーとマウス](keys.md)の **割り当て** で確かめます。
-
-</details>
-
-<details>
-<summary>「重複した操作を除外しました。」と表示される</summary>
-
-同じ値を動かす設定が 2 つ以上あります。VRCQ は優先順位の高いほうだけを使うので、そのままでも動きます。表示を消すには、**設定 → 詳細設定 → 手動登録** か `Manifests` フォルダーから、いらないほうを外します。
+- Check that **Settings → General → Mouse & key bindings** is on.
+- Click the VRChat window to bring it to the front.
+- Wait a moment after changing avatars.
+- Some products do not use keys in VR mode.
+- By default, keys stop while the in-game camera is open.
+- Check that the product is **ON** under [Gimmicks](gimmicks.md).
 
 </details>
 
 <details>
-<summary>カメラの映像が出ない</summary>
+<summary>One press acts twice, or things move by themselves</summary>
 
-[カメラ](camera.md)の「映像が出ないとき」を試します。
-
-</details>
-
-<details>
-<summary>Expression Menu が出ない</summary>
-
-[VRCQ for Unity](unity.md) を入れて、アバターをアップロードし直す必要があります。入れたのに出ない場合は、NDMF の **Apply on Build** がオンか、Windows 向けにビルドしたかを確かめます。
+Another OSC app may be changing the same values. Close it and try again. Also check **Edit keys** under [Keys and mouse](keys.md) for a key shared by several products.
 
 </details>
 
 <details>
-<summary>着替え、フレンド、ワールドが使えない</summary>
+<summary>"Skipped duplicate addresses."</summary>
 
-[アカウント連携](account.md)の状態を見ます。**再連携が必要です** と出ていれば、もう一度連携します。**通信制限中** のときは、しばらく待ってください。何度も更新を押すと、制限が長引くことがあります。
-
-</details>
-
-<details>
-<summary>更新できない</summary>
-
-インターネットの接続を確かめて、もう一度押します。それでも失敗するときは、[リリースページ](https://github.com/geniro-art/VRCQ/releases/latest)からインストーラーをダウンロードして、上書きでインストールします。設定は残ります。
+Two or more profiles control the same value. VRCQ uses the one with the higher priority, so you can leave it. To remove the message, delete the one you do not need from **Settings → Advanced → Manual registration** or the `Manifests` folder.
 
 </details>
 
 <details>
-<summary>VRCQ が起動しない、画面が真っ白になる</summary>
+<summary>There is no camera picture</summary>
 
-1. Microsoft の [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) を入れ直します。
-2. ZIP 版なら、ZIP の中から直接開いていないか確かめます。必ず展開してから開きます。
-3. 設定ファイルが原因かもしれません。VRCQ を終了し、`%LOCALAPPDATA%\VRCQ\settings.json` の名前を変えてから起動します。直ったら、元のファイルが壊れていました。
+Follow "If there is no picture" under [Camera](camera.md).
 
 </details>
 
-## それでも直らないとき
+<details>
+<summary>The Expression Menu is missing</summary>
 
-GitHub の [Issues](https://github.com/geniro-art/VRCQ/issues) で知らせてください。次のことが分かると、原因を探しやすくなります。
+Add [VRCQ for Unity](unity.md) to your project and upload the avatar again. If you already have, check that **Apply on Build** is on in NDMF and that you built for Windows.
 
-- VRCQ のバージョン（**設定 → 一般** に表示されます）
-- インストール版か、ZIP 版か
-- したこと、起きたこと、期待したこと
-- 画面に出たメッセージ
+</details>
 
-`mcp.token` と `cloud.sqlite3` は、だれにも渡さないでください。画面の画像を載せるときは、フレンドの名前などが写っていないか確かめてください。
+<details>
+<summary>Wardrobe, Friends or Worlds do not work</summary>
+
+Check your [account link](account.md). If it says **Link again**, do so. If it says **Rate limited**, wait a while. Refreshing over and over can make the wait longer.
+
+</details>
+
+<details>
+<summary>Updating fails</summary>
+
+Check your internet connection and try again. If it still fails, download the installer from the [release page](https://github.com/geniro-art/VRCQ/releases/latest) and install over the old version. Your settings stay.
+
+</details>
+
+<details>
+<summary>VRCQ does not start, or the window is blank</summary>
+
+1. Reinstall Microsoft's [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/).
+2. With the ZIP edition, make sure you extracted it. Do not run VRCQ from inside the ZIP.
+3. The settings file may be damaged. Close VRCQ, rename `%LOCALAPPDATA%\VRCQ\settings.json` and start VRCQ. If that helps, the old file was the cause.
+
+</details>
+
+## Still not working?
+
+Tell us in [GitHub Issues](https://github.com/geniro-art/VRCQ/issues). These details help:
+
+- The VRCQ version, shown in **Settings → General**
+- Whether you use the installed or the ZIP edition
+- What you did, what happened and what you expected
+- Any message on the screen
+
+Never share `mcp.token` or `cloud.sqlite3`. Before you post a screenshot, check it for friends' names and other private details.

@@ -1,0 +1,26 @@
+system:
+  default_lang: eng
+  languages: [eng, jpn]
+  files:
+    default_layout: false
+document:
+  title: For creators
+  url: creators.md
+  icon: icons/creators.svg
+  children:
+    - document:
+        title: Write a manifest
+        url: Manifest.md
+        icon: icons/Manifest.svg
+    - document:
+        title: Manifest specification
+        url: manifest-spec.md
+        icon: icons/manifest-spec.svg
+    - document:
+        title: VRCQ for Unity
+        url: unity.md
+        icon: icons/unity.svg
+    - document:
+        title: Embed in an avatar
+        url: embed.md
+        icon: icons/embed.svg

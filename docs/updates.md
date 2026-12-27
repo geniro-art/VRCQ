@@ -1,56 +1,56 @@
-VRCQ の配布ファイルと、更新のときに行う確認をまとめます。
+This page covers VRCQ's release files and the checks made during an update.
 
-## 配布ファイル
+## Release files
 
-| ファイル | 内容 |
+| File | Contents |
 | --- | --- |
-| `VRCQ-Setup.exe` | インストーラー |
-| `VRCQ.zip` | ZIP 版 |
-| `VRCQ-Windows.zip` | `VRCQ.zip` と同じ内容。以前の名前です |
-| `VRCQ-Guide.html` | このガイド。ダウンロードすれば、ネットにつながなくても読めます |
-| `VRCQ-Emotes.unitypackage` | Unity 用の小さなサンプル |
-| `latest.json` | アプリの更新情報 |
-| `*.sig` | minisign の署名 |
-| `SHA256SUMS` | 各ファイルの SHA-256 |
+| `VRCQ-Setup.exe` | Installer |
+| `VRCQ.zip` | ZIP edition |
+| `VRCQ-Windows.zip` | The same as `VRCQ.zip`, under its older name |
+| `VRCQ-Guide.html` | This guide. Download it to read offline |
+| `VRCQ-Emotes.unitypackage` | A small sample for Unity |
+| `latest.json` | Update information for the app |
+| `*.sig` | minisign signatures |
+| `SHA256SUMS` | SHA-256 of each file |
 
-## アプリからの更新
+## Updating from the app
 
-1. GitHub から `latest.json` と署名を取得します。
-2. VRCQ に入っている公開鍵で、署名を確かめます。
-3. 新しい版なら、インストーラーと署名を取得します。
-4. インストーラーの署名と、対象のバージョンを確かめます。
-5. 押している操作を離して VRCQ を閉じ、インストールして開き直します。
+1. VRCQ gets `latest.json` and its signature from GitHub.
+2. It checks the signature with the public key built into VRCQ.
+3. If there is a newer version, it gets the installer and its signature.
+4. It checks the installer's signature and the version it is meant for.
+5. It releases held inputs, closes, installs and reopens.
 
-署名が合わないファイルは実行しません。確認はボタンを押したときだけ行います。
+A file with a wrong signature is never run. VRCQ checks for updates only when you press the button.
 
-## 自分で確かめる
+## Check a file yourself
 
-PowerShell で SHA-256 を計算し、`SHA256SUMS` と比べます。
+Calculate the SHA-256 in PowerShell and compare it with `SHA256SUMS`.
 
 ```powershell
 Get-FileHash .\VRCQ-Setup.exe -Algorithm SHA256
 ```
 
-minisign の公開鍵は、リポジトリの [update.pub](https://github.com/geniro-art/VRCQ/blob/main/tools/update.pub) にあります。Windows の Authenticode 署名は付いていません。
+The minisign public key is [update.pub](https://github.com/geniro-art/VRCQ/blob/main/tools/update.pub) in the repository. There is no Windows Authenticode signature.
 
-## インストールされるもの
+## What is installed
 
-- アプリ本体は、選んだフォルダーに入ります。管理者の権限は使いません。
-- スタートメニューにショートカットを作ります。
-- 「インストールされているアプリ」に、今の Windows ユーザー用として登録します。
+- The app goes in the folder you chose. It does not use administrator rights.
+- A shortcut is added to the Start menu.
+- VRCQ is listed in Installed apps for the current Windows user.
 
-更新しても、設定と `Manifests` フォルダーは残ります。
+Updates keep your settings and the `Manifests` folder.
 
-## MSIX 版
+## MSIX edition
 
-MSIX 版は Windows 10 バージョン 1809 以降で動きます。ほかの版と違う点は次のとおりです。
+The MSIX edition runs on Windows 10 version 1809 or later. It differs as follows.
 
-| 項目 | MSIX 版 |
+| Item | MSIX edition |
 | --- | --- |
-| 更新と削除 | Windows が行います。VRCQ の画面にはボタンがありません |
-| `Manifests` フォルダー | 使えません。**手動登録** で読み込みます |
-| 自動起動 | Windows の「スタートアップ アプリ」で管理します |
-| MCP のコマンド | `%LOCALAPPDATA%\Microsoft\WindowsApps\VRCQ.exe` |
-| 表示されるバージョン | 先頭の数字が 1 大きくなります |
+| Update and removal | Done by Windows. VRCQ has no buttons for them |
+| `Manifests` folder | Not available. Import files under **Manual registration** |
+| Automatic startup | Managed in Startup apps in Windows |
+| MCP command | `%LOCALAPPDATA%\Microsoft\WindowsApps\VRCQ.exe` |
+| Version shown by Windows | The first number is one higher |
 
-現在のリリースページでは配布していません。
+It is not on the release page at present.

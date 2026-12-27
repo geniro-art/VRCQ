@@ -1,0 +1,9 @@
+system:
+  default_lang: eng
+  languages: [eng, jpn]
+  files:
+    default_layout: false
+document:
+  title: Overview
+  url: index.md
+  icon: icons/use.svg

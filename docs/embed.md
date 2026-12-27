@@ -1,12 +1,12 @@
-アバターに設定を組み込む形式の仕様です。使う人が VRCQ for Unity を入れなくても、着るだけで操作が表示されるようになります。
+This page specifies how profiles are embedded in an avatar. With an embedded profile, users only have to wear the avatar. They do not need VRCQ for Unity.
 
-## 作品の設定を組み込む
+## Embed your product
 
-作品のビルド処理や導入処理に、パラメーターを足す処理を加えます。変換は VRCQ for Unity がするので、パッケージが必要なのは作者だけです。
+Add a step to your product's build or setup process that appends parameters. VRCQ for Unity does the conversion, so only you need the package.
 
-1. `Lantern.prefab` の隣に `Lantern.vrcq.json` を作ります。
-2. Project ウィンドウで JSON を右クリックし、**VRCQ → Create embeddable parameters** を選びます。`Lantern.vrcq.asset` ができます。
-3. 作品のビルド処理で、アバターの Expression Parameters に加えます。名前は変えないでください。
+1. Create `Lantern.vrcq.json` beside `Lantern.prefab`.
+2. Right-click the JSON in the Project window and choose **VRCQ → Create embeddable parameters**. This creates `Lantern.vrcq.asset`.
+3. In your build step, add them to the avatar's Expression Parameters. Do not rename them.
 
 ```csharp
 var profile = AssetDatabase.LoadAssetAtPath<VRCExpressionParameters>("Assets/Lantern/Lantern.vrcq.asset");
@@ -14,66 +14,66 @@ avatar.expressionParameters.parameters =
     avatar.expressionParameters.parameters.Concat(profile.parameters).ToArray();
 ```
 
-使う人の元のアセットではなく、ビルド用のコピーと、複製したパラメーターアセットに対して実行してください。
+Run this on the build copy with a duplicated parameter asset, never on the user's original.
 
-すべて同期しないパラメーターなので、同期ビットは使いません。複数の作品を 1 体に組み込めます。使う人には VRCQ 0.0.8 以降が必要です。
+Nothing is synced, so this uses no sync bits. An avatar can carry several products. Users need VRCQ 0.0.8 or later.
 
-## 2 つの形式
+## Two formats
 
-| 接頭辞 | 作るもの | 中身 |
+| Prefix | Made by | Contents |
 | --- | --- | --- |
-| `VRCQ_M1_` | VRCQ for Unity | アバター全体のマニフェスト。メニュー、アイコン、すべての作品 |
-| `VRCQ_P1_` | 作品のビルド処理 | 1 つの作品の `.vrcq.json` |
+| `VRCQ_M1_` | VRCQ for Unity | A manifest for the whole avatar: menu, icons and every product |
+| `VRCQ_P1_` | A product's build step | One product's `.vrcq.json` |
 
-同じ `name` の設定が両方にあるときは、`VRCQ_M1_` の内容を使います。
+If both contain a profile with the same `name`, the one in `VRCQ_M1_` is used.
 
-## 名前の作り方
+## How names are made
 
-Bool パラメーターの名前にデータを入れます。値は使いません。
+The data is in the names of Bool parameters. Their values are not used.
 
-1. UTF-8 の JSON を gzip で圧縮します。
-2. パディングなしの Base64URL にします。
-3. 208 文字ずつに分けます。
-4. 連番と総数を付けて、パラメーター名にします。
+1. Compress the UTF-8 JSON with gzip.
+2. Encode it as Base64URL without padding.
+3. Split it into pieces of 208 characters.
+4. Add the index and total to make the parameter names.
 
 ```text
-VRCQ_M1_0000_0017_<データ>
-VRCQ_P1_01ab23cd_0000_0004_<データ>
+VRCQ_M1_0000_0017_<data>
+VRCQ_P1_01ab23cd_0000_0004_<data>
 ```
 
-| 部分 | 規則 |
+| Part | Rules |
 | --- | --- |
-| 連番 | 0 から始まる 4 桁 |
-| 総数 | 4 桁 |
-| 作品の識別子 | `VRCQ_P1_` だけにあります。8 桁の 16 進数 |
-| 個数 | `VRCQ_M1_` は 8,192 個まで。`VRCQ_P1_` は全作品の合計で 8,192 個まで。VRCQ 0.0.10 以前で読めるのは、それぞれ 256 個まで |
-| 展開した後の大きさ | 8 MiB まで |
-| 保存と同期 | どちらもオフ |
+| Index | 4 digits, from 0 |
+| Total | 4 digits |
+| Product identifier | `VRCQ_P1_` only. 8 hexadecimal digits |
+| Count | Up to 8,192 for `VRCQ_M1_`, and up to 8,192 for all `VRCQ_P1_` products together. VRCQ 0.0.10 and earlier read up to 256 of each |
+| Uncompressed size | Up to 8 MiB |
+| Saved and synced | Both off |
 
-## アバター全体のマニフェスト
+## The avatar manifest
 
-`VRCQ_M1_` の JSON です。
+The JSON inside `VRCQ_M1_`:
 
-| 項目 | 内容 |
+| Field | Contents |
 | --- | --- |
 | `version` | `1` |
-| `avatar` | ビルドしたときのアバター ID。新規アップロードで決まっていないときだけ空にします |
-| `manifests` | 作品ごとの設定の配列 |
-| `expressions` | メニュー、パラメーターの型、アイコン。なければ `null` |
+| `avatar` | The avatar ID at build time. Empty only for a new upload that has no ID yet |
+| `manifests` | An array of product profiles |
+| `expressions` | The menu, parameter types and icons, or `null` |
 
-`expressions.icons` は、画像を Base64 で書いた文字列の配列です。各項目の `icon` には、0 から始まる番号を書きます。同じ画像は共有します。
+`expressions.icons` is an array of images as Base64 strings. Each item's `icon` is an index into it, starting at 0. Identical images are shared.
 
-| 画像の規則 | 値 |
+| Image rule | Value |
 | --- | --- |
-| 形式 | 動かない SVG、または 64×64 の PNG |
-| 1 枚の長さ | Base64 で 32,768 文字まで |
+| Format | Static SVG, or PNG at 64×64 |
+| Length | Up to 32,768 Base64 characters each |
 
-256 個に収まらないときは、VRCQ for Unity が PNG を 32、16 ピクセル相当へ段階的に軽くします。それでも収まらなければ、元の画質に戻し、アバターの空き枠（最大 8,192 個）を使います。空き枠も足りないときは、もう一度軽くし、メニューの項目はすべて残し、画像の一部を省きます。
+If the data does not fit in 256 pieces, VRCQ for Unity reduces PNG detail to the equivalent of 32 and then 16 pixels. If that is still too large, it returns to full quality and uses the free parameter slots of the avatar (up to 8,192). If those run out too, it reduces the images again, keeps every menu item and drops some images.
 
-## 読み取りと失敗
+## Reading and errors
 
-VRCQ は OSCQuery の応答から断片を集め、数、順番、圧縮データ、アバター ID、内容を確かめます。断片は [パラメータ](parameters.md)の一覧には出しません。
+VRCQ collects the pieces from the OSCQuery response and checks the count, order, compressed data, avatar ID and contents. The pieces do not appear under [Parameters](parameters.md).
 
-- `VRCQ_M1_` が欠けたり壊れたりしていると、エラーを表示します。古い設定を間違って使わないためです。
-- `VRCQ_P1_` は識別子ごとに読みます。1 つが壊れていても、ほかの作品は使えます。
-- 断片が 1 つもない古いアバターでは、`%LOCALAPPDATA%\VRCQ` の `Avatars` と `Expressions` にある ID 別の JSON を使います。
+- If `VRCQ_M1_` is incomplete or damaged, VRCQ shows an error instead of falling back to older settings.
+- Each `VRCQ_P1_` identifier is read on its own. A damaged product does not affect the others.
+- For older avatars with no pieces at all, VRCQ uses the JSON files by avatar ID in `Avatars` and `Expressions` under `%LOCALAPPDATA%\VRCQ`.

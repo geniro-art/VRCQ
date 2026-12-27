@@ -194,9 +194,7 @@ function Test-VrcqTitleBar {
 try {
     Expand-Archive -LiteralPath $archivePath -DestinationPath $work
     $version = [Diagnostics.FileVersionInfo]::GetVersionInfo($exe)
-    $guide = Get-Content -LiteralPath (Join-Path $work 'Start.txt') -Encoding UTF8 -TotalCount 1
-    if (!$version.FileVersion -or $version.FileVersion -ne $version.ProductVersion -or
-        !$guide.Contains($version.ProductVersion)) { throw 'Version mismatch' }
+    if (!$version.FileVersion -or $version.FileVersion -ne $version.ProductVersion) { throw 'Version mismatch' }
     Write-Output "PASS file and product version $($version.ProductVersion)"
     if (Test-Path -LiteralPath (Join-Path $work 'VPM')) {
         throw 'Unity integration is distributed separately'

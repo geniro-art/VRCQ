@@ -1,52 +1,52 @@
-VRCQ の配布ファイルは GitHub の[リリースページ](https://github.com/geniro-art/VRCQ/releases/latest)にあります。迷ったらインストーラーを選んでください。
+Downloads are on the GitHub [release page](https://github.com/geniro-art/VRCQ/releases/latest). If you are unsure, pick the installer.
 
-## インストーラーを使う
+## Use the installer
 
-1. [VRCQ-Setup.exe](https://github.com/geniro-art/VRCQ/releases/latest/download/VRCQ-Setup.exe) をダウンロードして実行します。
-2. 表示言語、バージョン、インストール先を確かめます。普段はそのままで構いません。
-3. **インストール** を押します。
-4. 終わったら **VRCQ を開く** を押すか、スタートメニューから VRCQ を開きます。
+1. Download and run [VRCQ-Setup.exe](https://github.com/geniro-art/VRCQ/releases/latest/download/VRCQ-Setup.exe).
+2. Check the language, version and install location. The defaults are fine for most people.
+3. Select **Install**.
+4. When it finishes, select **Open VRCQ**, or open VRCQ from the Start menu.
 
-現在の Windows ユーザーだけに入ります。インストール先は初期設定で `%LOCALAPPDATA%\Programs\VRCQ` です。
+VRCQ installs for the current Windows user only, in `%LOCALAPPDATA%\Programs\VRCQ` by default.
 
-```callouth 発行元の警告が出たら
-VRCQ には Windows の Authenticode 署名がありません。そのため、実行時に「WindowsによってPCが保護されました」と表示されることがあります。
+```callouth If Windows warns about the publisher
+VRCQ has no Windows Authenticode signature, so you may see "Windows protected your PC".
 
-ダウンロード元が geniro-art/VRCQ のリリースページであることを確かめてください。確かめられないファイルは実行しないでください。リリースページの SHA256SUMS と、手元のファイルの SHA-256 を照合することもできます。
+Check that the file came from the geniro-art/VRCQ release page. Do not run it if you cannot tell. You can also compare its SHA-256 with SHA256SUMS on the release page.
 ```
 
-## ZIP 版を使う
+## Use the ZIP
 
-インストールせずに使いたい場合は、`VRCQ.zip` をダウンロードします。好きなフォルダーに展開し、中の `VRCQ.exe` を開いてください。`VRCQ-Windows.zip` は名前が違うだけで、中身は同じです。
+To run VRCQ without installing it, download `VRCQ.zip`, extract it to a folder you like and open `VRCQ.exe`. `VRCQ-Windows.zip` is the same file under another name.
 
-ZIP 版でも、設定の保存先は `%LOCALAPPDATA%\VRCQ` です。
+The ZIP edition also keeps its settings in `%LOCALAPPDATA%\VRCQ`.
 
-## 更新する
+## Update
 
-1. 左の **設定 → 一般** を開きます。
-2. **更新を確認** を押します。
-3. 新しい版があれば **更新して再起動** を押します。
+1. Open **Settings → General** on the left.
+2. Select **Check for updates**.
+3. If there is a new version, select **Update and restart**.
 
-VRCQ は更新情報とインストーラーの署名を検証してから、入れ替えて開き直します。[MCP](MCP.md) を使っている場合、その間だけ接続が切れます。
+VRCQ verifies the signatures of the update information and the installer, then replaces itself and reopens. [MCP](MCP.md) clients disconnect while this happens.
 
-ZIP 版では、ボタンの名前が **インストールして再起動** になります。押すとインストール版に切り替わります。設定は引き継がれます。
+In the ZIP edition the button says **Install and restart**. It moves you to the installed edition and keeps your settings.
 
-### ZIP 版のまま更新する
+### Keep using the ZIP
 
-1. [自動起動](autostart.md)を使っていれば、古い版でオフにします。
-2. VRCQ を終了し、新しい ZIP を別のフォルダーに展開します。
-3. `Manifests` フォルダーに自分で入れたファイルがあれば、新しいフォルダーへコピーします。
-4. 必要なら、新しい版で自動起動をオンにします。
-5. MCP クライアントに登録した `VRCQ.exe` の場所を、新しいものに直します。
+1. If you use [automatic startup](autostart.md), turn it off in the old version.
+2. Close VRCQ and extract the new ZIP to a different folder.
+3. Copy any files you added to `Manifests` into the new folder.
+4. Turn automatic startup back on if you want it.
+5. Point your MCP client at the new `VRCQ.exe`.
 
-## 前の版に戻す
+## Go back to an older version
 
-インストーラーのバージョン欄で、戻したい版を選びます。古い版は新しい設定ファイルを読めないことがあります。先に `%LOCALAPPDATA%\VRCQ\settings.json` をコピーしておくと安心です。
+Choose the version in the installer. An older version may not be able to read newer settings, so copy `%LOCALAPPDATA%\VRCQ\settings.json` somewhere safe first.
 
-## アンインストール
+## Uninstall
 
-**設定 → 一般** の一番下にある **アンインストール** を押します。Windows の「インストールされているアプリ」からも削除できます。
+Select **Uninstall** at the bottom of **Settings → General**, or use Installed apps in Windows.
 
-自動起動も一緒に解除されます。設定、手動で登録した操作、`Manifests` フォルダーは PC に残ります。それらも消したい場合は、アンインストール後に `%LOCALAPPDATA%\VRCQ` フォルダーを削除してください。
+This also turns off automatic startup. Your settings, registered controls and the `Manifests` folder stay on the PC. To remove your settings too, delete `%LOCALAPPDATA%\VRCQ` afterwards.
 
-ZIP 版は、自動起動をオフにして VRCQ を終了し、展開したフォルダーを削除します。
+For the ZIP edition, turn off automatic startup, close VRCQ and delete the folder.
