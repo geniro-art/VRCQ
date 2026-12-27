@@ -8,11 +8,11 @@ import {C,text,symbols,icon,frame,tag,arrow,keycap,mouse} from './art.mjs'
 
 const logo=(x,y,s)=>`<g transform="translate(${x} ${y}) scale(${s/64})">${fs.readFileSync('docs/images/icon.svg','utf8').replace(/<\/?svg[^>]*>/g,'')}</g>`
 const heading=(name,title,sub,size=38)=>`${icon(name,122,132,128,C.ink,2.4)}${text(214,144,92,title)}${text(216,212,size,sub,{weight:size>38?900:700})}${logo(1112,64,112)}`
-const note=(y,name,line)=>`<rect x="50" y="${y}" width="1180" height="100" rx="16"/>${icon(name,112,y+50,54,C.orange,2.4)}${text(162,y+63,36,line,{fill:C.white,weight:700})}`
 // What a page needs first, under the heading; the page's content moves down to make room.
-const needsUnity=content=>`<rect x="56" y="250" width="1168" height="112" rx="16" fill="#fff" stroke="#000" stroke-width="12"/>
+const needs=(title,line,content)=>`<rect x="56" y="250" width="1168" height="112" rx="16" fill="#fff" stroke="#000" stroke-width="12"/>
  <path d="M130 270 176 344H84Z" fill="${C.orange}" stroke="#000" stroke-width="10" stroke-linejoin="round"/><path d="M130 294v22" stroke="#000" stroke-width="9" stroke-linecap="round"/><circle cx="130" cy="331" r="5.500"/>
- ${text(204,307,50,'VRCQ for Unity が必要です')}${text(206,346,28,'Unity で入れて、ビルドしたアバターで使えます',{weight:700})}<g transform="translate(0 124)">${content}</g>`
+ ${text(204,307,50,title)}${text(206,346,28,line,{weight:700})}<g transform="translate(0 124)">${content}</g>`
+const needsUnity=content=>needs('VRCQ for Unity が必要です','Unity で入れて、ビルドしたアバターで使えます',content)
 const image=(src,x,y,w,h)=>`<image href="${src}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMin slice"/>`
 const cache={},photo=name=>cache[name]??='data:image/png;base64,'+fs.readFileSync(`build/booth/unity/${name}.png`,'base64')
 // A photograph in a comic frame, with its name in the corner.
@@ -87,10 +87,9 @@ const flower=(x,y,w,h,name,key,align='xMidYMid')=>`<image href="data:image/jpeg;
 
 function gimmicks(shots){
  const cell=(x,y,name,key,label,align)=>frame([[x,y],[x+572,y],[x+572,y+403],[x,y+403]],'#1c1d20',flower(x,y,572,403,name,key,align)+tag(x+18,y+325,label,'bolt',34))
- return heading('bolt','専用ギミック','キーやマウスで、アバターのギミックを操作')+
+ return heading('bolt','専用ギミック','キーやマウスでギミックを直接操作')+needs('対応ギミックが必要です','VRCQ に対応した作品で使えます',
  frame([[56,270],[628,270],[628,673],[56,673]],'#16191d',image(shots.gimmicks,56,270,572,403))+
- cell(652,270,'bloom','F8','一輪')+cell(56,697,'garden','F9','花園')+cell(652,697,'rain','F10','花の雨')+
- note(1124,'keyboard','対応ギミック向けの機能です')
+ cell(652,270,'bloom','F8','一輪')+cell(56,697,'garden','F9','花園')+cell(652,697,'rain','F10','花の雨'))
 }
 
 function start(){
