@@ -5,6 +5,7 @@ const textBox = () => $<HTMLTextAreaElement>('#text')
 let chatDraft={text:'',sound:false}
 
 function addParameter(name:string){
+ if(name.startsWith('VRCQ/Pose/'))return ''
  const label=t('追加','Add')
  return btn('param',icon('add',15)+label,'',`data-name="${esc(name)}" aria-label="${label} · ${esc(name)}"`)
 }

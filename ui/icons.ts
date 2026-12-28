@@ -1,4 +1,12 @@
 const paths={
+ save:'M4 3h12l5 5v13H3V3ZM8 3v6h7V3M7 21v-8h10v8',
+ pose:'M9.5 4.5a2.5 2.5 0 1 0 5 0 2.5 2.5 0 0 0-5 0ZM3 8l9 2 9-2M12 10v5l-5 7m5-7 5 7',
+ mirror:'M12 2v3m0 4v6m0 4v3M3 18h5V5ZM21 18h-5V5Z',
+ fit:'M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5',
+ redo:'M21 4v7h-7m6-1a8 8 0 1 0-1 8',
+ undo:'M3 4v7h7m-6-1a8 8 0 1 1 1 8',
+ keyframe:'M12 2 22 12 12 22 2 12Z',
+ grid:'M4 4h16v16H4ZM4 12h16M12 4v16',
  // Lucide 9cb3934, adapted to share our SVG stroke and path renderer.
  // See ui/lucide-LICENSE.txt. Wink and surprise are variants of the smile.
  wink:'M14 10q1.5-2 3 0M16.472 15a6 6 0 01-8.943 0M9 10V9M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0Z',

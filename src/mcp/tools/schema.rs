@@ -10,7 +10,7 @@ pub(super) fn numeric(kind: Kind, min: f64, max: f64) -> Value {
     json!({"type":if kind == Kind::Int {"integer"} else {"number"}, "minimum":min, "maximum":max})
 }
 
-pub(super) fn object(properties: Value) -> Value {
+pub(super) fn object(mut properties: Value) -> Value {
     let required: Vec<_> = properties
         .as_object()
         .unwrap()
@@ -19,6 +19,13 @@ pub(super) fn object(properties: Value) -> Value {
         .map(|(k, _)| k)
         .collect();
     let mut schema = json!({"type":"object","required":required,"additionalProperties":false});
+    // A null default marks an optional argument with no value on omission.
+    // Never advertise null as the default for a non-nullable array.
+    for spec in properties.as_object_mut().unwrap().values_mut() {
+        if spec.get("default") == Some(&Value::Null) {
+            spec.as_object_mut().unwrap().remove("default");
+        }
+    }
     schema["properties"] = properties;
     schema
 }

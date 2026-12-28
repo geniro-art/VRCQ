@@ -22,6 +22,10 @@ impl Engine {
     pub(super) fn unbound_parameters(&self) -> impl Iterator<Item = (&str, &Value)> {
         let reserved: HashSet<_> = self.reserved_addresses().collect();
         self.access.writable.iter().filter_map(move |name| {
+            // The pose receiver has its own typed, atomic controls.
+            if name.starts_with(crate::pose::output::RECEIVER) {
+                return None;
+            }
             let path = format!("{PREFIX}{name}");
             if reserved.contains(path.as_str()) {
                 return None;

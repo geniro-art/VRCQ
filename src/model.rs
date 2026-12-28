@@ -18,6 +18,8 @@ pub const PREFIX: &str = "/avatar/parameters/";
 pub(crate) const MANIFEST_PREFIX: &str = "VRCQ_M1_";
 /// Profiles a product adds by itself, independent of the avatar's own manifest.
 pub(crate) const PRODUCT_PREFIX: &str = "VRCQ_P1_";
+pub(crate) const POSE_PREFIX: &str = "VRCQ_C1_";
+pub(crate) const MAX_POSE_PARTS: usize = 32;
 pub(crate) const MAX_MANIFEST_PARTS: usize = 8192;
 pub const MAX_FILE: u64 = 512 * 1024;
 

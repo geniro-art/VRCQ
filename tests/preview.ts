@@ -25,7 +25,7 @@ async function main(){
    })
    await page.goto(url+'#parameters')
    await page.locator('#params .entry').first().waitFor()
-   assert.deepEqual(await page.locator('nav [data-action^="go:"]').allTextContents(),['アバター','操作','着替え','Expression','専用ギミック','パラメータ','カメラ','ユーザー','フレンド','ワールド','設定','一般','外観','詳細設定','接続'])
+   assert.deepEqual(await page.locator('nav [data-action^="go:"]').allTextContents(),['アバター','操作','ポーズ','着替え','Expression','専用ギミック','パラメータ','カメラ','ユーザー','フレンド','ワールド','設定','一般','外観','詳細設定','接続'])
    assert.equal(await page.locator('header .nav-pages [aria-current]').textContent(),'パラメータ')
    for(const width of [568,638,759,760,1008]){
      await page.setViewportSize({width,height:512})

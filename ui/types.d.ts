@@ -176,6 +176,7 @@ interface CloudState {
   worlds?:Record<string,string>
 }
 interface UiState {
+  pose:PoseOutput
   config: Preferences
   generation: number
   active: ActiveControl[]
@@ -230,4 +231,32 @@ interface UiState {
   queryRequests?: number
   queryTrees?: number
   log: [string,string,unknown[]][] | null
+}
+
+type XYZ=[number,number,number]
+type Rotation=[number,number,number,number]
+type PoseFrame=Record<string,XYZ>
+type PoseBone={p:XYZ;q:Rotation}
+type PoseBones=Record<string,PoseBone>
+interface PoseView {
+  frame:PoseFrame
+  bones:PoseBones
+  rig?:PoseFrame
+  rigRevision?:number
+  parts?:{id:string;min:XYZ;max:XYZ}[]
+}
+type PoseMode='trackers'|'avatar'|'emote'
+interface PoseOutput {
+  name:string|null
+  id:string|null
+  eyeHeight:number|null
+  scale:number
+  calibrated:boolean
+  rigRevision:number
+  mode:PoseMode|null
+  session:number|null
+  remote:boolean
+  trackers:boolean
+  avatar:boolean
+  emote:boolean
 }

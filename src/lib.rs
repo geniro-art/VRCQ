@@ -5,6 +5,7 @@ mod lean;
 pub mod logo;
 pub mod mcp;
 pub mod model;
+mod pose;
 pub mod query;
 pub mod release;
 pub mod runtime;

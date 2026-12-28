@@ -55,6 +55,7 @@ impl Engine {
 
     pub(super) fn release(&mut self, physical_only: bool) {
         if !physical_only {
+            self.stop_pose();
             self.stop_flight();
             self.close_menu();
             self.stop_studio();

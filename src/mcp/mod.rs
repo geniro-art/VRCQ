@@ -23,7 +23,7 @@ pub(crate) use tools::{Action, Tools};
 const VERSIONS: &[&str] = &["2025-11-25", "2025-06-18", "2025-03-26"];
 const STATE: &str = "vrcq://avatar/state";
 const MAX_CLIENTS: usize = 24;
-pub(crate) type Stamp = (u64, u64, u64, u64, bool, bool, u16, u16, (u64, u64));
+pub(crate) type Stamp = (u64, u64, u64, u64, bool, bool, u16, u16, (u64, u64), bool);
 
 struct Client {
     port: u16,

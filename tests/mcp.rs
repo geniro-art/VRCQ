@@ -705,3 +705,74 @@ fn schedule_rehearsal_stop_and_avatar_guards() {
     assert_eq!(app.call("timeline_play", start)["result"]["isError"], true);
     assert_eq!(app.ok("timeline_status", json!({}))["phase"], "stopped");
 }
+
+#[test]
+fn pose_tools_preview_and_hold_without_crossing_owners() {
+    let app = App::new();
+    let generation = app.ok("vrc_state", json!({}))["generation"].clone();
+    let tools = app.tools();
+    let preview = tools.iter().find(|t| t["name"] == "pose_preview").unwrap();
+    assert_eq!(preview["annotations"]["readOnlyHint"], true);
+    assert!(
+        preview["inputSchema"]["properties"]["target"]
+            .get("default")
+            .is_none()
+    );
+    assert_eq!(preview["inputSchema"]["required"], json!([]));
+    let pose = app.ok("pose_preview", json!({"target":[0.5,1.3,0.3],"info":true}));
+    assert_eq!(pose["parts"].as_array().unwrap().len(), 24);
+    assert_eq!(pose["frame"].as_object().unwrap().len(), 24);
+    for (i, v) in [0.5, 1.3, 0.3].into_iter().enumerate() {
+        assert!((pose["bones"]["rightHand"]["p"][i].as_f64().unwrap() - v).abs() < 0.005)
+    }
+    for args in [
+        json!({"edit":{"head":[900,0,0]}}),
+        json!({"edit":{"bad":[0,1,2]}}),
+        json!({"target":[1,2]}),
+        json!({"target":null}),
+    ] {
+        assert_eq!(app.call("pose_preview", args)["error"]["code"], -32602);
+    }
+    assert!(app.ok("vrc_state", json!({}))["pose"]["mode"].is_null());
+    let send = json!({"generation":generation,"mode":"trackers","count":3,"duration_ms":1000,"preset":"t"});
+    let session = app.ok("pose_send", send.clone());
+    assert_eq!(session["remote"], true);
+    let mut buf = [0u8; 512];
+    let count = app.udp.recv(&mut buf).unwrap();
+    let packet = decode(&buf[..count]).unwrap().remove(0);
+    assert_eq!(packet.addr, "/tracking/trackers/1/position");
+    assert!(
+        matches!(packet.args.as_slice(),[Float(0.),Float(y),Float(0.)] if (y-0.925).abs()<1e-5)
+    );
+    assert_eq!(
+        app.call("pose_send", send.clone())["result"]["isError"],
+        true
+    );
+    app.ok("vrc_stop", json!({}));
+    assert!(app.ui(json!({"op":"state"}))["pose"]["mode"].is_null());
+    app.ui(json!({"op":"poseStart","mode":"trackers","generation":generation}));
+    let cue = |tool: &str| {
+        app.ok(
+            "timeline_create",
+            json!({"duration_ms":4000,"recording":"none",
+        "events":[{"at_ms":0,"tool":tool,"arguments":{"x":0,"y":1,"z":0}}]}),
+        )["id"]
+            .clone()
+    };
+    let conflict = cue("vrc_tracker_1_position");
+    assert_eq!(
+        app.call("timeline_play", json!({"id":conflict}))["result"]["isError"],
+        true
+    );
+    let allowed = app.ok("timeline_create", shot());
+    app.ok("timeline_play", json!({"id":allowed["id"]}));
+    app.ok("vrc_stop", json!({}));
+    assert_eq!(app.ui(json!({"op":"state"}))["pose"]["mode"], "trackers");
+    app.ui(json!({"op":"poseStop"}));
+    app.ok(
+        "pose_send",
+        json!({"generation":generation,"mode":"trackers","duration_ms":100}),
+    );
+    thread::sleep(Duration::from_millis(170));
+    assert!(app.ok("vrc_state", json!({}))["pose"]["mode"].is_null());
+}

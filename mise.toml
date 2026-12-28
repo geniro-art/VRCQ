@@ -98,6 +98,11 @@ hide = true
 depends = ["build:preview"]
 run = "node tests/preview.ts {{vars.preview}}"
 
+[tasks."test:ui:pose"]
+hide = true
+depends = ["build:preview"]
+run = "node tests/pose.ts {{vars.preview}}"
+
 [tasks."test:ui:installer"]
 hide = true
 depends = ["build:preview"]

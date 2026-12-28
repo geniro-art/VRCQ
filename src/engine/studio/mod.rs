@@ -195,6 +195,17 @@ impl Engine {
                             .into(),
                     );
                 }
+                if plan.cues.iter().any(|cue| match &cue.action {
+                    Action::Vector(path, _)
+                    | Action::Parameter(path, _)
+                    | Action::Hold(path, ..) => self.pose_busy(path),
+                    Action::Control(i) | Action::Shortcut(i, _) => {
+                        self.pose_busy(&self.active[*i].control.address)
+                    }
+                    _ => false,
+                }) {
+                    return Err("The timeline would overwrite an active pose".into());
+                }
                 if !self.timed.is_empty() {
                     return Err("Release outstanding MCP inputs first".into());
                 }
@@ -337,7 +348,7 @@ impl Engine {
 
     fn finish_shot(&mut self, r: Run, phase: &'static str) {
         if r.start.is_some() {
-            self.release_remote();
+            self.release_timed();
             if r.plan.dolly.is_some() {
                 let _ = self.send("/dolly/Play", vec![Arg::Bool(false)]);
             }

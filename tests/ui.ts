@@ -118,7 +118,11 @@ async function main(){
  // Pages that need VRChat show only the connection view, under the same navigation.
  const checkOffline=async()=>{
    const tabs=await topPages()
-   assert.equal(tabs.length,15)
+   assert.equal(tabs.length,16)
+   await click('go:pose')
+   await p.locator('[data-joint="rightHand"]').waitFor()
+   assert.equal(await p.locator('#welcome').count(),0)
+   await checkWidth('offline pose')
    for(const page of ['avatar','expressions','camera','parameters','deck']){
      await click('go:'+page)
      assert.equal(await b('go:'+page).getAttribute('aria-current'),'page')
@@ -469,7 +473,7 @@ async function main(){
  await click('go:deck')
  await p.waitForFunction(()=>!document.querySelector('.client-icon i svg'))
  assert.equal(await p.locator('#stage > header > nav').count(),1)
- assert.deepEqual(await topPages(),['アバター','操作','着替え','Expression','専用ギミック','パラメータ','カメラ','ユーザー','フレンド','ワールド','設定','一般','外観','詳細設定','接続'])
+ assert.deepEqual(await topPages(),['アバター','操作','ポーズ','着替え','Expression','専用ギミック','パラメータ','カメラ','ユーザー','フレンド','ワールド','設定','一般','外観','詳細設定','接続'])
  assert.ok(await p.locator('.nav-label').evaluateAll(all=>all.every(el=>el.scrollWidth<=el.clientWidth)),'Page names fit the sidebar')
  await checkSidebar()
  assert.ok(!(await p.locator('header').textContent()??"").includes('VRCQ'))
@@ -1697,7 +1701,7 @@ async function main(){
  await click('startup:unity:ui')
  await checkStartup('ui','off')
  await snap('SettingsEnglish')
- assert.deepEqual(await topPages(),['Avatar','Controls','Wardrobe','Expression','Gimmicks','Parameters','Camera','User','Friends','Worlds','Settings','General','Appearance','Advanced','Connect'])
+ assert.deepEqual(await topPages(),['Avatar','Controls','Pose','Wardrobe','Expression','Gimmicks','Parameters','Camera','User','Friends','Worlds','Settings','General','Appearance','Advanced','Connect'])
  assert.equal(await link.getAttribute('aria-label'),'Connect to VRChat')
  assert.equal(await b('keys').getAttribute('aria-label'),'Mouse & key bindings')
  await checkWidth('English settings')

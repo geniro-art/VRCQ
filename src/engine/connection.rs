@@ -175,6 +175,7 @@ impl Engine {
     }
 
     pub(super) fn change_avatar(&mut self, id: &str) {
+        self.forget_pose();
         self.viewer = menu::Viewer::default();
         self.forget_avatar_values();
         self.avatar_epoch += 1;
@@ -223,8 +224,14 @@ impl Engine {
             self.query_avatar_known = true;
         } else {
             self.query_avatar_known = false;
+            access.avatar_name = None;
             access.manifest.clear();
             access.products.clear();
+            access.calibration.clear();
+        }
+        if self.access.calibration != access.calibration {
+            self.replace_calibration(&access.calibration);
+            self.generation += 1;
         }
         let mut manifest_changed = self.access.manifest != access.manifest;
         if manifest_changed {
@@ -295,6 +302,7 @@ impl Engine {
     }
 
     pub fn disconnected(&mut self) {
+        self.stop_pose();
         self.online = false;
         self.camera_open = false;
         self.requested_camera_mode = None;

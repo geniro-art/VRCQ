@@ -53,6 +53,7 @@ fn ui(url: &str) -> io::Result<Reply> {
 
 fn demo_avatar(app: &mut Runtime, port: u16) {
     let mut access = Access {
+        avatar_name: Some("Sample".into()),
         dolly_import: true,
         eye_height_writable: true,
         ..Default::default()

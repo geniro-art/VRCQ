@@ -5,6 +5,7 @@ use document::{AvatarManifest, Item, Kind, Scalar, Tree};
 use std::{collections::BTreeSet, fs, time::SystemTime};
 
 mod document;
+pub(super) use document::unpack;
 
 const MAX_ROWS: usize = 4096;
 const MAX_DEPTH: usize = 64;

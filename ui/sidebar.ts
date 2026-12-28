@@ -12,7 +12,7 @@ function navItems():Record<string,NavItem>{
  const names=pageNames()
  return {
    avatars:{label:names.avatars,icon:'avatar',pages:{
-     avatar:{label:names.avatar,icon:'hand'},wardrobe:{label:names.wardrobe,icon:'shirt'},
+     avatar:{label:names.avatar,icon:'hand'},pose:{label:names.pose,icon:'pose'},wardrobe:{label:names.wardrobe,icon:'shirt'},
      expressions:{label:names.expressions,icon:'smile'},deck:{label:names.deck,icon:'bolt'},
      parameters:{label:names.parameters,icon:'sliders'}
    }},
@@ -26,7 +26,7 @@ function navItems():Record<string,NavItem>{
    }}
  }
 }
-const AVATAR_PAGES=['avatar','wardrobe','expressions','deck','parameters']
+const AVATAR_PAGES=['avatar','pose','wardrobe','expressions','deck','parameters']
 const parentPage=(page:string)=>isSettings(page)?'settings':AVATAR_PAGES.includes(page)?'avatars':page
 function navRow(page:string,label:string,symbol:SymbolName,on:boolean,extra=''){
  return btn('go:'+page,icon(symbol,16)+`<span class="nav-label">${label}</span>`+(page==='friends'?'<span class="count" hidden></span>':''),

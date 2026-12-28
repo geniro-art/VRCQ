@@ -59,7 +59,7 @@ impl AvatarManifest {
 }
 
 /// Join the sorted fragments of one document and decompress it.
-fn unpack<'a>(
+pub(crate) fn unpack<'a>(
     prefix: &str,
     parts: impl Iterator<Item = &'a String>,
     count: usize,

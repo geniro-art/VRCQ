@@ -33,6 +33,7 @@ impl Engine {
             self.receive,
             self.port(),
             self.studio.revision(),
+            self.posing.active(),
         )
     }
 
@@ -49,7 +50,7 @@ impl Engine {
             "rx":self.rx, "tx":self.tx, "receive":self.receive, "remote":self.port(),
             "params":params, "telemetry":self.access.telemetry, "disabledProfiles":self.disabled,
             "mcpHeld":self.timed.keys().collect::<Vec<_>>(),
-            "timeline":self.studio.status(), "dollyImport":self.access.dolly_import
+            "timeline":self.studio.status(),"pose":self.pose_status(), "dollyImport":self.access.dolly_import
         })
     }
 
@@ -75,6 +76,11 @@ impl Engine {
     }
 
     pub(crate) fn release_remote(&mut self) {
+        self.stop_remote_pose();
+        self.release_timed();
+    }
+
+    pub(super) fn release_timed(&mut self) {
         for addr in std::mem::take(&mut self.timed).into_keys() {
             self.release_address(&addr);
         }
@@ -91,6 +97,11 @@ impl Engine {
 
     pub(crate) fn call_tool(&mut self, action: &Action, args: &Value) -> Res<Value> {
         match action {
+            Action::PosePreview => return self.pose_preview(args),
+            Action::PoseSend => {
+                let duration = Duration::from_millis(args["duration_ms"].as_u64().unwrap_or(3000));
+                return self.begin_pose(args, pose::Owner::Mcp(Instant::now() + duration));
+            }
             Action::State => return Ok(self.mcp_state(args["prefix"].as_str().unwrap_or(""))),
             Action::Stop => {
                 self.stop_studio();
@@ -165,6 +176,9 @@ impl Engine {
                 }
             }
             Action::Parameter(path, kind) => {
+                if self.pose_busy(path) {
+                    return Err("Stop pose output first".into());
+                }
                 let arg = match kind {
                     Kind::Toggle => Arg::Bool(value.as_bool().ok_or("Expected boolean")?),
                     Kind::Int => Arg::Int(value.as_i64().ok_or("Expected integer")? as i32),
@@ -174,6 +188,9 @@ impl Engine {
                 self.send(path, vec![arg])?;
             }
             Action::Vector(path, fields) => {
+                if self.pose_busy(path) {
+                    return Err("Stop pose output first".into());
+                }
                 let values: Vec<_> = fields.iter().map(|k| args[*k].clone()).collect();
                 self.send(path, wire::direct(path, &values)?)?;
                 self.gaze.yield_to(path);
@@ -190,7 +207,11 @@ impl Engine {
                 self.release_remote();
                 self.send("/avatar/change", vec![Arg::String(id.into())])?;
             }
-            Action::Stop | Action::State | Action::Studio(_) => unreachable!(),
+            Action::PoseSend
+            | Action::PosePreview
+            | Action::Stop
+            | Action::State
+            | Action::Studio(_) => unreachable!(),
         }
         Ok(json!({"status":"sent", "tx":self.tx, "simulation":self.simulation}))
     }

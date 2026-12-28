@@ -85,7 +85,7 @@ impl Link {
                     avatar,
                     params,
                     access,
-                } => e.discovered_tree(port, avatar, params, access),
+                } => e.discovered_tree(port, avatar, params, *access),
                 Update::Loading => e.discovery_error.clear(),
                 Update::Disconnected => e.disconnected(),
                 Update::Warning(warning) => e.discovery_error = warning,

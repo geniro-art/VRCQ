@@ -18,6 +18,8 @@ use schema::{duration, numeric, object, validate};
 #[derive(Clone)]
 pub(crate) enum Action {
     Studio(&'static str),
+    PosePreview,
+    PoseSend,
     State,
     Stop,
     Hold(String, Arg, Arg),
@@ -62,11 +64,12 @@ impl Tools {
     ) -> Self {
         let mut tools = Self(BTreeMap::new());
         tools.add_studio();
+        tools.add_pose();
         tools.add("vrc_state", "Read VRChat connection, avatar, received parameters and poses. Optional parameter name prefix.",
             json!({"prefix":{"type":"string","maxLength":240,"default":""}}), Action::State);
         tools.add(
             "vrc_stop",
-            "Cancel the current timeline, stop its Dolly playback and release all timed MCP inputs.",
+            "Cancel the current timeline, stop its Dolly playback and release timed MCP inputs and poses.",
             json!({}),
             Action::Stop,
         );
@@ -85,7 +88,9 @@ impl Tools {
         let schema = object(properties);
         let read_only = matches!(
             action,
-            Action::State | Action::Studio("timeline_status" | "camera_create_path")
+            Action::State
+                | Action::PosePreview
+                | Action::Studio("timeline_status" | "camera_create_path")
         );
         let mut spec = json!({"name":name, "description":desc,
             "annotations":{"readOnlyHint":read_only}});

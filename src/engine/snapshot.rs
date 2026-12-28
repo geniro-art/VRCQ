@@ -30,7 +30,7 @@ impl Engine {
             "initial":self.active.iter().map(|a| {
                 a.control.address.strip_prefix(PREFIX).and_then(|p| self.initial.get(p))
             }).collect::<Vec<_>>(),
-            "timeline":self.studio.status(),
+            "timeline":self.studio.status(),"pose":self.pose_status(),
             "disabledProfiles":self.disabled,
             "cameraOpen":self.camera_open,
             "gimmicksPausedByCamera":self.camera_pauses_gimmicks(),

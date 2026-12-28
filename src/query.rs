@@ -1,6 +1,7 @@
 //! Read VRChat's OSCQuery tree on loopback. This client never advertises a service.
 use crate::model::{
-    Kind, MANIFEST_PREFIX, MAX_MANIFEST_PARTS, PREFIX, Params, avatar_id, metadata, param,
+    Kind, MANIFEST_PREFIX, MAX_MANIFEST_PARTS, MAX_POSE_PARTS, POSE_PREFIX, PREFIX, Params,
+    avatar_id, metadata, param,
 };
 use serde_json::{Value, json};
 use std::{
@@ -25,9 +26,12 @@ const HOST_TIMEOUT: Duration = Duration::from_millis(900);
 
 #[derive(Debug, Default, PartialEq)]
 pub struct Access {
+    /// Optional /avatar/name. Keep it separate from writable parameters.
+    pub avatar_name: Option<Box<str>>,
     /// Metadata belongs to one complete OSCQuery snapshot. Never treat these as controls.
     pub manifest: BTreeSet<String>,
     pub products: BTreeSet<String>,
+    pub calibration: BTreeSet<String>,
     pub dolly_import: bool,
     pub writable: BTreeSet<String>,
     pub unknown: BTreeSet<String>,
@@ -70,7 +74,7 @@ pub enum Update {
         port: u16,
         avatar: Option<String>,
         params: Params,
-        access: Access,
+        access: Box<Access>,
     },
     /// The game answers, but its avatar has not finished loading.
     Loading,
@@ -330,7 +334,7 @@ fn snapshot(
         port: osc,
         avatar,
         params,
-        access,
+        access: Box::new(access),
     }))
 }
 
@@ -338,6 +342,17 @@ fn snapshot(
 // namespaces. Never forward an arbitrary path, filesystem argument or blob.
 fn read_extras(root: &Value, access: &mut Access) {
     let tree = &root["CONTENTS"];
+    let name = &tree["avatar"]["CONTENTS"]["name"];
+    if name["FULL_PATH"] == "/avatar/name"
+        && name["TYPE"] == "s"
+        && matches!(name["ACCESS"].as_u64(), Some(1 | 3))
+    {
+        access.avatar_name = name["VALUE"][0]
+            .as_str()
+            .map(str::trim)
+            .filter(|s| !s.is_empty() && s.len() <= 512 && !s.contains(char::is_control))
+            .map(Box::from);
+    }
     let change = &tree["avatar"]["CONTENTS"]["change"];
     let height = &tree["avatar"]["CONTENTS"]["eyeheight"];
     access.eye_height_writable =
@@ -438,13 +453,15 @@ fn read_params(node: &Value, params: &mut Params, access: &mut Access) {
         return;
     };
     if metadata(name) {
-        let parts = if name.starts_with(MANIFEST_PREFIX) {
-            &mut access.manifest
+        let (parts, max) = if name.starts_with(MANIFEST_PREFIX) {
+            (&mut access.manifest, MAX_MANIFEST_PARTS)
+        } else if name.starts_with(POSE_PREFIX) {
+            (&mut access.calibration, MAX_POSE_PARTS)
         } else {
-            &mut access.products
+            (&mut access.products, MAX_MANIFEST_PARTS)
         };
         // Retain one excess fragment to distinguish overflow from a complete set.
-        if parts.len() <= MAX_MANIFEST_PARTS {
+        if parts.len() <= max {
             parts.insert(if name.len() <= 240 {
                 name.into()
             } else {
@@ -503,6 +520,35 @@ mod tests {
         assert_eq!(access.manifest.len(), 1);
         assert!(!params.contains_key(product) && !param(product));
         assert!(!params.contains_key(part));
+        let calibration = "VRCQ_C1_0000_0001_H4sI";
+        read_params(
+            &json!({"FULL_PATH":format!("{PREFIX}{calibration}"),"ACCESS":3,"TYPE":"F","VALUE":[false]}),
+            &mut params,
+            &mut access,
+        );
+        assert_eq!(access.calibration, [calibration.to_owned()].into());
+        assert!(access.writable.is_empty());
+        assert!(!params.contains_key(calibration) && !param(calibration));
+    }
+
+    #[test]
+    fn avatar_name_is_bounded_read_only_metadata() {
+        for (name, access, expected) in [
+            ("  試着用 👋  ", 1, Some("試着用 👋")),
+            ("test", 2, None),
+            ("a\nb", 1, None),
+            ("", 3, None),
+        ] {
+            let node =
+                json!({"FULL_PATH":"/avatar/name","ACCESS":access,"TYPE":"s","VALUE":[name]});
+            let mut info = Access::default();
+            read_extras(
+                &json!({"CONTENTS":{"avatar":{"CONTENTS":{"name":node}}}}),
+                &mut info,
+            );
+            assert_eq!(info.avatar_name.as_deref(), expected);
+            assert!(info.telemetry.is_empty() && info.extra.is_empty());
+        }
     }
 
     #[test]

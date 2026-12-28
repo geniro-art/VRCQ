@@ -22,6 +22,7 @@ mod holds;
 mod input;
 pub(crate) mod links;
 mod menu;
+mod pose;
 mod remote;
 mod selection;
 mod snapshot;
@@ -45,6 +46,7 @@ struct PanelPress {
 }
 
 pub struct Engine {
+    posing: pose::Posing,
     flight: Option<flight::Flight>,
     viewer: menu::Viewer,
     studio: studio::Studio,
@@ -117,6 +119,7 @@ impl Engine {
                 .with_file_name("Manifests")
         };
         let mut engine = Engine {
+            posing: pose::Posing::default(),
             flight: None,
             viewer: menu::Viewer::default(),
             studio: studio::Studio::default(),
@@ -234,6 +237,7 @@ impl Engine {
         self.tick_flight(now);
         self.tick_menu(now);
         self.tick_gaze(now);
+        self.tick_pose(now);
         while let Some(path) = self
             .panel_presses
             .iter()

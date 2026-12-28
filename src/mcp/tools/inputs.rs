@@ -130,3 +130,38 @@ impl Tools {
         self.add(name, desc, args, Action::Vector(path, fields));
     }
 }
+
+impl Tools {
+    pub(super) fn add_pose(&mut self) {
+        let mut edits = serde_json::Map::new();
+        for part in crate::pose::PARTS {
+            let name = serde_json::to_value(part).unwrap();
+            edits.insert(
+                name.as_str().unwrap().into(),
+                json!({"type":"array","minItems":3,"maxItems":3,
+                 "items":{"type":"number","minimum":-180,"maximum":180}}),
+            );
+        }
+        let mut args = json!({
+            "preset":{"type":"string","maxLength":8,"enum":["rest","wave","reach","sit","t"],"default":"rest"},
+            "edit":{"type":"object","default":{},"properties":edits,"additionalProperties":false,
+                "description":"Override joints in degrees. Offset in cm, fingers (thumb, index, middle) and grip (ring, little, spread) in percent. See pose_preview with info."},
+            "part":{"type":"string","maxLength":12,"enum":["hips","leftHand","rightHand","leftElbow","rightElbow","leftKnee","rightKnee","leftFoot","rightFoot"],"default":"rightHand"},
+            "target":{"type":"array","minItems":3,"maxItems":3,"items":{"type":"number","minimum":-3,"maximum":3},"default":null,
+                "description":"Optional IK target in metres, +X wearer's right, +Y up from floor, +Z forward. Defaults to moving the right hand."},
+            "mirror":{"type":"boolean","default":false},
+            "pin":{"type":"boolean","default":false},
+            "info":{"type":"boolean","default":false}
+        });
+        self.add("pose_preview","Solve a pose without sending or changing the panel. Returns angles and joint positions and quaternions. Set info for rig and limits.",args.clone(),Action::PosePreview);
+        args.as_object_mut().unwrap().remove("info");
+        args["mode"] = json!({"type":"string","maxLength":8,"enum":["trackers","avatar"]});
+        args["generation"] =
+            json!({"type":"integer","minimum":0,"description":"Current vrc_state generation."});
+        args["count"] = json!({"type":"integer","minimum":3,"maximum":8,"default":8,"description":"3, 4, 6 or 8 OSC trackers."});
+        args["height"] = json!({"type":"number","minimum":0.5,"maximum":3,"default":1.7,"description":"Player height in metres."});
+        args["duration_ms"] =
+            json!({"type":"integer","minimum":100,"maximum":60000,"default":3000});
+        self.add("pose_send","Hold a solved pose in VRChat. Trackers need VR and FBT calibration and cannot drive wrists or fingers. Avatar needs a writable VRCQ Pose receiver. Check vrc_state.pose. vrc_stop releases early.",args,Action::PoseSend);
+    }
+}

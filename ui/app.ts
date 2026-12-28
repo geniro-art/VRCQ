@@ -19,6 +19,7 @@ function paintPage(tab:string){
  if(tab==='user')return paintUser()
  if(tab==='friends')return paintFriends()
  if(tab==='worlds')return paintWorlds()
+ if(tab==='pose')return PoseEditor.paint()
  if(!linked())return
  if(tab==='wardrobe')return paintWardrobe()
  if(isCamera(tab))return paintCamera()
@@ -36,7 +37,7 @@ function paintPage(tab:string){
 }
 
 const pageNames=():Record<string,string>=>({
- avatars:t('アバター','Avatar'),deck:t('専用ギミック','Gimmicks'),avatar:t('操作','Controls'),wardrobe:t('着替え','Wardrobe'),expressions:'Expression',camera:t('カメラ','Camera'),
+ avatars:t('アバター','Avatar'),deck:t('専用ギミック','Gimmicks'),avatar:t('操作','Controls'),pose:t('ポーズ','Pose'),wardrobe:t('着替え','Wardrobe'),expressions:'Expression',camera:t('カメラ','Camera'),
  parameters:t('パラメータ','Parameters'),user:t('ユーザー','User'),friends:t('フレンド','Friends'),worlds:t('ワールド','Worlds'),vrchat:t('接続','Connect'),settings:t('設定','Settings')
 })
 
@@ -88,6 +89,7 @@ function renderSides(){
 }
 
 function view(page:string){
+ if(page==='pose')return PoseEditor.html()
  if(page==='settings'){
    return tab==='advanced'?advanced():tab==='appearance'?appearancePanel():settings()
  }
@@ -101,6 +103,7 @@ function view(page:string){
 // setting changes. Only rebuild a page for changes to its structure.
 function pageLayout(page:string):unknown[]{
  const s=state,c=s.config
+ if(page==='pose')return []
  if(isCloud(page))return [c.osc]
  if(page==='expressions')return [c.osc,c.port,s.avatar]
  if(page==='appearance')return [c.locale]
@@ -115,6 +118,7 @@ function render(force=false){
  applyAppearance()
  paintTitlebar()
  paintConnection()
+ PoseEditor.paintLive()
  if(!isCamera(tab)||!linked())closePreview()
  const errs=s.errors.filter(Boolean)
  if(s.mcpError)errs.push(s.mcpError)
@@ -140,6 +144,7 @@ function render(force=false){
    signature=key
    document.documentElement.lang=lang
    const page=isSettings(tab)?'settings':tab
+   PoseEditor.closeScene()
    if(page==='camera'&&linked())renderCamera()
    else $('#content').innerHTML=view(page)
    if($('#welcome'))paintLinks($('#welcome'))
@@ -188,6 +193,7 @@ async function act(b:HTMLButtonElement){
  switch(a){
  case 'window':return send(a,{action:i})
  case 'go':go(i);return
+ case 'pose':return PoseEditor.action(i,mode)
  case 'sidebar':return toggleSidebar()
  case 'branch':return toggleBranch(i)
  case 'update':return checkUpdate(i==='apply')

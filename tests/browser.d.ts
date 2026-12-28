@@ -7,6 +7,7 @@ declare const edits: Map<string, unknown>
 declare const preview: unknown
 declare const profileDraft: object
 declare function rpc(op:'state',data?:object):Promise<UiState>
+declare function rpc(op:'posePreview',data:{info:true}):Promise<PoseView>
 declare function rpc(op:'pause',data:{value:boolean}):Promise<unknown>
 declare function rpc(op:'appearance',data:{key:string;value:string}):Promise<unknown>
 declare function rpc(op:'sidebar',data:{value:object}):Promise<unknown>

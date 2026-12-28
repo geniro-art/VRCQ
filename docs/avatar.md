@@ -76,3 +76,40 @@ In **Eyes**, both modes accept angles and vectors. Switching modes keeps your dr
 ```callouth Before you move trackers
 The head tracker is the reference that aligns the others. If your body tracking looks wrong afterwards, calibrate again in VRChat.
 ```
+
+## Pose
+
+Open **Avatar → Pose** to start offline with a mannequin. When connected, the editor shows the avatar name and eye height if VRChat reports them. The editor scales position readouts to the reported eye height. The mannequin uses standard proportions until it receives measurements from Runtime Pose.
+
+1. Choose a preset and drag a hand or foot. The elbows and knees follow. Scroll during a drag or hold Shift and drag vertically to change depth.
+2. Turn on **Mirror edits** to match the opposite side. With **Pin feet** on, the feet stay in place as you move the hips, within reach of the legs.
+3. Select a hand to bend the wrist, curl individual fingers or spread them. You can use the joint list to select overlapping joints.
+4. Drag empty space to orbit, right-drag to pan and scroll to zoom. **Fit body** brings the whole model back into view.
+
+### Animate and save
+
+Use ◇ to set the first keyframe. Move forward in time, change the pose and press ◇ again. Play to interpolate between keyframes. Setting a keyframe at the same time replaces it. A clip can have up to 60 keyframes over 60 seconds.
+
+**Save pose** writes the current pose and keyframes to `Exports`. Use **Open pose** to load a `.pose.json` file. The file excludes calibration and output settings.
+
+### Send to VRChat
+
+Choose an output under **Send to VRChat** and select **Start sending**. Live edits and playback reach the selected output. You can switch to Camera while holding a pose. Select **Stop sending** to finish.
+
+| Output | Setup and behavior |
+| --- | --- |
+| OSC trackers | Use VR mode. No avatar rebuild is needed. Enter your real height, start sending the T-pose and calibrate FBT in VRChat. Three trackers cover hips and feet. Four adds the chest, six adds knees and eight adds elbows. This excludes the head, wrists and fingers. |
+| Body and fingers (local) | Use an avatar prepared as described below. Pose parameters stay local to you. Humanoid limits and body proportions can change the result. |
+| Existing emote | Requires a writable integer `VRCEmote`. Send a number from 1 to 8 to trigger an existing animation. This ignores the editor pose. |
+
+### Prepare body and finger control
+
+1. In **VRCQ for Unity**, select the Humanoid avatar and open **Geniro → VRCQ → Runtime Pose**.
+2. Enable **Runtime Pose • Local only**. This option is off by default. Save the scene and use the SDK to build for Windows. Try **Build & Test** before uploading.
+3. Enable OSC in VRChat and wear the avatar. Select **Body and fingers (local)** in VRCQ. The editor checks the receiver before enabling **Start sending**.
+
+The option uses the existing package and NDMF build process. It adds an Action layer and 101 unsaved, local expression parameters to the build copy. A few additional local parameter names carry joint positions, arm axes and balance measurements. They use no network sync bits. The original controller and parameter assets stay unchanged.
+
+**Avatar calibrated** means VRCQ read a complete set of measurements for this avatar via OSCQuery. These are reference measurements taken at build time. The in-game scale updates independently. Changing avatars discards the previous measurements. VRCQ does not read game assets or retrieve the final position of every bone after VRChat applies IK.
+
+Animation takes over body tracking while the receiver is active. Tracking resumes when you stop sending or after roughly 2.5 seconds without a heartbeat. Test other animations that also change tracking. To remove this option, turn it off and rebuild the avatar.

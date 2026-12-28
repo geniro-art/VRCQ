@@ -161,6 +161,14 @@ impl Engine {
             "startup" if self.simulation => return self.set_startup(v, |_, _| Ok(())),
             "stopStudio" => self.stop_studio(),
             "camera" => return self.camera_command(name()?, &v["args"]),
+            "posePreview" => return self.pose_preview(v),
+            "poseImport" => {
+                return crate::pose::clip::Clip::parse(&v["clip"]).map(|clip| json!(clip));
+            }
+            "poseExport" => return crate::pose::clip::Clip::parse(&v["clip"])?.export(&self.root),
+            "poseStart" => return self.begin_pose(v, pose::Owner::Panel),
+            "poseUpdate" => return self.pose_update(v),
+            "poseStop" => self.stop_pose(),
             "cameraFlight" => return self.camera_flight(v),
             "photoTimer" => return self.photo_timer(value),
             "clear" => self.log.clear(),
@@ -181,6 +189,7 @@ impl Engine {
             {
                 return Err("Controls changed".into());
             }
+            "direct" if self.pose_busy(name()?) => return Err("Stop pose output first".into()),
             "direct" if self.switched_off(name()?) => {
                 return Err("This profile is off".into());
             }
