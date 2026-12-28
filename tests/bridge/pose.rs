@@ -99,6 +99,24 @@ fn receiver() -> (Params, Access) {
 }
 
 #[test]
+fn lost_avatar_identity_drops_the_emote_even_if_its_parameter_is_still_listed() {
+    let mut r = Rig::new();
+    let port = r.peer.local_addr().unwrap().port();
+    let (params, access) = receiver();
+    r.rt.engine
+        .discovered_tree(port, Some(AV.into()), params, access);
+    let g = r.state()["generation"].clone();
+    r.ok(json!({"op":"poseStart","mode":"emote","generation":g,"emote":3}));
+    r.expect("/avatar/parameters/VRCEmote", &[Int(3)]);
+    let (params, access) = receiver();
+    r.rt.engine.discovered_tree(port, None, params, access);
+    std::thread::sleep(Duration::from_millis(510));
+    r.rt.tick();
+    assert!(r.state()["pose"]["mode"].is_null());
+    assert_eq!(r.state()["pose"]["emote"], false);
+}
+
+#[test]
 fn full_body_requires_every_channel_to_be_writable_and_typed() {
     let mut r = Rig::new();
     let port = r.peer.local_addr().unwrap().port();

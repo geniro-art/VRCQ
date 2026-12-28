@@ -66,7 +66,7 @@ impl Rig {
                 self.1.as_ref().map(|c| &c.arms[side]),
             ));
             let start = 21 + side * 8;
-            m[start..start + 8].copy_from_slice(&leg_muscles(frame, bones));
+            m[start..start + 8].copy_from_slice(&leg_muscles(self, frame, bones));
             let V(thumb, index, middle) = frame[fingers];
             let V(ring, little, spread) = frame[grip];
             for (i, flex) in [thumb, index, middle, ring, little].into_iter().enumerate() {
@@ -84,6 +84,12 @@ impl Rig {
                 };
                 m[k..k + 4].copy_from_slice(&curve);
             }
+        }
+        // Humanoid's neutral arm is already raised by 38.6 degrees. An
+        // overhead reach can exceed one muscle unit. PoseBuild.Motion uses
+        // twice the amplitude on the body curves to keep OSC in [-1, 1].
+        for value in &mut m[..55] {
+            *value *= 0.5;
         }
         let bones = self.bones(frame);
         let offset = self.root_motion(&bones);
@@ -110,16 +116,59 @@ fn decompose(rotation: Q, axes: [V; 3], rest: [f32; 2]) -> V {
     let relative = rotation * neutral;
     let twist = relative.twist(neutral.inverse() * t);
     let swing = relative * Q::axis(neutral.inverse() * t, -twist);
+    swing_angles(swing, neutral.inverse() * a, neutral.inverse() * b, twist)
+}
+
+fn swing_angles(swing: Q, a: V, b: V, twist: f32) -> V {
     let angle = |axis: V| {
-        let value = swing.vector().dot(neutral.inverse() * axis);
+        let value = swing.vector().dot(axis);
         2. * (value * swing.3.signum()).atan2(swing.3.abs()).to_degrees()
     };
     V(angle(a), angle(b), twist)
 }
 
-// Use bone directions in the imported T-pose. The elbow hinge is slightly
-// tilted in a Humanoid arm. Reorient the upper arm to keep the wrist on the
-// desired side of the elbow, compensating at the wrist for that extra twist.
+// The Humanoid elbow and knee hinges can be tilted in the T-pose. Match
+// the projected length along the upper bone, then turn the bend plane
+// around it. Fade that turn near full extension where the plane is unstable.
+fn joint_bend(t: V, hinge: V, limb: V, lower: Q, bend: f32) -> (Q, f32, Q) {
+    // Muscle axes follow handedness. Use the inward direction on both
+    // sides when selecting the positive bend from the cosine.
+    let t = if t.dot(limb) > 0. { t * -1. } else { t };
+    let target = lower * limb;
+    let radial = limb.reject(hinge);
+    let x = -t.dot(radial);
+    let y = t.dot(hinge.cross(radial));
+    let influence = (bend / 12.).min(1.);
+    let mut angle = bend;
+    let radius = x.hypot(y);
+    if radius > 1e-5 && influence > 0. {
+        let cos = (t.dot(limb - radial) - t.dot(target)) / radius;
+        let adjusted = (y.atan2(x) + cos.clamp(-1., 1.).acos()).to_degrees();
+        angle += influence * (adjusted.clamp(0., 160.) - angle);
+    }
+    let folded = Q::axis(hinge, -angle);
+    let actual = (folded * limb).reject(t);
+    let target = target.reject(t);
+    let correction = actual
+        .cross(target)
+        .dot(t)
+        .atan2(actual.dot(target))
+        .to_degrees();
+    let turn = Q::axis(t, correction * influence);
+    (turn, angle, (turn * folded).inverse() * lower)
+}
+
+// Roll precedes wrist or ankle swing. The shin can be tilted relative to
+// the sole. Choose the roll that puts the residual in the swing plane.
+fn tip(rotation: Q, [a, b, t]: [V; 3]) -> V {
+    let normal = a.cross(b);
+    let v = rotation.vector();
+    let sin = normal.dot(v);
+    let cos = normal.dot(t * rotation.3 + t.cross(v));
+    let roll = (2. * sin.atan2(cos).to_degrees() + 180.).rem_euclid(360.) - 180.;
+    swing_angles(Q::axis(t, -roll) * rotation, a, b, roll)
+}
+
 fn arm_muscles(rig: &Rig, frame: &Frame, side: Side, axes: Option<&calibration::Arm>) -> [f32; 9] {
     let s = side.sign;
     let [clavicle, arm, elbow, hand, ..] = side.arm;
@@ -138,47 +187,66 @@ fn arm_muscles(rig: &Rig, frame: &Frame, side: Side, axes: Option<&calibration::
         let hinge = (V::Y + V::Z * 0.193).reject(wrist_axis).normalized() * s;
         (up, t.cross(up), t, hinge, wrist_axis)
     };
-    let upper = Q::axis(V::Z, s * x) * Q::axis(V::Y, -s * y) * Q::axis(V::X, z);
+    // The clavicle has only two swing axes. Carry the residual rotation
+    // into the upper arm so the elbow follows the intended orientation.
+    let direction = (rig.0[&clavicle] - rig.0[&arm]).normalized() * s;
+    let vertical = V::Z.reject(direction).normalized() * s;
+    let shoulder = Q::axis(V::Z, s * lift) * Q::axis(V::Y, -s * swing);
+    let V(raise, back_swing, residual) = decompose(
+        shoulder,
+        [vertical, direction.cross(vertical), direction],
+        [0., 0.],
+    );
+    let upper = Q::axis(direction, residual)
+        * Q::axis(V::Z, s * x)
+        * Q::axis(V::Y, -s * y)
+        * Q::axis(V::X, z);
     let lower = Q::axis(V::Y, -s * bend) * Q::axis(V::X, twist);
-    let folded = Q::axis(hinge, -bend);
-    let actual = (folded * forearm).reject(t);
-    let target = (lower * forearm).reject(t);
-    let correction = actual
-        .cross(target)
-        .dot(t)
-        .atan2(actual.dot(target))
-        .to_degrees()
-        * (bend / 12.).min(1.);
-    let adjusted = Q::axis(t, correction);
+    let (adjusted, bend, hand_rotation) = joint_bend(t, hinge, forearm, lower, bend);
     let V(a, b, c) = decompose(upper * adjusted, [up, back, t], [38.6, 31.2]);
-    let roll = ((adjusted * folded).inverse() * lower).twist(wrist_axis);
+    let up = V::Z.reject(wrist_axis).normalized() * s;
+    let V(flex, side_bend, roll) = tip(
+        hand_rotation * Q::axis(V::Z, -s * curl) * Q::axis(V::Y, -s * tilt),
+        [up, wrist_axis.cross(up), wrist_axis],
+    );
     [
-        lift / if lift < 0. { 15. } else { 30. },
-        -swing / 15.,
+        raise / if raise < 0. { 15. } else { 30. },
+        back_swing / 15.,
         a / if a < 0. { 60. } else { 100. },
         b / 100.,
         -0.065 + c / 90.,
         1. - bend / 80.,
         0.122 + roll / 90.,
-        -curl / 80.,
-        -tilt / 40.,
+        flex / 80.,
+        side_bend / 40.,
     ]
 }
 
-fn leg_muscles(frame: &Frame, side: Side) -> [f32; 8] {
+fn leg_muscles(rig: &Rig, frame: &Frame, side: Side) -> [f32; 8] {
     let s = side.sign;
     let [leg, knee, foot] = side.leg;
     let V(x, y, z) = frame[leg];
     let V(bend, twist, _) = frame[knee];
     let V(pitch, turn, tilt) = frame[foot];
     let upper = Q::axis(V::X, -x) * Q::axis(V::Z, s * y) * Q::axis(V::Y, s * z);
-    let V(a, b, c) = decompose(upper, [V::X, V::Z * s, V::Y * s], [30., 0.]);
+    let lower = Q::axis(V::X, bend) * Q::axis(V::Y, s * twist);
+    let t = (rig.0[&leg] - rig.0[&knee]).normalized() * s;
+    let shin = (rig.0[&foot] - rig.0[&knee]).normalized();
+    let ankle = shin * -s;
+    let hinge = V::X.reject(ankle).normalized() * -1.;
+    let (adjusted, bend, foot_rotation) = joint_bend(t, hinge, shin, lower, bend);
+    let axis = V::X.reject(t).normalized();
+    let V(a, b, c) = decompose(upper * adjusted, [axis, axis.cross(t), t], [30., 0.]);
+    let V(pitch, tilt, roll) = tip(
+        foot_rotation * Q::angles(V(pitch, s * turn, s * tilt)),
+        [V::X, V::Z * s, ankle],
+    );
     [
         a / if a < 0. { 90. } else { 50. },
         b / 60.,
         c / 60.,
         1. - bend / 80.,
-        (twist + turn) / 90.,
+        roll / 90.,
         pitch / 50.,
         tilt / 30.,
         0.,
@@ -269,12 +337,38 @@ mod tests {
     }
 
     #[test]
+    fn ankle_roll_follows_the_shin_on_both_sides() {
+        for s in [-1., 1.] {
+            let axis = V(0.02, 1., 0.12).normalized() * s;
+            let angle = Q::axis(axis, 37.) * Q::axis(V::Z, -19. * s);
+            let values = tip(angle, [V::X, V::Z * s, axis]);
+            assert!((values - V(0., -19., 37.)).length() < 1e-4);
+        }
+    }
+
+    #[test]
+    fn overhead_reaches_remain_distinct_and_mirrorable() {
+        let rig = Rig::default();
+        let mut frame = Frame::preset("t").unwrap();
+        let mut last = 0.;
+        for lift in [68., 75., 86., 90.] {
+            frame.set(LeftArm, V(lift, -6., -10.));
+            let left = rig.channels(&frame);
+            let right = rig.channels(&frame.mirror());
+            assert!(left[39] > last && left[39] < 1.);
+            assert!((left[39] - right[48]).abs() < 1e-5);
+            last = left[39];
+        }
+        assert!(last * 2. > 1.);
+    }
+
+    #[test]
     fn neutral_muscles_and_sit_compensate_for_humanoid_center_of_mass() {
         let rig = Rig::default();
         let m = rig.channels(&Frame::preset("t").unwrap());
-        assert!((m[48] - 0.386).abs() < 1e-5);
-        assert!((m[49] - 0.312).abs() < 1e-5);
-        assert!((m[21] - 0.6).abs() < 1e-5);
+        assert!((m[48] * 2. - 0.386).abs() < 1e-5);
+        assert!((m[49] * 2. - 0.312).abs() < 1e-5);
+        assert!((m[21] * 2. - 0.6).abs() < 1e-5);
         assert!(m[95..98].iter().all(|v| v.abs() < 1e-6));
         let m = rig.channels(&Frame::preset("sit").unwrap());
         assert!(m[96] < -0.25 && m[96] > -0.4);

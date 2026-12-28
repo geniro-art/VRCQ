@@ -12,7 +12,7 @@ namespace PoseEditor {
  let revision=-1,scale=1
  let keys:Key[]=[],duration=3000,time=0,playing=0
  let output:PoseMode='avatar',count=3,height=1.7
- let previewQueue:object|undefined,solving=false,sending=false,outgoing:object|undefined
+ let previewQueue:object|undefined,solving:Promise<void>|undefined,sending=false,outgoing:object|undefined
 
  const armPart=(part:string)=>part.replace(/^(left|right)/,'')
  const sideOf=(part:string)=>part.startsWith('left')?'left':part.startsWith('right')?'right':''
@@ -257,10 +257,11 @@ namespace PoseEditor {
  // the user releases the mouse before the worker replies.
  function solve(data:object){
    previewQueue=data
-   if(!solving)drain()
+   if(!solving)solving=drain()
  }
  async function drain(){
-   solving=true
+   const stage=lastRoot?.querySelector('#poseStage')
+   stage?.setAttribute('aria-busy','true')
    try{
      while(previewQueue){
        const request=previewQueue,epoch=edition,live=state.pose
@@ -276,7 +277,10 @@ namespace PoseEditor {
          if(!sending)transmit()
        }
      }
-   }catch(e){fail(e)}finally{solving=false}
+   }catch(e){fail(e)}finally{
+     solving=undefined
+     stage?.removeAttribute('aria-busy')
+   }
  }
  async function transmit(){
    sending=true
@@ -576,6 +580,13 @@ namespace PoseEditor {
      return send('poseStop')
    }
    if(!view)return
+   // Snapshot the end of the gesture, including the last in-flight IK
+   // sample. Stop and camera controls always respond immediately.
+   if(solving&&['undo','redo','key','remove','save','flip','reset','resetPart','hand','output'].includes(name)){
+     pause()
+     await solving
+     if(!lastRoot)return
+   }
    switch(name){
      case 'undo':case 'redo':{
        const [from,to]=name==='undo'?[undo,redo]:[redo,undo]

@@ -34,6 +34,7 @@ await withPreview(process.argv[2]!,async(browser,url)=>{
  await p.mouse.down()
  await p.mouse.move(box.x+box.width/2-25,box.y+box.height/2-62,{steps:5})
  await p.mouse.up()
+ await p.locator('#poseStage[aria-busy=true]').waitFor({state:'hidden'})
  await p.waitForFunction(v=>document.querySelector<HTMLInputElement>('input[type=number][data-xyz][data-axis-index="1"]')!.valueAsNumber>v+14,old)
  const moved=+await xyz(1).inputValue()
  await click('undo')
@@ -95,6 +96,10 @@ await withPreview(process.argv[2]!,async(browser,url)=>{
  await p.waitForFunction(()=>state.pose.mode===null)
  await p.click('[data-action="go:pose"]')
  await hand.waitFor()
+ const before=+await xyz(1).inputValue()
+ await p.evaluate(async()=>{await rpc('direct',{name:'/avatar/eyeheight',value:[.8],generation:state.generation})})
+ await p.waitForFunction(()=>$('#poseAvatar').textContent?.includes('80 cm'))
+ assert.ok(Math.abs(+await xyz(1).inputValue()-before/2)<.1,'runtime eye height rescales wrist coordinates')
  for(const width of [568,759,760,1008,1700]){
    await p.setViewportSize({width,height:512})
    assert.ok(await p.evaluate(()=>$('main').scrollWidth<=$('main').clientWidth+1),'pose layout at '+width)

@@ -268,19 +268,21 @@ impl Engine {
             })
             .ok_or("Pose session ended")?;
         self.check_pose_target(session.generation)?;
+        if !self.pose_writable(session.mode) {
+            self.stop_pose();
+            return Err("Pose output no longer available".into());
+        }
         let values = session.packets(&self.posing.rig, &frame);
-        let prior = std::mem::replace(
-            &mut self.posing.active.as_mut().unwrap().values,
-            values.clone(),
-        );
-        for ((path, args), (_, old)) in values.into_iter().zip(prior) {
-            if args != old
-                && let Err(err) = self.send(&path, args)
+        let prior = std::mem::take(&mut self.posing.active.as_mut().unwrap().values);
+        for ((path, args), (_, old)) in values.iter().zip(prior) {
+            if *args != old
+                && let Err(err) = self.send(path, args.clone())
             {
                 self.stop_pose();
                 return Err(err);
             }
         }
+        self.posing.active.as_mut().unwrap().values = values;
         self.ui_last = Instant::now();
         Ok(Value::Null)
     }
@@ -334,9 +336,6 @@ impl Engine {
         if expired || self.check_pose_target(session.generation).is_err() {
             return self.stop_pose();
         }
-        if session.mode == Output::Emote {
-            return;
-        }
         let period = if session.mode == Output::Trackers {
             Duration::from_millis(80)
         } else {
@@ -354,6 +353,9 @@ impl Engine {
         };
         let session = self.posing.active.as_mut().unwrap();
         session.last = now;
+        if session.mode == Output::Emote {
+            return;
+        }
         // Send unchanged frames directly, like gaze repeats. They shouldn't
         // consume the monitor or keep incrementing the MCP state stamp.
         if session.mode == Output::Trackers
