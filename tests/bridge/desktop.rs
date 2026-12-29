@@ -89,6 +89,7 @@ fn invalid_shortcut_changes_do_not_partially_save() {
         json!({(fire):"F7","unknown":"Alt"}),
         json!({(fire):"F7",(rifle):"Win"}),
         json!({(fire):"MouseRight"}),
+        json!({(fire):"VK_02"}),
         json!({(fire):true}),
     ] {
         let result = r.rt.request(&json!({"op":"setShortcuts","value":edits}));
@@ -98,7 +99,7 @@ fn invalid_shortcut_changes_do_not_partially_save() {
     }
     for (path, v) in [
         ("/bindings/Sample~1Unknown", json!("F2")),
-        ("/bindings/Sample~1Left", json!("A")),
+        ("/bindings/Sample~1Left", json!("Digit10")),
         ("/controls/1/key", json!("Q")),
         ("/bindings/Sample~1Action/pulses/0/value", json!(6)),
         ("/bindings/Sample~1Action/pulses/0/key", json!("MouseRight")),
@@ -408,7 +409,8 @@ fn shortcuts_cannot_add_arbitrary_keys_or_values() {
     root.preset("Sample", value(LEGACY));
     let dir = root.0.join("Manifests");
     for (path, v) in [
-        ("/modifier/key", json!("R")),
+        ("/modifier/key", json!("VK_FF")),
+        ("/modifier/key", json!("VK_01")),
         ("/pulses/0/value", json!(6)),
         ("/when", json!("Unknown")),
         ("/pulses/0/key", json!("MouseRight")),

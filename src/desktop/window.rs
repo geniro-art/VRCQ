@@ -1,5 +1,6 @@
 //! Native window chrome: theme, backdrop material and title-bar actions.
 use tao::{
+    dpi::{LogicalSize, PhysicalPosition},
     event_loop::ControlFlow,
     platform::windows::WindowExtWindows,
     window::{Icon, ResizeDirection, Theme, Window},
@@ -46,7 +47,17 @@ pub(super) fn backdrop(window: &Window, effect: Effect) -> bool {
 }
 
 // Keep window operations on the UI thread, outside the OSC worker lock.
-pub(super) fn action(window: &Window, name: &str, flow: &mut ControlFlow) -> Res<()> {
+pub(super) fn action(
+    window: &Window,
+    name: &str,
+    least: &mut Option<u32>,
+    flow: &mut ControlFlow,
+) -> Res<()> {
+    if let Some(width) = name.strip_prefix("least:") {
+        *least = Some(width.parse().map_err(|_| "Expected a width")?);
+        settle_least(window, least);
+        return Ok(());
+    }
     match name {
         "pin" => window.set_always_on_top(!window.is_always_on_top()),
         "minimize" => window.set_minimized(true),
@@ -67,4 +78,44 @@ pub(super) fn action(window: &Window, name: &str, flow: &mut ControlFlow) -> Res
         _ => return Err("Unknown window action".into()),
     }
     Ok(())
+}
+
+pub(super) const LEAST: LogicalSize<f64> = LogicalSize::new(568., 480. + super::TITLEBAR_HEIGHT);
+
+/// Tao resizes the window for a new minimum, which would end its maximized
+/// state. So a width set meanwhile waits until the window is restored.
+pub(super) fn settle_least(window: &Window, least: &mut Option<u32>) {
+    if !window.is_maximized()
+        && !window.is_minimized()
+        && let Some(width) = least.take()
+    {
+        set_least(window, width);
+    }
+}
+
+/// The open pages decide how narrow the window can get. It grows at once if it
+/// is narrower, and never past the screen.
+fn set_least(window: &Window, width: u32) {
+    let scale = window.scale_factor();
+    let monitor = window.current_monitor();
+    let screen = monitor
+        .as_ref()
+        .map_or(f64::INFINITY, |m| f64::from(m.size().width) / scale);
+    let width = f64::from(width).min(screen).max(LEAST.width);
+    window.set_min_inner_size(Some(LogicalSize::new(width, LEAST.height)));
+    let size = window.inner_size().to_logical::<f64>(scale);
+    if size.width >= width {
+        return;
+    }
+    window.set_inner_size(LogicalSize::new(width, size.height));
+    // Keep the right edge on the screen.
+    if let (Some(monitor), Ok(at)) = (monitor, window.outer_position()) {
+        let right = monitor.position().x + monitor.size().width as i32;
+        let x =
+            at.x.min(right - (width * scale) as i32)
+                .max(monitor.position().x);
+        if x < at.x {
+            window.set_outer_position(PhysicalPosition::new(x, at.y));
+        }
+    }
 }

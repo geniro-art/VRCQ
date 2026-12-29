@@ -113,12 +113,16 @@ function Test-VrcqAvatarPage {
     [void](Wait-VrcqElement 'Sync typing')
     [void](Wait-VrcqElement 'Send draft' -Button)
     # The input columns start folded.
-    $inputs = Wait-VrcqElement 'Axes, eyes & trackers' -Button
+    $inputs = Wait-VrcqElement 'Axes & eyes' -Button
     $inputs.GetCurrentPattern([Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
-    foreach ($name in @('Axes', 'Eyes', 'Trackers')) {
+    foreach ($name in @('Axes', 'Eyes')) {
         [void](Wait-VrcqElement ($name + ' ' + [char]0xb7 + ' Compass controls') -Button)
     }
     $inputs.GetCurrentPattern([Windows.Automation.ExpandCollapsePattern]::Pattern).Collapse()
+    (Wait-VrcqElement 'VR' -Button).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+    foreach ($name in @('Hands', 'Trackers')) {
+        [void](Wait-VrcqElement ($name + ' ' + [char]0xb7 + ' Compass controls') -Button)
+    }
     [void](Wait-VrcqElement 'Parameters')
     (Wait-VrcqElement 'Gimmicks' -Button).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
 }

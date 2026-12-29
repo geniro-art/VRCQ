@@ -1,4 +1,4 @@
-**Settings** has three parts. Your account link is on the **Connect** page at the bottom left, and launch profiles are under the name next to the VRC icon below it.
+**Settings** has three parts. Your account link is in **Connect** at the bottom left, and launch profiles are under the name next to the VRC icon below it.
 
 ## General
 

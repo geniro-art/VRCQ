@@ -49,6 +49,6 @@ async function checkUpdate(apply=false){
     updateInfo=undefined
   }finally{
     updateProgress=''
-    if(tab==='general')render(true)
+    if(isShown('general'))render(true)
   }
 }

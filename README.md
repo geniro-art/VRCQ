@@ -21,11 +21,11 @@ Run the installer and open VRCQ from Start. In VRChat, turn on **Options → OSC
 ## Screenshots
 
 <p align="center">
-<img src="docs/themes/dark/images/ui/avatar.webp" width="400" alt="Avatar controls">
+<img src="docs/themes/dark/images/ui/avatar.webp" width="400" alt="Communication">
 <img src="docs/themes/dark/images/ui/camera.webp" width="400" alt="Camera">
 </p>
 
-- **Avatar controls**: Move, use your hands, change height and send chat messages.
+- **Communication**: Use the microphone, menus and AFK, and send chat messages.
 - **Camera**: Shoot and adjust the VRChat camera from your desktop.
 
 <p align="center">
@@ -49,7 +49,9 @@ Run the installer and open VRCQ from Start. In VRChat, turn on **Options → OSC
 | Page | What it does |
 | --- | --- |
 | Gimmicks | Use the gimmicks of any avatar that ships a VRCQ manifest |
-| Controls | Control movement, hands, height, chat and trackers |
+| Communication | Microphone, menus, AFK, Safe Mode and chat |
+| VR | Use your hands and trackers in VR mode |
+| Pose | Pose the avatar, walk, and set its height and eyes |
 | Wardrobe \* | Change into your own or favorite avatars |
 | Expression | Use the Expression Menu from your desktop. Requires an avatar built with [VRCQ for Unity](https://geniro-art.github.io/vrcq-for-unity/) |
 | Parameters | View and change the avatar's OSC parameters |

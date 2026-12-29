@@ -106,7 +106,7 @@ async function uninstall(button:HTMLButtonElement){
  }
 }
 function paintSettings(){
- $('#content').querySelectorAll<HTMLButtonElement>('[role=switch]').forEach(button=>{
+ document.querySelectorAll<HTMLButtonElement>(':is(#pages,#linkPanel) [role=switch]').forEach(button=>{
    const key=button.dataset.action
    if(key==='streamOutput'){
      button.disabled=state.paused||shooting()

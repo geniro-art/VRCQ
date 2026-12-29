@@ -11,8 +11,6 @@ function manualLibrary(){
 }
 const field=(id:string,label:string,v='')=>`<label>${label}<input id="${id}" required maxlength="100" value="${esc(v)}"></label>`
 function create(name=''){
- // A profile can only declare these. Other keys are local overrides.
- const keys=['',...mouseKeys,'Space','Alt','Q','E','T','H','J','Digit1','Digit2','Digit3',...functionKeys(12)]
  const val=state.params[name]
  const kind=typeof val==='number'?(state.floats.includes(name)?'float':'int'):'toggle'
  const kinds=[['hold',t('押している間','Hold')],['toggle',t('切り替え','Toggle')],['float',t('小数','Float')],['int',t('整数','Int')]]
@@ -21,7 +19,7 @@ function create(name=''){
  ${field('parameter',t('アバターのパラメーター名','Avatar parameter name'),name)}
  ${field('label',t('表示名','Display name'),name.split('/').at(-1))}
  <label>${t('操作','Control')}<select id="kind">${kinds.map(([k,l])=>choice(k,l,kind)).join('')}</select></label>
- <label id="shortcut">${t('ショートカット','Shortcut')}<select id="key">${keys.map(k=>choice(k,k||t('なし','None'), '')).join('')}</select></label>
+ <div id="shortcut">${t('ショートカット','Shortcut')}${keyField('key','',t('ショートカット','Shortcut'),{mode:'single'})}</div>
  <div class="line" id="limits"><label class="grow">Min<input id="min" type="number" step="any" value="0"></label><label class="grow">Max<input id="max" type="number" step="any" value="1"></label></div>
  <label>${t('対象','Match')}<select id="match">
  ${state.avatar?choice('avatar',t('このアバターだけ','Only this avatar'),'avatar'):''}
@@ -30,6 +28,18 @@ function create(name=''){
  <div class="between">${btn('cancel',t('キャンセル','Cancel'),'ghost')}<button class="primary">${t('登録','Save control')}</button></div>${issueLine}`,{setup:setupControl,submit:()=>saveControl(avatar)})
 }
 function setupControl(){
+ // Offer the names the avatar reports, and fill in the rest from the one chosen.
+ const name=input('parameter')
+ name.insertAdjacentHTML('afterend',`<datalist id="parameterNames">${Object.keys(state.params).filter(key=>!key.startsWith('VRCQ/Pose/')).map(key=>`<option value="${esc(key)}">`).join('')}</datalist>`)
+ name.setAttribute('list','parameterNames')
+ let suggested=input('label').value
+ name.addEventListener('input',()=>{
+   const value=state.params[name.value]
+   if(value===undefined)return
+   if(input('label').value===suggested)input('label').value=suggested=name.value.split('/').at(-1)!.slice(0,64)
+   select('kind').value=typeof value==='number'?(state.floats.includes(name.value)?'float':'int'):'toggle'
+   updateKind()
+ })
  input('label').maxLength=64
  input('parameter').maxLength=240
  const updateKind=()=>{
@@ -49,7 +59,7 @@ async function saveControl(avatar:string){
  const m:{name?:string;version:number;controls:Partial<PanelControl>[];avatar?:string;requires?:string[]}={name:c.label,version:1,controls:[c]}
  if(data('match')==='avatar')m.avatar=avatar
  if(data('match')==='params')m.requires=[p]
- if(await commitDialog(()=>rpc('import',{value:m})))go('advanced')
+ if(await commitDialog(()=>rpc('import',{value:m})))toast(t('専用ギミックに登録しました。','Saved to Gimmicks.'))
 }
 input('file').onchange=async()=>{
  const file=input('file').files?.[0]

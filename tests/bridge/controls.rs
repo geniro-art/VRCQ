@@ -38,6 +38,47 @@ fn short_voice_and_posture_taps_are_visible_across_frames() {
 }
 
 #[test]
+fn running_stays_on_without_focus_until_switched_off_or_paused() {
+    let mut r = Rig::new();
+    let run = |on: bool| json!({"op":"button","name":"Run","value":on});
+    r.ok(run(true));
+    r.expect("/input/Run", &[Int(1)]);
+    r.ok(json!({"op":"button","name":"MoveForward","value":true}));
+    r.expect("/input/MoveForward", &[Int(1)]);
+    r.ok(json!({"op":"blur"}));
+    r.expect("/input/MoveForward", &[Int(0)]);
+    assert_eq!(r.state()["held"], json!(["/input/Run"]));
+    // A hidden panel stops polling.
+    std::thread::sleep(Duration::from_millis(1600));
+    r.rt.tick();
+    assert_eq!(r.state()["held"], json!(["/input/Run"]));
+    r.ok(run(false));
+    r.expect("/input/Run", &[Int(0)]);
+    r.ok(run(true));
+    r.expect("/input/Run", &[Int(1)]);
+    r.ok(json!({"op":"pause","value":true}));
+    r.expect("/input/Run", &[Int(0)]);
+    assert_eq!(r.state()["held"], json!([]));
+}
+
+#[test]
+fn grabbing_stays_on_and_switching_it_off_drops_the_item() {
+    let mut r = Rig::new();
+    let grab = |on: bool| json!({"op":"button","name":"GrabLeft","value":on});
+    r.ok(grab(true));
+    r.expect("/input/GrabLeft", &[Int(1)]);
+    r.ok(json!({"op":"blur"}));
+    assert_eq!(r.state()["held"], json!(["/input/GrabLeft"]));
+    r.ok(grab(false));
+    r.expect("/input/GrabLeft", &[Int(0)]);
+    r.expect("/input/DropLeft", &[Int(1)]);
+    std::thread::sleep(Duration::from_millis(120));
+    r.rt.tick();
+    r.expect("/input/DropLeft", &[Int(0)]);
+    assert_eq!(r.state()["held"], json!([]));
+}
+
+#[test]
 fn focus_key_is_independent_configurable_and_does_not_fire_the_avatar_binding() {
     let mut r = Rig::new();
     assert_eq!(r.state()["config"]["focusKey"], "Ctrl+Shift+Q");
@@ -245,6 +286,23 @@ fn tracker_and_chat_types_and_monitor_redaction() {
 }
 
 #[test]
+fn manifest_key_names_and_raw_codes_agree() {
+    let keys: Vec<_> = include_str!("../../src/model/virtual-keys.txt")
+        .split_ascii_whitespace()
+        .collect();
+    assert_eq!(keys.len(), 256);
+    for code in 1..=254u16 {
+        assert_eq!(key_code(keys[usize::from(code)]), Some(code));
+        assert_eq!(key_code(&format!("VK_{code:02X}")), Some(code));
+    }
+    for key in [
+        "-", "VK_00", "VK_FF", "VK_+1", "VK_100", "VK_e2", "F25", "Digit10",
+    ] {
+        assert_eq!(key_code(key), None);
+    }
+}
+
+#[test]
 fn keyboard_holds_release_on_focus_loss() {
     for (key, code) in [
         ("Q", b'Q'),
@@ -252,6 +310,12 @@ fn keyboard_holds_release_on_focus_loss() {
         ("Digit1", b'1'),
         ("Digit2", b'2'),
         ("Digit3", b'3'),
+        ("Digit4", b'4'),
+        ("V", b'V'),
+        ("Numpad0", 0x60),
+        ("F24", 0x87),
+        ("ControlRight", 0xA3),
+        ("VK_E2", 0xE2),
         ("Alt", 0x12),
     ] {
         let mut r = Rig::new();
@@ -276,11 +340,16 @@ fn keyboard_holds_release_on_focus_loss() {
 fn switching_eye_modes_restores_only_the_selected_gaze_and_keeps_blinking() {
     let mut r = Rig::new();
     let both = "/tracking/eye/CenterPitchYawDist";
-    let each = "/tracking/eye/LeftRightPitchYaw";
+    let each = FACE;
     let lids = "/tracking/eye/EyesClosedAmount";
     let combined = [Float(-11.), Float(20.), Float(1.5)];
-    let separate = [Float(5.), Float(10.), Float(-4.), Float(-15.)];
-    let neutral = [Float(0.), Float(0.), Float(0.), Float(0.)];
+    // 5° down and 10° right for the left eye, 4° up and 15° left for the right.
+    let mut keys = vec![0; 102];
+    for (key, value) in [(1, 85), (2, 23), (5, 57), (7, 28), (8, 64), (9, 255)] {
+        keys[key] = value;
+    }
+    let separate = [Blob(keys)];
+    let neutral = [Blob(vec![0; 102])];
     let mode = |each| json!({"op":"gazeMode","value":each});
     r.ok(mode(true));
     assert_eq!(r.state()["gaze"], false);
@@ -293,27 +362,38 @@ fn switching_eye_modes_restores_only_the_selected_gaze_and_keeps_blinking() {
     r.expect(both, &combined);
     r.ok(mode(true));
     r.expect(each, &neutral);
-    r.ok(json!({"op":"direct","name":each,"value":[5,10,-4,-15]}));
+    r.ok(json!({"op":"direct","name":each,"value":[5,10,-4,-15,1,0.25]}));
     r.expect(each, &separate);
     for (individual, path, args) in [(false, both, &combined[..]), (true, each, &separate[..])] {
         r.ok(mode(individual));
+        if !individual {
+            // Leaving separate eyes opens a winking eye first.
+            r.expect(each, &neutral);
+        }
         r.expect(path, args);
         std::thread::sleep(Duration::from_millis(110));
         r.rt.engine.tick();
         r.expect(path, args);
-        r.expect(lids, &[Float(0.25)]);
+        // The shared eyelids don't fight the separate ones.
+        if !individual {
+            r.expect(lids, &[Float(0.25)]);
+        }
     }
     r.ok(json!({"op":"gazeReset"}));
     r.expect(each, &neutral);
     r.expect(lids, &[Float(0.)]);
     r.ok(mode(false));
     assert_eq!(r.state()["gaze"], false);
-    r.ok(json!({"op":"direct","name":each,"value":[5,10,-4,-15]}));
+    r.ok(json!({"op":"direct","name":each,"value":[5,10,-4,-15,1,0.25]}));
     r.expect(each, &separate);
     r.ok(mode(false));
+    r.expect(each, &neutral);
     r.expect(both, &[Float(0.), Float(0.), Float(1.)]);
     r.ok(mode(true));
     r.expect(each, &separate);
+    for value in [json!([0, 0, 0, 0, 2, 0]), json!([0, 0, 0, 0])] {
+        r.rejected(json!({"op":"direct","name":each,"value":value}));
+    }
 }
 
 #[test]

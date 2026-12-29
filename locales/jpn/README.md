@@ -21,11 +21,11 @@ VRChat Inc. とは無関係な非公式ツールです。
 ## スクリーンショット
 
 <p align="center">
-<img src="https://raw.githubusercontent.com/geniro-art/VRCQ/main/docs/themes/dark/images/ui-ja/avatar.webp" width="400" alt="操作">
+<img src="https://raw.githubusercontent.com/geniro-art/VRCQ/main/docs/themes/dark/images/ui-ja/avatar.webp" width="400" alt="コミュニケーション">
 <img src="https://raw.githubusercontent.com/geniro-art/VRCQ/main/docs/themes/dark/images/ui-ja/camera.webp" width="400" alt="カメラ">
 </p>
 
-- **操作**：移動、手の操作、身長の変更、チャットの送信ができます。
+- **コミュニケーション**：マイク、メニュー、AFK の操作と、チャットの送信ができます。
 - **カメラ**：VRChat のカメラをデスクトップから操作して撮影できます。
 
 <p align="center">
@@ -49,7 +49,9 @@ VRChat Inc. とは無関係な非公式ツールです。
 | ページ | 内容 |
 | --- | --- |
 | 専用ギミック | `vrcq.json` を持つアバターの専用 OSC ギミックを操作 |
-| 操作 | 移動、手、身長、チャット、トラッカーを操作 |
+| コミュニケーション | マイク、メニュー、AFK、セーフモード、チャット |
+| VR | VR モードの手とトラッカーを操作 |
+| ポーズ | ポーズの編集、歩行、身長、目線 |
 | 着替え \* | 自分のアバターやお気に入りに着替え |
 | Expression | Expression Menu をデスクトップから操作。[VRCQ for Unity](https://geniro-art.github.io/vrcq-for-unity/) を入れてビルドしたアバターが必要 |
 | パラメータ | アバターの OSC パラメータを表示・変更 |

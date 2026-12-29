@@ -174,5 +174,5 @@ function testSignal(edge:number):PreviewReply{
 }
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden)closePreview()
- else if(isCamera(tab))paintPreview()
+ else if(isShown('camera'))paintPreview()
 })

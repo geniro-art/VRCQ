@@ -25,24 +25,41 @@ pub fn param(s: &str) -> bool {
         && !s.starts_with('/')
         && !s.chars().any(|c| c.is_control() || "*?[]{}#,".contains(c))
 }
+/// The index in the 16 x 16 table is the Windows virtual-key code. Manifests
+/// can also use VK_XX for any key, including OEM codes with no portable name.
 pub fn key_code(key: &str) -> Option<u16> {
-    match key {
-        "MouseLeft" => Some(1),
-        "MouseRight" => Some(2),
-        "MouseMiddle" => Some(4),
-        "Mouse4" => Some(5),
-        "Mouse5" => Some(6),
-        "Alt" => Some(0x12),
-        "Space" => Some(32),
-        "E" | "H" | "J" | "Q" | "T" => Some(u16::from(key.as_bytes()[0])),
-        "Digit1" | "Digit2" | "Digit3" => Some(u16::from(key.as_bytes()[5])),
-        s => s
-            .strip_prefix('F')?
-            .parse::<u16>()
+    static NAMES: std::sync::LazyLock<BTreeMap<&str, u16>> = std::sync::LazyLock::new(|| {
+        include_str!("virtual-keys.txt")
+            .split_ascii_whitespace()
+            .enumerate()
+            .filter(|(_, name)| *name != "-")
+            .map(|(code, name)| (name, code as u16))
+            .collect()
+    });
+    if let Some(hex) = key.strip_prefix("VK_") {
+        if hex.len() != 2 || !hex.bytes().all(|b| matches!(b, b'0'..=b'9' | b'A'..=b'F')) {
+            return None;
+        }
+        return u16::from_str_radix(hex, 16)
             .ok()
-            .filter(|i| (1..=12).contains(i) && s == format!("F{i}"))
-            .map(|i| 111 + i),
+            .filter(|c| (1..=254).contains(c));
     }
+    NAMES.get(key).copied()
+}
+/// A key with optional modifiers, such as `Ctrl+Shift+F`. The modifiers are
+/// bits above the 16-bit key code. Only local settings can hold one.
+pub fn chord(input: &str) -> Option<u32> {
+    let mut rest = input;
+    let mut modifiers = 0;
+    for (bit, name) in ["Ctrl+", "Shift+", "Alt+"].into_iter().enumerate() {
+        if let Some(next) = rest.strip_prefix(name) {
+            rest = next;
+            modifiers |= 1 << (16 + bit);
+        }
+    }
+    let code = key_code(rest)?;
+    let modifier = matches!(code, 0x10..=0x12 | 0xA0..=0xA5);
+    (modifiers == 0 || !modifier).then_some(modifiers | u32::from(code))
 }
 /// Accepted values of a reported parameter. A bool counts as 0 or 1.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -326,8 +343,8 @@ pub struct Binding {
     pub modified: Option<i32>,
 }
 impl Binding {
-    pub fn key_code(&self) -> Option<u16> {
-        shortcut_code(&self.key)
+    pub fn chord(&self) -> Option<u32> {
+        chord(&self.key)
     }
 }
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -359,8 +376,7 @@ impl Bindings {
             || self.keys().any(|b| {
                 b.label.trim().is_empty()
                     || b.label.chars().count() > 64
-                    || key_code(&b.key).is_none()
-                    || !seen.insert(&b.key)
+                    || !key_code(&b.key).is_some_and(|code| seen.insert(code))
                     || !in_range(b.value)
                     || b.modified.is_some_and(|v| !in_range(v))
             })

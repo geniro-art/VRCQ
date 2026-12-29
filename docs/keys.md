@@ -19,12 +19,14 @@ You can always use the buttons in the window, even with keys off.
 
 1. Select **Edit keys** beside **Mouse & key bindings**.
 2. Choose the product at the top right.
-3. Choose a key for each control.
+3. Select the field of a control and press the key or mouse button. Press `Esc` when you are done.
 4. Select **Save**.
 
-You can use left, right and middle click, Mouse 4, Mouse 5, `Space`, `Alt`, `A`–`Z`, `0`–`9` and `F1`–`F12`.
+You can also choose a key from the menu beside the field. Combinations with `Ctrl`, `Shift` and `Alt` work too.
 
-- **Unassigned** removes the key from that control.
+VRCQ records mouse buttons only inside the field. `Esc` itself cannot be recorded. You can use mouse buttons, letters, digits, punctuation, numpad keys, modifiers or F1–F24. Keys without a name use a [virtual-key code](manifest-spec.md).
+
+- **Unassigned** in the menu removes the key from that control.
 - The arrow at the end of a row restores that control's default.
 - **Reset profile** restores every key of the selected product.
 
@@ -36,6 +38,6 @@ If two products share a key, both act at once. Change one of the keys, or switch
 
 `Ctrl` + `Shift` + `Q` brings VRCQ to the front from VRChat. Press it again to go back.
 
-Change it or turn it off under **Settings → General → Switch windows**. Use a combination with `Ctrl` or `Alt`, or one of `F1`–`F11`.
+Change it under **Settings → General → Switch windows**: select the field, press the keys together, then `Esc`. **Unassigned** in the menu turns it off. Use a combination with `Ctrl` or `Alt`, or one of `F1`–`F11`.
 
 If you see **(in use)** beside the key, another app has claimed it. Choose a different one.

@@ -3,7 +3,7 @@ When you upload an avatar again from Unity, Hot reload switches you to the new b
 ## Reload automatically
 
 1. [Link](account.md) your VRChat account.
-2. Turn on **Hot reload** on the **Connect** page.
+2. Turn on **Hot reload** in **Connect** at the bottom left.
 3. Upload from Unity as usual.
 
 When VRCQ sees a new Windows build of the avatar you are wearing, it asks VRChat to reload it. An Android-only update does nothing.

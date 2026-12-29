@@ -33,17 +33,21 @@ Change settings in the window when you can. If you edit the file, close VRCQ fir
 | `input` | `false` | Mouse & key bindings |
 | `focusKey` | `"Ctrl+Shift+Q"` | Switch windows. Empty is off |
 | `keyOverrides` | None | Keys you changed |
+| `poseKeys` | `[]` | Animation keys: `clip`, `key`, `taps`, `times` (missing: repeats until the next press) |
 | `presets` | `true` | Detect compatible avatars |
 | `pauseGimmicksWithCamera` | `true` | Pause gimmicks while the camera is open |
 | `streamOutput` | `true` | Stream output |
 | `cameraPreview` | `{"edge":640,"fps":10}` | Long side and frame rate of the preview |
+| `cameraHandles` | `{"move":100,"aim":100,"lift":100}` | Sensitivity of the camera handles, 10–200% |
+| `poseFigure` | `"doll"` | Figure in the pose editor: `doll` or `sticks` |
+| `poseHidden` | `[]` | What the 3D view of the pose editor hides: `joints`, `eyes`, `held`, `view`, `walk` or `grid` |
 | `hotReload` | `false` | Hot reload |
 | `mcp`, `mcpPort` | `false`, `9231` | MCP |
 | `startupHeadless` | `false` | Start with VRChat without a window |
 | `unityStartupHeadless` | None | Start with Unity without a window |
 | `locale` | `""` | `ja` `en` `ko` `zh` `es` `pt`, or empty for Auto |
 | `appearance` | | `theme`, `palette`, `accent`, `style`, `effects` |
-| `sidebar` | `{"collapsed":false,"width":168}` | The page list. Width is 140–320 |
+| `sidebar` | `{"collapsed":false,"width":168}` | The page list. Width is 140–320. `beside` lists the pages shown side by side, `widths` their widths and those of the pose page's list and controls (`poseList`, `poseInspector`), `folded` the closed branches and panels |
 | `library` | `[]` | Manual registration. `mode` is `auto`, `always` or `off` |
 
 Whether automatic startup is on is stored in Windows, not in this file.

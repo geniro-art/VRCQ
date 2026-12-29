@@ -8,12 +8,16 @@ declare const preview: unknown
 declare const profileDraft: object
 declare function rpc(op:'state',data?:object):Promise<UiState>
 declare function rpc(op:'posePreview',data:{info:true}):Promise<PoseView>
+declare function rpc(op:'poseClip',data:{name:string}):Promise<object>
+declare function rpc(op:'posePlay',data:object):Promise<PoseOutput>
 declare function rpc(op:'direct',data:{name:string;value:number[];generation:number}):Promise<unknown>
 declare function rpc(op:'pause',data:{value:boolean}):Promise<unknown>
 declare function rpc(op:'appearance',data:{key:string;value:string}):Promise<unknown>
 declare function rpc(op:'sidebar',data:{value:object}):Promise<unknown>
 declare function rpc(op:'camera',data:{name:string;args:object}):Promise<unknown>
 declare function poll(): Promise<void>
+declare namespace PoseEditor {function restyle(): void}
+interface Window {frames3d?: number}
 declare function paintQuickActions(): void
 declare function paintHeightReset(): void
 declare function paintPreview(): void

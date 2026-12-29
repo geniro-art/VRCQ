@@ -14,14 +14,14 @@
           tab = restore.tab
           filter = restore.filter
           sessionStorage.removeItem('preview')
-        } else if (['deck','expressions','avatar','pose','parameters','input','chat','updates','reload','camera','capture','lens','timeline','user','friends','worlds','vrchat','general','appearance','advanced'].includes(initial)) {
+        } else if (['deck','expressions','shapeKeys','avatar','vr','pose','parameters','input','chat','updates','reload','camera','capture','lens','timeline','user','friends','worlds','general','appearance','advanced'].includes(initial)) {
           tab = ['capture','lens','timeline'].includes(initial) ? 'camera' : initial
         }
         if (['input','chat'].includes(tab)) tab = 'avatar'
         if (['updates','reload'].includes(tab)) tab = 'general'
         // The initial poll was constructed before the URL or saved page was applied.
         if (request.op === 'state') {
-          body = JSON.stringify({...request, camera:needsCameraState(tab), monitor:tab==='advanced', expressions:tab==='expressions'})
+          body = JSON.stringify({...request, ...stateParts()})
         }
       }
       // Keep presses and releases ordered like the WebView IPC queue.

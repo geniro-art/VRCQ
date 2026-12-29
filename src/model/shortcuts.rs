@@ -22,7 +22,7 @@ impl FocusKey {
         let alt = rest.starts_with("Alt+");
         let key = rest.strip_prefix("Alt+").unwrap_or(rest);
         // Reserve ordinary typing for the game and chat. F12 is reserved by Windows.
-        let code = shortcut_code(key)
+        let code = key_code(key)
             .filter(|key| matches!(key, 32 | 48..=57 | 65..=90 | 112..=122))
             .filter(|&key| ctrl || alt || key >= 112)
             .filter(|&key| !(alt && key == 115))
@@ -33,6 +33,59 @@ impl FocusKey {
             alt,
             code,
         }))
+    }
+}
+
+/// Plays an animation when a key is pressed `taps` times in a row.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct PoseKey {
+    /// `b-wave` is built in, `e-3` an emote, and anything else a saved file.
+    pub clip: String,
+    pub key: String,
+    pub taps: u8,
+    /// How often it plays. At zero it repeats until the key is pressed again.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub times: u8,
+}
+
+fn is_zero(times: &u8) -> bool {
+    *times == 0
+}
+
+impl PoseKey {
+    pub(super) fn check(keys: &[Self]) -> Res<()> {
+        let mut used = HashSet::new();
+        let mut clips = HashSet::new();
+        if keys.len() > 64
+            || keys.iter().any(|k| {
+                k.clip.is_empty()
+                    || k.clip.len() > 300
+                    || !(1..=3).contains(&k.taps)
+                    || k.times > 99
+                    // VRChat does not say how long its own emotes are.
+                    || k.times > 0 && k.clip.starts_with("e-")
+                    || !chord(&k.key).is_some_and(|code| used.insert((code, k.taps)))
+                    || !clips.insert(&k.clip)
+            })
+        {
+            return Err("Invalid animation key".into());
+        }
+        Ok(())
+    }
+}
+
+impl Config {
+    /// Each animation has one key. A key taken from another animation moves
+    /// here, and an empty one only clears.
+    pub(crate) fn bind_pose(&mut self, new: PoseKey) -> Res<()> {
+        let code = chord(&new.key);
+        self.pose_keys
+            .retain(|k| k.clip != new.clip && (chord(&k.key) != code || k.taps != new.taps));
+        if !new.key.is_empty() {
+            self.pose_keys.push(new);
+        }
+        PoseKey::check(&self.pose_keys)
     }
 }
 
@@ -66,16 +119,6 @@ impl Manifest {
             }
         }
         Ok(())
-    }
-}
-
-// Extra letter and number keys can only be selected locally. A downloaded
-// profile still has to pass the original, narrower list of allowed defaults.
-pub(crate) fn shortcut_code(key: &str) -> Option<u16> {
-    match key.as_bytes() {
-        [c @ b'A'..=b'Z'] => Some(u16::from(*c)),
-        [b'D', b'i', b'g', b'i', b't', c @ b'0'..=b'9'] => Some(u16::from(*c)),
-        _ => key_code(key),
     }
 }
 
@@ -146,13 +189,13 @@ impl Config {
             let used: HashSet<_> = rows
                 .iter()
                 .filter(|r| r.changed)
-                .map(|r| r.key.clone())
+                .filter_map(|r| chord(&r.key))
                 .collect();
             for (button, mut row) in std::iter::once(&mut b.modifier)
                 .chain(&mut b.pulses)
                 .zip(rows)
             {
-                if !row.changed && used.contains(&row.key) {
+                if !row.changed && chord(&row.key).is_some_and(|k| used.contains(&k)) {
                     row.key.clear();
                 }
                 button.key.clone_from(&row.key);
@@ -214,7 +257,7 @@ impl Config {
                 } else {
                     edit.as_str().ok_or("Invalid shortcut")?
                 };
-                if !key.is_empty() && shortcut_code(key).is_none() {
+                if !key.is_empty() && chord(key).is_none() {
                     return Err("Unsupported shortcut".into());
                 }
                 if key == row.default {
@@ -224,8 +267,8 @@ impl Config {
                 }
             }
             if row.integer
-                && !key.is_empty()
-                && !used.insert((row.profile, row.avatar, row.parameter, key.to_owned()))
+                && let Some(code) = chord(key)
+                && !used.insert((row.profile, row.avatar, row.parameter, code))
             {
                 return Err("Choose a different key for each integer action".into());
             }

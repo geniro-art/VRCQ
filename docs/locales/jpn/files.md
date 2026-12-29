@@ -33,17 +33,21 @@ VRCQ を終了してから、`settings.json` をコピーします。別の PC �
 | `input` | `false` | マウス・キー操作 |
 | `focusKey` | `"Ctrl+Shift+Q"` | ウィンドウ切替。空ならオフ |
 | `keyOverrides` | なし | 変更したキー |
+| `poseKeys` | `[]` | アニメーションのキー。`clip`、`key`、`taps`、`times`（なければ、次に押すまで繰り返す） |
 | `presets` | `true` | 対応アバターを自動検出 |
 | `pauseGimmicksWithCamera` | `true` | カメラ使用中に専用ギミックを止める |
 | `streamOutput` | `true` | ストリーム出力 |
 | `cameraPreview` | `{"edge":640,"fps":10}` | プレビューの長辺と更新頻度 |
+| `cameraHandles` | `{"move":100,"aim":100,"lift":100}` | カメラのハンドルの感度。10～200% |
+| `poseFigure` | `"doll"` | ポーズ画面の表示。`doll`（人形）か `sticks`（棒） |
+| `poseHidden` | `[]` | ポーズの 3D 画面で隠すもの。`joints`、`eyes`、`held`、`view`、`walk`、`grid` |
 | `hotReload` | `false` | ホットリロード |
 | `mcp`、`mcpPort` | `false`、`9231` | MCP |
 | `startupHeadless` | `false` | VRChat に合わせた起動を UIなし にする |
 | `unityStartupHeadless` | なし | Unity に合わせた起動を UIなし にする |
 | `locale` | `""` | 表示言語。`ja` `en` `ko` `zh` `es` `pt`、空は自動 |
 | `appearance` | | `theme`、`palette`、`accent`、`style`、`effects` |
-| `sidebar` | `{"collapsed":false,"width":168}` | 左の一覧。幅は 140〜320 |
+| `sidebar` | `{"collapsed":false,"width":168}` | 左の一覧。幅は 140〜320。`beside` は横に並べるページ、`widths` は各列と、ポーズ画面のリスト・操作パネル（`poseList`、`poseInspector`）の幅、`folded` は閉じた項目とパネル |
 | `library` | `[]` | 手動登録。`mode` は `auto`、`always`、`off` |
 
 自動起動のオンとオフは、このファイルではなく Windows に登録します。

@@ -121,6 +121,9 @@ impl Engine {
             return false;
         }
         self.record("RX", &m.addr, &m.args);
+        if m.addr == "/usercamera/Pose" {
+            self.viewpoint_reported(&m.args);
+        }
         if m.addr == "/avatar/change" {
             if let Some(Arg::String(id)) = m.args.first() {
                 self.change_avatar(id);
@@ -213,6 +216,7 @@ impl Engine {
             self.release(false);
             self.target = port;
             self.camera_open = false;
+            self.viewpoint = viewpoint::Viewpoint::default();
             self.requested_camera_mode = None;
         }
         self.online = true;
@@ -305,6 +309,7 @@ impl Engine {
         self.stop_pose();
         self.online = false;
         self.camera_open = false;
+        self.viewpoint = viewpoint::Viewpoint::default();
         self.requested_camera_mode = None;
         self.last_rx = None;
         self.change_avatar("");

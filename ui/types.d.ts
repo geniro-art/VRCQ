@@ -47,19 +47,23 @@ interface LaunchProfile {
   name: string
   desktop: boolean
 }
+type PoseFigure='doll'|'sticks'
 interface Preferences {
   locale: Locale | ''
   focusKey: string
   input: boolean
   osc: boolean
   activeProfile: number
-  panels: string[]
   launchProfiles: LaunchProfile[]
   streamOutput: boolean
   pauseGimmicksWithCamera: boolean
   cameraPreview: {edge:number;fps:number}
+  cameraHandles: {move:number;aim:number;lift:number}
   statusPresets: {status:string;message:string}[]
-  sidebar: {collapsed:boolean;width:number;folded:string[]}
+  poseFigure: PoseFigure
+  poseHidden: string[]
+  poseKeys: {clip:string;key:string;taps:number;times?:number}[]
+  sidebar: {collapsed:boolean;width:number;folded:string[];beside:string[];widths:Record<string,number>}
   mcp: boolean
   hotReload: boolean
   appearance: Appearance
@@ -107,6 +111,13 @@ interface ExpressionItem {
   icon:number|null
   labels:string[]
   axes:{axis:number;min:number;integer:boolean;enabled:boolean;value:number|null;initial:number|null}[]
+}
+interface ShapeKey {
+  label:string
+  global:boolean
+  enabled:boolean
+  initial:number
+  value:number|null
 }
 interface ExpressionMenu {
   revision:number
@@ -201,6 +212,7 @@ interface UiState {
   floats: string[]
   hasExpressions: boolean
   expressionMenu?: ExpressionMenu
+  shapeKeys?: {mesh:string;keys:ShapeKey[]}[]
   axes: string[]
   buttons: string[]
   trackers: string[]
@@ -208,6 +220,8 @@ interface UiState {
   eyeHeight: {metres:number|null; min:number|null; max:number|null; adjustable:boolean; defaultMetres:number|null}
   disabledProfiles: string[]
   cameraOpen: boolean
+  /** Camera X, Y, Z, pitch, yaw and roll. Null until VRChat reports them. */
+  viewpoint: [number,number,number,number,number,number]|null
   gimmicksPausedByCamera: boolean
   micMuted: boolean|null
   afk: boolean|null
@@ -255,8 +269,18 @@ interface PoseOutput {
   rigRevision:number
   mode:PoseMode|null
   session:number|null
+  clip:string|null
+  position:number|null
   remote:boolean
   trackers:boolean
   avatar:boolean
+  shared:boolean
   emote:boolean
+  shift:[number,number,number]
+  maxShift:number
+  /** What the avatar was built to receive: body, head, arms, legs, toes, fingers. */
+  parts:string[]
+  /** Whether others see every finger joint, and not only the curl. */
+  joints:boolean
+  view:boolean
 }

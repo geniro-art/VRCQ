@@ -33,8 +33,9 @@ Height in **Quick Actions** follows the world's rules.
 
 With some preparation, VRCQ can also move ShapeKeys that are not in your menu. This is handy for small expression changes and photos.
 
-1. In Unity, open **Geniro → VRCQ → Runtime ShapeKey**.
-2. Choose the keys. Only you see **Local** keys. Others also see **Global** ones.
+1. In Unity, open **Geniro → VRCQ**.
+2. Choose the keys under **Runtime ShapeKey**. Only you see **Local** keys. Others also see **Global** ones.
 3. Build the avatar again.
+4. In VRCQ, open **Avatar → ShapeKey**. To keep **Expression** open too, tick the box beside **ShapeKey** while viewing **Expression**.
 
-Each mesh gets a folder with sliders from 0 to 100%. Narrow a long list with **Find a ShapeKey**. **Reset to default** returns to the value at build time.
+The page groups sliders by **Local** and **Global**, then by mesh. Drag a slider from 0 to 100%. **Find a ShapeKey** searches both mesh names and key names. **Restore default** returns a key to its value at build time.

@@ -44,7 +44,7 @@ VRCQ is connected when OSCQuery responds or an OSC message arrived within the la
 | Eye height | `/avatar/eyeheight` |
 | Buttons and axes | `/input/…` |
 | Chat | `/chatbox/input`, `/chatbox/typing` |
-| Eyes, trackers | `/tracking/eye/…`, `/tracking/trackers/…` |
+| Eyes, trackers | `/tracking/eye/…`, `/tracking/face/v1`, `/tracking/trackers/…` |
 | Camera | `/usercamera/…` |
 | Dolly | `/dolly/…` |
 

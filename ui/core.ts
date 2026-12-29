@@ -46,7 +46,7 @@ async function send(op:string,data:object={},message=''){
 // Keep the last snapshot intact so a rejected change can be undone without
 // reverting other controls. Clicks always use the currently displayed value.
 type EditGroup = 'config' | 'camera' | 'params' | 'eyeHeight' | 'startupModes' | 'appearance' | 'profiles'
-type EditValue = Scalar | StartupMode | LookChoice | Preferences['sidebar'] | Preferences['statusPresets'] | Preferences['panels']
+type EditValue = Scalar | Preferences['cameraHandles'] | PoseFigure | StartupMode | LookChoice | Preferences['sidebar'] | Preferences['statusPresets'] | string[]
 interface Edit {
   group: EditGroup
   key: string

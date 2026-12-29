@@ -26,6 +26,6 @@ Choose **Default**, **Sharp** or **Round** corners.
 
 ## Effects
 
-Choose how the background looks: None, Liquid Glass, Glass, Mica, Transparent, Wave or CRT.
+Choose how the background looks: None, Liquid Glass, Glass, Mica, Transparent, Wave or CRT. The cards, buttons, fields, scrollbars and tooltips take on the same light and the colors of your theme.
 
 Liquid Glass, Glass, Mica and Transparent use Windows to show what is behind the window. Depending on your Windows version and its transparency setting, they may look solid. If VRCQ feels slow, choose **None**.

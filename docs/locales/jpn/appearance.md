@@ -26,6 +26,6 @@ VRCQ、Neon、Classic、Catppuccin、Everforest、Gruvbox、Kanagawa、Rosé Pin
 
 ## 効果
 
-背景の見せ方です。なし、Liquid Glass、Glass、Mica、透明、Wave、CRT から選べます。
+背景の見せ方です。なし、Liquid Glass、Glass、Mica、透明、Wave、CRT から選べます。カード、ボタン、入力欄、スクロールバー、説明の吹き出しにも、同じ質感とテーマの色が付きます。
 
 Liquid Glass、Glass、Mica、透明は、Windows の機能を使ってウィンドウの後ろを透かします。Windows のバージョンや、「透明効果」の設定によっては透けません。動きが重いと感じたら **なし** にしてください。

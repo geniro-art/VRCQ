@@ -265,7 +265,7 @@ pub fn run() -> Res<()> {
         .with_decorations(false)
         .with_visible(false)
         .with_window_icon(icon())
-        .with_min_inner_size(LogicalSize::new(568., 480. + TITLEBAR_HEIGHT))
+        .with_min_inner_size(window::LEAST)
         .with_inner_size(LogicalSize::new(1008., 580. + TITLEBAR_HEIGHT))
         .build(&event_loop)
         .map_err(|e| e.to_string())?;
@@ -316,6 +316,7 @@ pub fn run() -> Res<()> {
         // This window was explicitly requested by a second, manual launch.
         window.set_focus();
     }
+    let mut least = None;
     let mut last_check = Instant::now();
     let mut last_game = Instant::now();
     event_loop.run(move |event, _, flow| {
@@ -342,7 +343,7 @@ pub fn run() -> Res<()> {
                 let _ = web.evaluate_script(&script);
             }
             Event::UserEvent(UiEvent::Window(id, action)) => {
-                let result = match window::action(&window, &action, flow) {
+                let result = match window::action(&window, &action, &mut least, flow) {
                     Ok(()) => json!({"data":null}),
                     Err(e) => json!({"error":e}),
                 };
@@ -386,6 +387,7 @@ pub fn run() -> Res<()> {
             Event::MainEventsCleared if last_check.elapsed() >= UI_POLL => {
                 last_check = Instant::now();
                 switch.borrow_mut().maintain();
+                window::settle_least(&window, &mut least);
                 if startup::wait_for_show(0) {
                     window.set_minimized(false);
                     window.set_focus()

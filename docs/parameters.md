@@ -12,11 +12,11 @@ The label beside a name is its type: `Bool` is on or off, `Int` is a whole numbe
 
 Turn a value into a button under [Gimmicks](gimmicks.md).
 
-1. Select **Add** beside the value. The **New control** dialog opens.
+1. Select **Add** to the right of the search field and choose the parameter. If your search leaves only one, it is filled in for you.
 2. Enter a **Display name**.
 3. Choose the type under **Control**.
 4. Choose a **Shortcut** if you want one.
-5. Choose a **Match** and select **Save control**.
+5. Choose a **Match** and select **Save control**. It appears under Gimmicks.
 
 | Control | Suits |
 | --- | --- |

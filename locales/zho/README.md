@@ -21,11 +21,11 @@
 ## 截图
 
 <p align="center">
-<img src="https://raw.githubusercontent.com/geniro-art/VRCQ/main/docs/themes/dark/images/ui/avatar.webp" width="400" alt="操作">
+<img src="https://raw.githubusercontent.com/geniro-art/VRCQ/main/docs/themes/dark/images/ui/avatar.webp" width="400" alt="交流">
 <img src="https://raw.githubusercontent.com/geniro-art/VRCQ/main/docs/themes/dark/images/ui/camera.webp" width="400" alt="相机">
 </p>
 
-- **操作**：可以移动、操作双手、调整身高和发送聊天消息。
+- **交流**：可以使用麦克风、菜单和 AFK，并发送聊天消息。
 - **相机**：在桌面上操作 VRChat 相机并拍摄。
 
 <p align="center">
@@ -49,7 +49,9 @@
 | 页面 | 内容 |
 | --- | --- |
 | 专用机关 | 操作带有 VRCQ 清单的虚拟形象的机关 |
-| 操作 | 操作移动、双手、身高、聊天和追踪器 |
+| 交流 | 麦克风、菜单、AFK、安全模式和聊天 |
+| VR | 在 VR 模式下操作双手和追踪器 |
+| 姿势 | 编辑姿势、行走、身高和视线 |
 | 换装 \* | 换成自己的或收藏的虚拟形象 |
 | Expression | 在桌面上使用 Expression Menu。需要用 [VRCQ for Unity](https://geniro-art.github.io/vrcq-for-unity/) 构建的虚拟形象 |
 | 参数 | 查看和更改虚拟形象的 OSC 参数 |

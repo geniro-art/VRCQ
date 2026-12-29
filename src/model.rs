@@ -10,8 +10,7 @@ mod shortcuts;
 pub use appearance::*;
 pub use catalog::*;
 pub use manifest::*;
-pub(crate) use shortcuts::shortcut_code;
-pub use shortcuts::{DefaultBinding, FocusKey};
+pub use shortcuts::{DefaultBinding, FocusKey, PoseKey};
 pub type Params = BTreeMap<String, Value>;
 pub type Res<T> = Result<T, String>;
 pub const PREFIX: &str = "/avatar/parameters/";
@@ -49,6 +48,34 @@ impl Default for CameraPreview {
     }
 }
 
+/// Percentages of the normal speed of each camera handle.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CameraHandles {
+    #[serde(rename = "move")]
+    pub travel: u8,
+    pub aim: u8,
+    pub lift: u8,
+}
+impl Default for CameraHandles {
+    fn default() -> Self {
+        Self {
+            travel: 100,
+            aim: 100,
+            lift: 100,
+        }
+    }
+}
+
+/// How the pose editor draws the body.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PoseFigure {
+    #[default]
+    Doll,
+    Sticks,
+}
+
 fn missing(from: &[LaunchProfile], other: &[LaunchProfile]) -> Vec<u16> {
     from.iter()
         .map(|p| p.id)
@@ -68,8 +95,52 @@ pub(crate) fn renumbered(before: &[LaunchProfile], after: &[LaunchProfile]) -> O
 pub struct Sidebar {
     pub collapsed: bool,
     pub width: u16,
-    /// Branches the user closed. They stay as left when pages change.
+    /// Branches and panels the user closed. They stay as left when pages change.
     pub folded: Vec<String>,
+    /// Pages shown beside the open one, in the order they were ticked.
+    pub beside: Vec<String>,
+    /// Column widths the user dragged. The others share the space evenly.
+    pub widths: BTreeMap<String, u16>,
+}
+impl Sidebar {
+    /// Two branches of the page list, then the panels of `foldTitle` in ui/sidebar.ts.
+    /// `axes`, `body`, `joint`, `poseList` and `poseInspector` are gone, but saved settings can still name them.
+    const FOLDS: [&str; 14] = [
+        "avatars",
+        "settings",
+        "body",
+        "joint",
+        "axes",
+        "trackers",
+        "hands",
+        "voice",
+        "chat",
+        "emotes",
+        "vrcq",
+        "custom",
+        "poseList",
+        "poseInspector",
+    ];
+    /// Columns inside the pose page. Keep in sync with `PANES` in ui/pose.ts.
+    const PANES: [&str; 2] = ["poseList", "poseInspector"];
+    /// Keep in sync with `navItems` in ui/sidebar.ts.
+    const PAGES: [&str; 15] = [
+        "avatar",
+        "vr",
+        "pose",
+        "wardrobe",
+        "expressions",
+        "shapeKeys",
+        "deck",
+        "parameters",
+        "camera",
+        "user",
+        "friends",
+        "worlds",
+        "general",
+        "appearance",
+        "advanced",
+    ];
 }
 impl Default for Sidebar {
     fn default() -> Self {
@@ -77,6 +148,8 @@ impl Default for Sidebar {
             collapsed: false,
             width: 168,
             folded: vec![],
+            beside: vec![],
+            widths: BTreeMap::new(),
         }
     }
 }
@@ -147,9 +220,23 @@ pub struct Config {
     pub pause_gimmicks_with_camera: bool,
     #[serde(rename = "cameraPreview")]
     pub camera_preview: CameraPreview,
+    #[serde(rename = "cameraHandles")]
+    pub camera_handles: CameraHandles,
+    #[serde(rename = "poseFigure")]
+    pub pose_figure: PoseFigure,
+    /// Parts of the 3D view on the pose page that the user turned off.
+    #[serde(rename = "poseHidden")]
+    pub pose_hidden: Vec<String>,
+    // Older settings kept the height of the 3D view on the pose page.
+    #[serde(rename = "poseSplit", skip_serializing)]
+    _legacy_pose_split: serde::de::IgnoredAny,
+    /// Keys that play an animation in the game.
+    #[serde(rename = "poseKeys")]
+    pub pose_keys: Vec<PoseKey>,
     pub sidebar: Sidebar,
-    /// Pages a wide window shows beside the open one, in order.
-    pub panels: Vec<String>,
+    // Older settings chose pages to show beside the open one.
+    #[serde(rename = "panels", skip_serializing)]
+    _legacy_panels: serde::de::IgnoredAny,
     #[serde(rename = "statusPresets")]
     pub status_presets: Vec<StatusPreset>,
     #[serde(rename = "hotReload")]
@@ -194,8 +281,13 @@ impl Default for Config {
             stream_output: true,
             pause_gimmicks_with_camera: true,
             camera_preview: CameraPreview::default(),
+            camera_handles: CameraHandles::default(),
+            pose_figure: PoseFigure::default(),
+            pose_hidden: vec![],
+            _legacy_pose_split: serde::de::IgnoredAny,
+            pose_keys: vec![],
             sidebar: Sidebar::default(),
-            panels: Self::PANELS.map(String::from).to_vec(),
+            _legacy_panels: serde::de::IgnoredAny,
             status_presets: vec![],
             hot_reload: false,
             mcp: false,
@@ -230,15 +322,8 @@ pub struct Active {
     pub sidestep: Option<Sidestep>,
 }
 impl Config {
-    /// Keep in sync with `sidePages` in ui/app.ts.
-    const PANELS: [&str; 6] = [
-        "deck",
-        "friends",
-        "wardrobe",
-        "worlds",
-        "parameters",
-        "user",
-    ];
+    /// Keep in sync with `overlays` in ui/pose.ts.
+    const POSE_OVERLAYS: [&str; 6] = ["joints", "eyes", "held", "view", "walk", "grid"];
     /// Keep in sync with `Locale` in ui/types.d.ts.
     pub const LANGUAGES: [&str; 6] = ["ja", "en", "ko", "zh", "es", "pt"];
 
@@ -278,11 +363,15 @@ impl Config {
         if let Some(first) = s.legacy_targets.take().and_then(|ids| ids.first().copied()) {
             s.active_profile = first;
         }
+        // The connection was a page before it became a panel.
+        s.sidebar.beside.retain(|page| page != "vrchat");
+        s.sidebar.widths.remove("vrchat");
         s.check()?;
         Ok(s)
     }
     fn check(&self) -> Res<()> {
         FocusKey::parse(&self.focus_key)?;
+        PoseKey::check(&self.pose_keys)?;
         let mut ids = HashSet::new();
         if self.launch_profiles.is_empty()
             || self.launch_profiles.len() > 32
@@ -298,14 +387,6 @@ impl Config {
         if !ids.contains(&self.active_profile) {
             return Err("Unknown VRChat profile".into());
         }
-        let mut panels = HashSet::new();
-        if self
-            .panels
-            .iter()
-            .any(|name| !Self::PANELS.contains(&name.as_str()) || !panels.insert(name))
-        {
-            return Err("Unknown or duplicate panel".into());
-        }
         if self.port != 0
             && self.launch_profiles.iter().any(|p| {
                 let (tx, rx) = LaunchProfile::ports(p.id);
@@ -319,15 +400,35 @@ impl Config {
         {
             return Err("Unsupported preview size or frame rate".into());
         }
+        let CameraHandles { travel, aim, lift } = self.camera_handles;
+        if ![travel, aim, lift].iter().all(|v| (10..=200).contains(v)) {
+            return Err("Use a camera sensitivity of 10–200%".into());
+        }
+        let mut beside = HashSet::new();
         if !(140..=320).contains(&self.sidebar.width)
-            || self.sidebar.folded.len() > 2
+            || self
+                .sidebar
+                .beside
+                .iter()
+                .any(|page| !Sidebar::PAGES.contains(&page.as_str()) || !beside.insert(page))
+            || self.sidebar.widths.iter().any(|(page, width)| {
+                !(Sidebar::PAGES.iter().chain(&Sidebar::PANES)).any(|name| name == page)
+                    || !(40..=8000).contains(width)
+            })
+            || self.sidebar.folded.len() > Sidebar::FOLDS.len()
             || self
                 .sidebar
                 .folded
                 .iter()
-                .any(|name| !matches!(name.as_str(), "avatars" | "settings"))
+                .any(|name| !Sidebar::FOLDS.contains(&name.as_str()))
         {
             return Err("Unsupported sidebar layout".into());
+        }
+        let mut hidden = HashSet::new();
+        if (self.pose_hidden.iter())
+            .any(|name| !Self::POSE_OVERLAYS.contains(&name.as_str()) || !hidden.insert(name))
+        {
+            return Err("Unknown part of the pose view".into());
         }
         if self.status_presets.len() > 24
             || self.status_presets.iter().any(|preset| {
@@ -347,7 +448,7 @@ impl Config {
         if self
             .key_overrides
             .iter()
-            .any(|(id, key)| id.is_empty() || (!key.is_empty() && shortcut_code(key).is_none()))
+            .any(|(id, key)| id.is_empty() || (!key.is_empty() && chord(key).is_none()))
         {
             return Err("Invalid local shortcut".into());
         }
@@ -370,13 +471,14 @@ impl Config {
     }
     /// Everything a profile keeps for itself. The rest exists once per window:
     /// language, sidebar, ports, MCP, the window shortcut and automatic startup.
-    const OWN: [&str; 11] = [
+    const OWN: [&str; 12] = [
         "library",
         "keyOverrides",
+        "poseKeys",
         "streamOutput",
         "pauseGimmicksWithCamera",
         "cameraPreview",
-        "panels",
+        "cameraHandles",
         "statusPresets",
         "hotReload",
         "input",

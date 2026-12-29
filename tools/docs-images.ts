@@ -34,16 +34,23 @@ function account(ja:boolean):CloudState{
 }
 
 const shots:[name:string,tab:string,size?:[number,number],prepare?:(page:Page)=>Promise<unknown>][]=[
- ['deck','deck'],['avatar','avatar'],['expressions','expressions',,async page=>{
+ ['deck','deck'],['avatar','avatar'],['vr','vr'],
+ // A selected hand shows its finger joints.
+ ['pose','pose',[1300,860],async page=>{
+   await page.locator('#poseFields input').first().waitFor()
+   await page.click('#poseJoint')
+   await page.click('[data-pick=rightHand]')
+   await page.locator('[data-digit]').first().waitFor()
+ }],
+ ['expressions','expressions',,async page=>{
    if(await page.locator('.menu-tools').count()<2)await page.locator('.menu-tools button').first().click()
    await page.locator('.menu-tools').nth(1).waitFor()
  }],
  ['camera','camera',[1008,700]],['parameters','parameters'],
  ['wardrobe','wardrobe'],['friends','friends'],['worlds','worlds'],
  ['world-open','worlds',,page=>page.locator('#worlds .tile').first().click()],
- ['vrchat','vrchat'],['general','general',[1008,780]],['appearance','appearance',[1008,780]],['advanced','advanced',[1008,780]],
- ['keys','general',,page=>page.locator('[data-action="shortcuts"]').click()],
- ['wide','avatar',[1900,720]]
+ ['vrchat','user',,page=>page.locator('[data-action="go:vrchat"]').first().click()],['general','general',[1008,780]],['appearance','appearance',[1008,780]],['advanced','advanced',[1008,780]],
+ ['keys','general',,page=>page.locator('[data-action="shortcuts"]').click()]
 ]
 
 async function capture(browser:Browser,url:string,ja:boolean,theme:'light'|'dark'){

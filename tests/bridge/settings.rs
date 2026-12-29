@@ -141,19 +141,17 @@ fn each_profile_keeps_its_own_settings() {
 }
 
 #[test]
-fn several_old_destinations_become_one_and_panels_persist() {
+fn several_old_destinations_become_one_and_old_panels_are_dropped() {
     let root = Dir::new();
-    let old = json!({"launchProfiles":[{"id":0},{"id":3}],"oscTargets":[3,0]});
+    let old =
+        json!({"launchProfiles":[{"id":0},{"id":3}],"oscTargets":[3,0],"panels":["worlds","deck"]});
     fs::write(root.0.join("settings.json"), old.to_string()).unwrap();
     assert_eq!(Config::load(&root.0).unwrap().active_profile, 3);
     let mut app = Runtime::new(root.0.clone(), false).unwrap();
-    let mut panels = |v: Value| app.request(&json!({"op":"panels","value":v}))["error"].is_null();
-    assert!(panels(json!(["worlds", "deck"])));
-    assert!(!panels(json!(["deck", "deck"])));
-    assert!(!panels(json!(["camera"])));
-    let saved = Config::load(&root.0).unwrap();
-    assert_eq!(saved.panels, ["worlds", "deck"]);
-    assert_eq!(saved.active_profile, 3);
+    app.request(&json!({"op":"settings","input":true}));
+    let text = fs::read_to_string(root.0.join("settings.json")).unwrap();
+    assert!(!text.contains("panels"));
+    assert_eq!(Config::load(&root.0).unwrap().active_profile, 3);
     // Removing the profile in use disconnects instead of controlling another.
     app.request(&json!({"op":"settings","launchProfiles":[{"id":0}]}));
     let saved = Config::load(&root.0).unwrap();

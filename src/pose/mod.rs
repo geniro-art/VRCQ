@@ -3,6 +3,7 @@
 mod calibration;
 pub(crate) mod clip;
 mod ik;
+pub(crate) mod library;
 mod math;
 pub(crate) mod output;
 
@@ -39,12 +40,28 @@ pub(crate) enum Part {
     LeftLeg,
     LeftKnee,
     LeftFoot,
+    LeftToes,
+    LeftThumb,
+    LeftIndex,
+    LeftMiddle,
+    LeftRing,
+    LeftLittle,
+    LeftSpread,
+    LeftSpreadEnd,
     RightLeg,
     RightKnee,
     RightFoot,
+    RightToes,
+    RightThumb,
+    RightIndex,
+    RightMiddle,
+    RightRing,
+    RightLittle,
+    RightSpread,
+    RightSpreadEnd,
 }
 
-pub(crate) const PARTS: [Part; 24] = [
+pub(crate) const PARTS: [Part; 40] = [
     Offset,
     Hips,
     Spine,
@@ -66,9 +83,25 @@ pub(crate) const PARTS: [Part; 24] = [
     LeftLeg,
     LeftKnee,
     LeftFoot,
+    LeftToes,
+    LeftThumb,
+    LeftIndex,
+    LeftMiddle,
+    LeftRing,
+    LeftLittle,
+    LeftSpread,
+    LeftSpreadEnd,
     RightLeg,
     RightKnee,
     RightFoot,
+    RightToes,
+    RightThumb,
+    RightIndex,
+    RightMiddle,
+    RightRing,
+    RightLittle,
+    RightSpread,
+    RightSpreadEnd,
 ];
 
 #[derive(Clone, Copy)]
@@ -76,6 +109,12 @@ pub(crate) struct Side {
     pub sign: f32,
     pub arm: [Part; 6],
     pub leg: [Part; 3],
+    pub toes: Part,
+    /// Moves each of the three joints of a finger from where the curl puts it,
+    /// in percent of its whole range. Positive bends.
+    pub digits: [Part; 5],
+    /// The same for the spread at the knuckles: thumb, index and middle, then ring and little.
+    pub spreads: [Part; 2],
 }
 
 pub(crate) const SIDES: [Side; 2] = [
@@ -90,6 +129,9 @@ pub(crate) const SIDES: [Side; 2] = [
             LeftGrip,
         ],
         leg: [LeftLeg, LeftKnee, LeftFoot],
+        toes: LeftToes,
+        digits: [LeftThumb, LeftIndex, LeftMiddle, LeftRing, LeftLittle],
+        spreads: [LeftSpread, LeftSpreadEnd],
     },
     Side {
         sign: 1.,
@@ -102,24 +144,35 @@ pub(crate) const SIDES: [Side; 2] = [
             RightGrip,
         ],
         leg: [RightLeg, RightKnee, RightFoot],
+        toes: RightToes,
+        digits: [RightThumb, RightIndex, RightMiddle, RightRing, RightLittle],
+        spreads: [RightSpread, RightSpreadEnd],
     },
 ];
 
 impl Part {
+    /// At least as far as Humanoid's muscles go. Saved poses rely on these, so
+    /// they can only grow.
     fn limits(self) -> (V, V) {
         match self {
             Offset => (V(-100., -100., -100.), V(100., 100., 100.)),
-            Hips => (V(-70., -180., -70.), V(70., 180., 70.)),
+            Hips => (V(-90., -180., -180.), V(90., 180., 180.)),
             Spine | Chest => (V(-40., -40., -40.), V(40., 40., 40.)),
             Neck | Head => (V(-40., -60., -40.), V(40., 60., 40.)),
             LeftShoulder | RightShoulder => (V(-15., -15., 0.), V(30., 30., 0.)),
-            LeftArm | RightArm => (V(-100., -60., -100.), V(100., 100., 100.)),
-            LeftElbow | RightElbow => (V(0., -90., 0.), V(150., 90., 0.)),
+            LeftArm | RightArm => (V(-100., -70., -100.), V(100., 140., 100.)),
+            LeftElbow | RightElbow => (V(0., -90., 0.), V(160., 101., 0.)),
             LeftHand | RightHand => (V(-80., -40., 0.), V(80., 40., 0.)),
-            LeftFingers | RightFingers | LeftGrip | RightGrip => (V::ZERO, V(100., 100., 100.)),
-            LeftLeg | RightLeg => (V(-45., -30., -60.), V(115., 70., 60.)),
-            LeftKnee | RightKnee => (V(0., -50., 0.), V(150., 50., 0.)),
-            LeftFoot | RightFoot => (V(-40., -35., -30.), V(60., 35., 30.)),
+            // Below zero the fingers bend back and cross, as far as Humanoid goes.
+            LeftFingers | RightFingers => (V(-20., -20., -20.), V(100., 100., 100.)),
+            LeftGrip | RightGrip => (V(-20., -20., -30.), V(100., 100., 100.)),
+            LeftLeg | RightLeg => (V(-45., -60., -60.), V(120., 70., 60.)),
+            LeftKnee | RightKnee => (V(0., -90., 0.), V(160., 90., 0.)),
+            LeftFoot | RightFoot => (V(-50., -35., -30.), V(60., 35., 30.)),
+            LeftToes | RightToes => (V(-50., 0., 0.), V(50., 0., 0.)),
+            LeftSpreadEnd | RightSpreadEnd => (V(-100., -100., 0.), V(100., 100., 0.)),
+            // The digits and their spreads.
+            _ => (V(-100., -100., -100.), V(100., 100., 100.)),
         }
     }
 
@@ -134,6 +187,9 @@ impl Part {
             .into_iter()
             .zip(SIDES[1].arm)
             .chain(SIDES[0].leg.into_iter().zip(SIDES[1].leg))
+            .chain([(SIDES[0].toes, SIDES[1].toes)])
+            .chain(SIDES[0].digits.into_iter().zip(SIDES[1].digits))
+            .chain(SIDES[0].spreads.into_iter().zip(SIDES[1].spreads))
         {
             if a == self {
                 return b;
@@ -146,10 +202,14 @@ impl Part {
     }
 
     pub fn schema() -> Value {
-        json!(PARTS.map(|p| {
-            let (min, max) = p.limits();
-            json!({"id":p,"min":min,"max":max})
-        }))
+        Value::Array(
+            PARTS
+                .map(|p| {
+                    let (min, max) = p.limits();
+                    json!({"id":p,"min":min,"max":max})
+                })
+                .into(),
+        )
     }
 }
 
@@ -295,6 +355,7 @@ impl Default for Rig {
             sign: s,
             arm: [clavicle, arm, elbow, hand, ..],
             leg: [leg, knee, foot],
+            ..
         } in SIDES
         {
             joints.extend([

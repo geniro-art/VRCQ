@@ -71,21 +71,15 @@ impl Kind {
     }
 }
 
-/// The lists of one or more pages, separated by commas. A wide window shows
-/// several pages side by side.
-fn kinds(pages: &str) -> Vec<Kind> {
-    pages
-        .split(',')
-        .take(4)
-        .flat_map(|name| match name {
-            "wardrobe" => &[Kind::Mine, Kind::Favorites][..],
-            "friends" => &[Kind::Notifications, Kind::Friends],
-            "user" => &[Kind::Me],
-            "worlds" => &[Kind::Recent, Kind::Saved],
-            _ => &[],
-        })
-        .copied()
-        .collect()
+/// The lists that a page shows.
+fn kinds(page: &str) -> &'static [Kind] {
+    match page {
+        "wardrobe" => &[Kind::Mine, Kind::Favorites],
+        "friends" => &[Kind::Notifications, Kind::Friends],
+        "user" => &[Kind::Me],
+        "worlds" => &[Kind::Recent, Kind::Saved],
+        _ => &[],
+    }
 }
 
 /// Something the user pressed. Nothing here ever happens by itself.
@@ -200,7 +194,7 @@ impl Cloud {
     }
 
     pub fn refresh(&mut self, name: &str) {
-        for kind in kinds(name) {
+        for &kind in kinds(name) {
             self.stale(kind);
         }
     }
@@ -288,19 +282,22 @@ impl Cloud {
             .page
             .as_ref()
             .filter(|(_, seen)| now.saturating_duration_since(*seen) < OPEN)
-            .map_or(Vec::new(), |(name, _)| kinds(name));
-        [Kind::Notifications].into_iter().chain(open).find(|kind| {
-            let Some(list) = self.lists.get(kind) else {
-                return true;
-            };
-            let Some(asked) = list.asked else { return true };
-            let wait = if list.stale || list.items.is_none() {
-                kind.gap()
-            } else {
-                kind.keep()
-            };
-            now.saturating_duration_since(asked) >= wait
-        })
+            .map_or(&[][..], |(name, _)| kinds(name));
+        [Kind::Notifications]
+            .into_iter()
+            .chain(open.iter().copied())
+            .find(|kind| {
+                let Some(list) = self.lists.get(kind) else {
+                    return true;
+                };
+                let Some(asked) = list.asked else { return true };
+                let wait = if list.stale || list.items.is_none() {
+                    kind.gap()
+                } else {
+                    kind.keep()
+                };
+                now.saturating_duration_since(asked) >= wait
+            })
     }
 
     fn start(&mut self, task: Task) {
@@ -535,7 +532,7 @@ impl Cloud {
         });
         if cmd["cloudKnown"] != self.revision {
             let mut lists = Map::new();
-            for kind in &kinds {
+            for kind in kinds {
                 let items = self.lists.get(kind).and_then(|list| list.items.clone());
                 lists.insert(kind.name().into(), items.unwrap_or_default());
             }

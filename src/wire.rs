@@ -61,6 +61,7 @@ pub fn as_json(a: &Arg) -> Value {
         Arg::Double(v) => json!(v),
         Arg::Bool(v) => json!(v),
         Arg::Long(v) => json!(v),
+        Arg::Blob(v) => json!(format!("{} bytes", v.len())),
         Arg::String(v) => json!(v.chars().take(512).collect::<String>()),
         _ => Value::Null,
     }
@@ -124,9 +125,55 @@ pub const EYES: &[(&str, &[&str])] = &[
         ],
     ),
 ];
+/// VRChat's face tracking input. Unlike the gaze addresses above, it has
+/// separate values for each eye and eyelid.
+pub const FACE: &str = "/tracking/face/v1";
+const FACE_KEYS: usize = 102;
+/// The angle that fills a gaze key. The avatar decides how far its eyes turn.
+const FACE_ANGLE: f32 = 45.;
+
+/// Left pitch and yaw, right pitch and yaw in degrees, then how far the left
+/// and right eyelids are closed.
+fn face(args: &[Value]) -> Res<Vec<Arg>> {
+    let values = args.iter().map(float).collect::<Res<Vec<_>>>()?;
+    let &[
+        left_pitch,
+        left_yaw,
+        right_pitch,
+        right_yaw,
+        left_lid,
+        right_lid,
+    ] = values.as_slice()
+    else {
+        return Err("Check OSC address, argument count and range".into());
+    };
+    if ![left_lid, right_lid]
+        .iter()
+        .all(|lid| (0.0..=1.0).contains(lid))
+    {
+        return Err("Blink range is 0–1".into());
+    }
+    let byte = |amount: f32| (amount.clamp(0., 1.) * 255.).round() as u8;
+    let mut keys = face_neutral();
+    // Right: out, in, up, down. Left: the same, but outward is the other way.
+    for (first, pitch, out) in [(0, right_pitch, right_yaw), (4, left_pitch, -left_yaw)] {
+        for (key, angle) in [out, -out, -pitch, pitch].into_iter().enumerate() {
+            keys[first + key] = byte(angle / FACE_ANGLE);
+        }
+    }
+    keys[8] = byte(right_lid);
+    keys[9] = byte(left_lid);
+    Ok(vec![Arg::Blob(keys)])
+}
+pub fn face_neutral() -> Vec<u8> {
+    vec![0; FACE_KEYS]
+}
 pub const TRACKERS: &[&str] = &["head", "1", "2", "3", "4", "5", "6", "7", "8"];
 
 pub fn direct(path: &str, args: &[Value]) -> Res<Vec<Arg>> {
+    if path == FACE {
+        return face(args);
+    }
     if path.strip_prefix(PREFIX).is_some_and(param) && args.len() == 1 {
         return Ok(vec![match &args[0] {
             Value::Bool(b) => Arg::Bool(*b),

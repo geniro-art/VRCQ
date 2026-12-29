@@ -91,11 +91,12 @@ function applyAppearance(){
  const colors=palettes[palette][half]
  paletteVars.forEach((name,i)=>root.style.setProperty(name,colors[i]))
  applyAccent(accent)
+ PoseEditor.restyle()
 }
 systemDark.addEventListener('change',()=>{
  if(state?.config.appearance.theme==='system'){
    applyAppearance()
-   if(tab==='appearance')paintAppearance()
+   if(isShown('appearance'))paintAppearance()
  }
 })
 
@@ -151,7 +152,6 @@ function appearancePanel(){
  const themes:[Appearance['theme'],string,SymbolName][]=[
    ['system',t('システム','System'),'contrast'],['light',t('ライト','Light'),'sun'],['dark',t('ダーク','Dark'),'moon']
  ]
- const panels:[string,SymbolName][]=[['deck','bolt'],['friends','heart'],['wardrobe','shirt'],['worlds','globe'],['parameters','sliders'],['user','user']]
  return `<section id="appearance" class="panel">
    <div class="setting">
      <h3 id="look-theme">${t('テーマ','Theme')}</h3>
@@ -166,32 +166,9 @@ function appearancePanel(){
      ['none',t('なし','None'),icon('none')],['liquid-glass','Liquid Glass',icon('droplet')],['glass','Glass',icon('glass')],
      ['mica','Mica',icon('layers')],['transparent',t('透明','Transparent'),icon('clear')],['wave','Wave',icon('wave')],['crt','CRT',icon('screen')]
    ])}
- </section>
- <section>
-   ${section(t('横に並べるパネル','Side panels'))}
-   <div class="panel"><div class="setting"><div id="sidePanels" class="choices" role="group" aria-label="${t('横に並べるパネル','Side panels')}">
-     ${panels.map(([page,symbol])=>btn('sidePanel:'+page,icon(symbol,16)+pageNames()[page]+'<span class="order"></span>')).join('')}
-   </div></div></div>
  </section>`
 }
-/** Panels open in the order they were switched on. */
-function toggleSidePanel(page:string){
- const {panels}=state.config
- const value=panels.includes(page)?panels.filter(name=>name!==page):[...panels,page]
- return optimistic('config','panels',value,'panels',{value})
-}
 function paintAppearance(){
- const ready=readyPanels(),shown=sidePages()
- for(const button of document.querySelectorAll<HTMLElement>('#sidePanels button')){
-   const page=button.dataset.action!.split(':')[1],place=state.config.panels.indexOf(page)
-   const waiting=place>=0&&!shown.includes(page)
-   button.toggleAttribute('data-waiting',waiting)
-   button.title=!waiting?'':ready.includes(page)?t('ウィンドウを広げると表示されます','Widen the window to show it')
-     :page!=='deck'&&page!=='parameters'&&!accountLinked()?t('先に VRChat と連携してください','Link to VRChat first')
-     :page==='deck'&&linked()?t('操作が見つかりません','No matching controls'):t('VRChatの接続を確認してください','Check your VRChat connection')
-   button.setAttribute('aria-pressed',String(place>=0))
-   button.querySelector('.order')!.textContent=place<0?'':String(place+1)
- }
  for(const group of document.querySelectorAll<HTMLElement>('#appearance [data-layer]')){
    const chosen=state.config.appearance[group.dataset.layer as LookKey]??''
    for(const button of group.querySelectorAll('button'))button.setAttribute('aria-pressed',String(button.value===chosen))

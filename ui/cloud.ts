@@ -1,6 +1,7 @@
 // The VRChat session behind hot reload and the lists, signed in on VRChat's own page.
 // VRChat asks tools not to keep sessions, so storing one is the user's choice.
 let rememberCloud=false
+/** The contents of the panel at the bottom left. */
 function vrchatLink(){
  const {avatar,connected,paused,config,hotReload:h}=state
  const profile=config.launchProfiles.find(p=>p.id===config.activeProfile)
@@ -27,7 +28,7 @@ function vrchatLink(){
    : h.linked?linkTool('unlinkCloud','logout',t('連携解除','Unlink'))
    : `<label class="row"><input id="rememberCloud" type="checkbox" ${rememberCloud?'checked':''} ${disabled}>${t('この PC に保存','Remember on this PC')}</label>${
      linkTool('linkCloud:qr','qr',t('QR コード','QR code'),disabled||(h.qrWait?'disabled':''))}${linkTool('linkCloud','external',t('ログイン','Sign in'),disabled)}`
- // The code floats over the page, so that nothing below it moves.
+ // The code floats above its row, so that nothing in the panel moves.
  const qr=h.qr?`<div class="qr-float"><svg class="link-qr" viewBox="-4 -4 ${h.qr.size+8} ${h.qr.size+8}" role="img" aria-label="${t('QR コード','QR code')}" shape-rendering="crispEdges"><path fill="#fff" d="M-4-4h${h.qr.size+8}v${h.qr.size+8}h-${h.qr.size+8}z"/><path d="${esc(h.qr.path)}"/></svg>
    <span class="grow">${t('スマートフォンの VRChat アプリにログインし、カメラで読み取って承認してください。','Sign in to the VRChat mobile app, then scan with your phone’s camera and approve.')}<code>${esc(h.code??'')}</code></span></div>`:''
  const wait=h.qrWait&&!h.linked&&!h.signingIn?t('QR コードは約 {0} 分後','QR code in about {0} min',h.qrWait):''

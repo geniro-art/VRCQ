@@ -1,5 +1,5 @@
 //! The menu exported by Unity. Validate it completely before anything uses it.
-use super::{MAX_ROWS, Res};
+use super::{MAX_DEPTH, MAX_ROWS, Res};
 use crate::model::{
     MANIFEST_PREFIX, MAX_FILE, MAX_MANIFEST_PARTS, Manifest, PRODUCT_PREFIX, avatar_id,
     check_manifests,
@@ -13,7 +13,7 @@ use rosc::OscType as Arg;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::{
-    collections::{BTreeMap, BTreeSet},
+    collections::{BTreeMap, BTreeSet, VecDeque},
     fs,
     io::Read,
 };
@@ -219,6 +219,13 @@ pub(super) struct Tree {
     pub types: BTreeMap<String, Scalar>,
     #[serde(default)]
     pub icons: Vec<String>,
+    #[serde(skip)]
+    pub shapes: Vec<ShapeGroup>,
+}
+
+pub(super) struct ShapeGroup {
+    pub mesh: String,
+    pub keys: Vec<Item>,
 }
 
 // Keep avatar artwork in image resources. Accept static SVG geometry only,
@@ -346,8 +353,8 @@ impl Tree {
                 return Err("Invalid expression icon".into());
             }
         }
-        // VRChat adds Quick Actions at runtime. Append it without renumbering
-        // the indices exported by Unity or trusting a manifest to define it.
+        tree.separate_shapes();
+        // VRChat adds Quick Actions at runtime. Never trust a manifest to define it.
         tree.menus[0].push(Item {
             label: "Quick Actions".into(),
             kind: Kind::QuickActions,
@@ -359,6 +366,53 @@ impl Tree {
             icon: None,
         });
         Ok(tree)
+    }
+
+    // Unity exports Runtime ShapeKey as virtual folders alongside real menu
+    // controls. Follow only ungated paths. A custom submenu that needs a
+    // parameter must still be operated through Expression, including its gates.
+    fn separate_shapes(&mut self) {
+        let mut seen = BTreeSet::from([0]);
+        let mut pending = VecDeque::from([(0, String::new(), 1)]);
+        let mut emptied = BTreeSet::new();
+        while let Some((index, mesh, depth)) = pending.pop_front() {
+            let rows = &mut self.menus[index];
+            let mut keys = Vec::new();
+            rows.retain(|row| {
+                if row.kind == Kind::ShapeKey {
+                    keys.push(row.clone());
+                    return false;
+                }
+                if let Some(child) = row.menu
+                    && row.parameter.is_none()
+                    && depth < MAX_DEPTH
+                    && seen.insert(child)
+                {
+                    pending.push_back((child, row.label.clone(), depth + 1));
+                }
+                true
+            });
+            if !keys.is_empty() {
+                self.shapes.push(ShapeGroup { mesh, keys });
+                if rows.is_empty() {
+                    emptied.insert(index);
+                }
+            }
+        }
+        // Remove only the folders emptied above, including their empty parents.
+        while !emptied.is_empty() {
+            let mut parents = BTreeSet::new();
+            for (index, rows) in self.menus.iter_mut().enumerate() {
+                if rows.is_empty() {
+                    continue;
+                }
+                rows.retain(|item| item.menu.is_none_or(|child| !emptied.contains(&child)));
+                if rows.is_empty() {
+                    parents.insert(index);
+                }
+            }
+            emptied = parents;
+        }
     }
 
     pub fn item(&self, path: &[usize]) -> Option<&Item> {

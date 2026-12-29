@@ -43,8 +43,8 @@ Use a static SVG made of paths and basic shapes. Files with external images, scr
 
 Lets VRCQ move ShapeKeys that are not in your menu. It is off at first.
 
-1. Open **Geniro → VRCQ → Runtime ShapeKey**.
-2. Choose the keys.
+1. Open **Geniro → VRCQ**.
+2. Choose the keys under **Runtime ShapeKey**.
 3. Build again.
 
 | Type | Who sees it | Sync bits |
@@ -53,6 +53,10 @@ Lets VRCQ move ShapeKeys that are not in your menu. It is off at first.
 | Global | Everyone | Used |
 
 Keys used by blinking, lip sync or existing animations are left out automatically so that nothing breaks. If you run out of sync bits, choose fewer keys.
+
+## Runtime Pose
+
+Lets VRCQ pose the avatar. It is off at first. See [Pose](avatar.md) for the setup.
 
 ## For gimmick creators
 

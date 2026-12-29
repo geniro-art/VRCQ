@@ -27,7 +27,7 @@ async function main(){
  let repeats=0
  socket.on('message',m=>{
    const path=m.toString('latin1',0,m.indexOf(0))
-   if(path.startsWith('/tracking/eye/')){
+   if(path.startsWith('/tracking/eye/')||path==='/tracking/face/v1'){
      if(gazes.get(path)?.equals(m)){repeats++;return}
      gazes.set(path,m)
    }
@@ -101,6 +101,8 @@ async function main(){
  const {resize,collapse}=collapseWhenNarrow(p)
  const b=(a:string)=>p.locator('[data-action="'+a+'"]').first()
  const click=(a:string)=>b(a).click()
+ const linkPanel=p.locator('#linkPanel')
+ const openLink=async()=>{if(await linkPanel.isHidden())await b('go:vrchat').click()}
  const getState=async()=> (await call({op:'state'})).data
  const topPages=()=>p.locator('nav [data-action^="go:"]').allTextContents()
  const checkWidth=async (page:string)=>{
@@ -118,12 +120,12 @@ async function main(){
  // Pages that need VRChat show only the connection view, under the same navigation.
  const checkOffline=async()=>{
    const tabs=await topPages()
-   assert.equal(tabs.length,16)
+   assert.equal(tabs.length,18)
    await click('go:pose')
    await p.locator('[data-joint="rightHand"]').waitFor()
    assert.equal(await p.locator('#welcome').count(),0)
    await checkWidth('offline pose')
-   for(const page of ['avatar','expressions','camera','parameters','deck']){
+   for(const page of ['avatar','vr','expressions','shapeKeys','camera','parameters','deck']){
      await click('go:'+page)
      assert.equal(await b('go:'+page).getAttribute('aria-current'),'page')
      assert.deepEqual(await p.locator('#content > *').evaluateAll(nodes=>nodes.map(el=>el.id)),['welcome'],page)
@@ -204,7 +206,7 @@ async function main(){
    }
    await p.setViewportSize(size)
    await click('go:avatars')
-   assert.deepEqual(await p.locator('nav [aria-current]').allTextContents(),['アバター','操作'])
+   assert.deepEqual(await p.locator('nav [aria-current]').allTextContents(),['アバター','コミュニケーション'])
    await click('go:deck')
  }
  // The desktop answers these from VRChat. Here they are fixed lists.
@@ -339,37 +341,69 @@ async function main(){
        if(width===568)await snap('Small-'+page)
      }
    }
-   // A wide window keeps the open page's width and shows others beside it.
-   const sides=()=>p.locator('.side').evaluateAll(all=>all.map(el=>(el as HTMLElement).dataset.page))
+   // However wide the window is, only the open page is shown.
    await click('go:avatar')
-   for(const [width,count] of [[1267,0],[1268,1],[1628,2],[1988,3]]){
-     await p.setViewportSize({width,height:900})
-     await p.waitForFunction(n=>document.querySelectorAll('.side').length===n,count)
-     await checkWidth('wide '+width)
-     assert.ok(await p.evaluate(()=>$('main').clientWidth>=730),'open page at '+width)
-     assert.ok(await p.locator('.side').evaluateAll(all=>all.every(el=>el.scrollWidth<=el.clientWidth+1&&el.getBoundingClientRect().right<=innerWidth)))
-   }
-   const beside=await sides()
-   assert.deepEqual(beside,['deck','friends','wardrobe'])
+   await p.setViewportSize({width:1988,height:900})
+   await checkWidth('wide')
+   assert.ok(await p.evaluate(()=>$('main').getBoundingClientRect().right===innerWidth&&$('#pages').lastElementChild===$('main')))
+   // Ticked pages stand beside it, in order, until they are closed.
+   const beside=()=>p.locator('#pages>.side:not([data-leaving])').evaluateAll(all=>all.map(el=>(el as HTMLElement).dataset.page))
+   const tick=(page:string)=>p.locator(`nav [data-beside="${page}"]`)
+   const everyPage=['camera','vr','pose','wardrobe','expressions','shapeKeys','deck','parameters','user','friends','worlds','general','appearance','advanced']
+   for(const page of everyPage)await tick(page).check()
+   await p.waitForFunction(n=>snapshot.config.sidebar.beside.length===n,everyPage.length)
+   assert.deepEqual(await beside(),everyPage)
    await p.locator('.side #wardrobe .tile').first().waitFor()
    await p.locator('.side #friends .person').first().waitFor()
-   await snap('Wide')
-   // Searching beside another page survives new data and moves with the page.
+   assert.deepEqual(await p.evaluate(()=>{const ids=[...document.querySelectorAll('[id]')].map(el=>el.id);return ids.filter((id,i)=>ids.indexOf(id)!==i)}),[])
+   await p.waitForFunction(()=>!document.querySelector('#pages')!.getAnimations({subtree:true}).some(a=>(a as CSSAnimation).animationName==='side-open'))
+   assert.deepEqual(await p.locator('#pages>main').evaluateAll(all=>all.filter(el=>el.clientWidth<390||el.scrollWidth>el.clientWidth+1).map(el=>[(el as HTMLElement).dataset.page,el.clientWidth,el.scrollWidth])),[],'Every column fits its page')
+   // Searching survives new data. The name of an open column does not move it.
    await p.locator('[data-filter=wardrobe]').fill('Avatar 2')
-   assert.equal(await p.locator('#wardrobe .tile').count(),1)
    account={...account!,revision:4}
    await p.waitForFunction(()=>state.cloud?.revision===4)
    assert.equal(await p.evaluate(()=>(document.activeElement as HTMLElement).dataset.filter),'wardrobe')
-   await p.locator('.side [data-action="go:friends"]').click()
-   assert.equal(await p.locator('main #friends').count(),1)
-   assert.deepEqual(await sides(),['deck','wardrobe','worlds'])
-   assert.equal(await p.evaluate(()=>{const ids=[...document.querySelectorAll('[id]')].map(el=>el.id);return ids.length-new Set(ids).size}),0)
+   assert.equal(await p.locator('#wardrobe .tile').count(),1)
    await p.locator('[data-filter=wardrobe]').fill('')
+   await click('go:advanced')
+   assert.equal(await b('go:avatar').getAttribute('aria-current'),'page')
+   await p.locator('.side[data-page=advanced]').evaluate(el=>new Promise<void>(done=>{const wait=()=>el.getBoundingClientRect().right<=innerWidth+1?done():requestAnimationFrame(wait);wait()}))
+   for(const page of everyPage.slice(2))await tick(page).uncheck()
+   assert.deepEqual(await beside(),['camera','vr'])
+   await p.waitForFunction(()=>!document.querySelector('[data-leaving]'))
+   assert.ok(await p.evaluate(()=>{const row=$('#pages');row.scrollLeft=99;return !row.scrollLeft&&row.lastElementChild!.getBoundingClientRect().right<=innerWidth+1}),'Columns share the window')
+   assert.ok(await p.evaluate(()=>[...document.querySelectorAll<HTMLElement>('#pages>main')].every(el=>Math.abs(el.getBoundingClientRect().width-el.offsetWidth)<1)),'Columns are not scaled')
+   assert.equal(await p.locator('.side-title button').count(),0)
+   // The line between two columns moves space from one to the other and is saved.
+   const line=p.locator('.column-edge').last()
+   const spans=()=>p.locator('#pages>main:not([data-leaving])').evaluateAll(all=>all.map(el=>Math.round(el.getBoundingClientRect().width)))
+   await p.waitForFunction(()=>!document.querySelector('[data-leaving]'))
+   await line.scrollIntoViewIfNeeded()
+   const spanned=await spans(),grip=(await line.boundingBox())!
+   await p.mouse.move(grip.x+4,300)
+   await p.mouse.down()
+   await p.mouse.move(grip.x-56,300,{steps:4})
+   await p.mouse.up()
+   await p.waitForFunction(()=>snapshot.config.sidebar.widths.vr)
+   const near=(a:number[],b:number[])=>assert.ok(a.length===b.length&&a.every((n,i)=>Math.abs(n-b[i]!)<=1),a+' near '+b)
+   near(await spans(),[spanned[0]!,spanned[1]!-60,spanned[2]!+60])
+   await line.press('ArrowRight')
+   await p.waitForFunction(n=>Math.abs(snapshot.config.sidebar.widths.vr!-n)<=1,spanned[2]!+36)
+   await line.dblclick()
+   await p.waitForFunction(()=>!Object.keys(snapshot.config.sidebar.widths).length)
+   assert.deepEqual(await spans(),spanned)
+   await tick('camera').uncheck()
+   assert.ok(!(await tick('camera').isChecked()))
+   // The open page keeps its own place when it is ticked, and moves aside for another.
+   await click('go:vr')
+   await tick('vr').uncheck()
+   assert.deepEqual(await beside(),[])
+   assert.equal(await p.locator('main .avatar-chat').count(),1)
+   await p.waitForFunction(()=>!snapshot.config.sidebar.beside.length&&!document.querySelector('#pages>.side'))
    await p.setViewportSize(size)
-   await p.waitForFunction(()=>!document.querySelector('.side'))
    await click('go:avatar')
    cloud={status:'unlinked'}
-   await p.locator('.input-pad').waitFor()
+   await p.locator('.avatar-chat').waitFor()
  }
  const checkHeight=async (page:string)=>{
    assert.ok(await p.evaluate(()=>$('main').scrollHeight<=$('main').clientHeight+1),page+' vertical overflow')
@@ -461,10 +495,18 @@ async function main(){
    await p.locator(place+' .client-pick').click()
    assert.ok(await menu.isHidden())
  }
- // The connection page is right above that menu, apart from the settings.
+ // The connection opens a panel right above itself. The page stays where it is.
+ const shown=await p.locator('nav [aria-current]').allTextContents()
+ assert.equal(await p.locator('#connect input').count(),0)
+ await openLink()
+ assert.deepEqual(await p.locator('nav [aria-current]').allTextContents(),shown)
+ assert.ok(await linkPanel.evaluate(el=>{const r=el.getBoundingClientRect(),bar=$('#connection').getBoundingClientRect();return r.left<20&&r.top>=0&&r.right<=innerWidth&&r.bottom<=bar.top&&bar.top-r.bottom<10}))
  await click('go:vrchat')
- assert.equal(await b('go:vrchat').getAttribute('aria-current'),'page')
- assert.equal(await b('go:settings').getAttribute('aria-current'),null)
+ assert.ok(await linkPanel.isHidden())
+ await openLink()
+ await p.keyboard.press('Escape')
+ assert.ok(await linkPanel.isHidden())
+ await openLink()
  assert.ok(await p.evaluate(()=>{
    const row=$('#connect button').getBoundingClientRect(),below=$('#connection .client-icon').getBoundingClientRect()
    return row.bottom<=below.top&&below.top-row.bottom<8
@@ -473,7 +515,7 @@ async function main(){
  await click('go:deck')
  await p.waitForFunction(()=>!document.querySelector('.client-icon i svg'))
  assert.equal(await p.locator('#stage > header > nav').count(),1)
- assert.deepEqual(await topPages(),['アバター','操作','ポーズ','着替え','Expression','専用ギミック','パラメータ','カメラ','ユーザー','フレンド','ワールド','設定','一般','外観','詳細設定','接続'])
+ assert.deepEqual(await topPages(),['アバター','コミュニケーション','VR','ポーズ','着替え','Expression','ShapeKey','専用ギミック','パラメータ','カメラ','ユーザー','フレンド','ワールド','設定','一般','外観','詳細設定','接続'])
  assert.ok(await p.locator('.nav-label').evaluateAll(all=>all.every(el=>el.scrollWidth<=el.clientWidth)),'Page names fit the sidebar')
  await checkSidebar()
  assert.ok(!(await p.locator('header').textContent()??"").includes('VRCQ'))
@@ -522,20 +564,28 @@ async function main(){
  assert.equal(await b('unity').count(),0)
  assert.equal(await b('focusKey').textContent(),'Ctrl + Shift + Q')
  await click('focusKey')
- await p.locator('#focusSelect').selectOption('F8')
- await p.locator('#focusModifiers button').getByText('Ctrl').click()
- await p.locator('#focusModifiers button').getByText('Shift').click()
+ const focusField=p.locator('#focusRecord')
+ await focusField.click()
+ assert.ok(await focusField.evaluate(el=>el.classList.contains('recording')))
+ await p.keyboard.press('Control+Alt+K')
+ assert.equal(await focusField.getAttribute('value'),'Ctrl+Alt+K')
+ await p.keyboard.press('F8')
+ // Escape ends the recording and leaves the dialog open.
+ await p.keyboard.press('Escape')
+ assert.ok(!await focusField.evaluate(el=>el.classList.contains('recording')))
+ assert.ok(await p.locator('dialog').isVisible())
  await snap('FocusKey')
  await p.locator('#focusSave').click()
  await p.waitForFunction(()=>state.config.focusKey==='F8')
  assert.equal(await b('focusKey').textContent(),'F8')
  await click('focusKey')
- await p.locator('#focusSelect').selectOption('Q')
+ await focusField.click()
+ await p.keyboard.press('q')
  assert.ok(await p.locator('#focusSave').isDisabled())
  await click('cancel')
  assert.equal(await b('focusKey').textContent(),'F8')
  await click('focusKey')
- await p.locator('#focusSelect').selectOption('')
+ await p.locator('.key-pick').selectOption('')
  await p.locator('#focusSave').click()
  await p.waitForFunction(()=>state.config.focusKey==='')
  assert.equal(await b('focusKey').textContent(),'オフ')
@@ -586,7 +636,8 @@ async function main(){
  const checkBackdrop=async()=>{
    assert.ok(await p.locator('#titlebar,header,.panel,#take').evaluateAll(nodes=>nodes.some(el=>el.matches('.panel'))&&nodes.every(el=>{
      const css=getComputedStyle(el),clear='rgba(0, 0, 0, 0)'
-     return css.backgroundColor===clear&&css.backgroundImage==='none'&&css.backdropFilter==='none'&&css.boxShadow==='none'
+     const lit=!['none',undefined].includes(document.documentElement.dataset.effects)&&el.matches('.panel,#take')
+     return css.backgroundColor===clear&&css.backdropFilter==='none'&&(css.backgroundImage!=='none')===lit
        &&(!el.matches('.panel,#take')||(css.borderTopWidth==='1px'&&css.borderTopColor!==clear))
    })),'The window backdrop must show through the header, tabs and outlined cards')
  }
@@ -648,10 +699,10 @@ async function main(){
  await checkBackdrop()
  const checkOutlines=async(selector:string)=>{
    assert.ok(await p.locator(selector).evaluateAll(nodes=>nodes.length>0&&nodes.every(el=>{
-     const outlined=(css:CSSStyleDeclaration)=>css.backgroundImage==='none'&&css.backgroundColor==='rgba(0, 0, 0, 0)'
+     const outlined=(css:CSSStyleDeclaration)=>css.backgroundImage!=='none'&&css.backgroundColor==='rgba(0, 0, 0, 0)'
        &&css.borderTopWidth!=='0px'&&css.borderTopColor!=='rgba(0, 0, 0, 0)'
      return outlined(getComputedStyle(el))&&(!el.matches('.switch')||outlined(getComputedStyle(el,'::before')))
-   })),'Transparent controls with visible outlines: '+selector)
+   })),'Clear controls with a visible outline and the light of the effect: '+selector)
  }
  await checkOutlines('#cameraLinks button:not(.reset),#cameraResolution select')
  assert.ok(await b('camera:photo').evaluate(el=>{
@@ -667,11 +718,13 @@ async function main(){
  await click('go:settings')
  await click('go:appearance')
  await click('appearance:style:sharp')
- await click('go:avatar')
+ await click('go:pose')
+ await p.locator('#poseFields input').first().waitFor()
  assert.ok(await p.locator('input[type=range]').evaluateAll(nodes=>nodes.length>1&&nodes.every(el=>{
    const css=getComputedStyle(el)
    return css.getPropertyValue('--track-radius').trim()==='0px'&&css.getPropertyValue('--knob-radius').trim()==='0px'
  })))
+ await click('go:avatar')
  clients={}
  await p.waitForFunction(()=>!state.connected)
  await welcome.waitFor()
@@ -781,7 +834,9 @@ async function main(){
  await pin.press('Space')
  await p.waitForFunction(()=>!state.window!.pinned)
  await checkPin(false)
- assert.deepEqual(commands,['pin','maximize','maximize','minimize','pin'])
+ // The least width follows the open sidebar, and the rest are the title bar's own buttons.
+ assert.deepEqual(commands.filter(action=>action.startsWith('least:')),['least:631','least:619','least:568','least:708','least:568','least:708','least:568'])
+ assert.deepEqual(commands.filter(action=>!action.startsWith('least:')),['pin','maximize','maximize','minimize','pin'])
  assert.equal((await getState()).config.appearance.theme,'dark')
  assert.equal(await language.inputValue(),'en')
  await language.selectOption('')
@@ -971,6 +1026,9 @@ async function main(){
  assert.equal((await getState()).hasExpressions,false)
  await click('go:expressions')
  assert.equal(await p.locator('.empty h1').textContent(),'このメニューを使うには、VRCQ for Unity を入れてアバターをビルドしてください')
+ await click('go:shapeKeys')
+ assert.match(await p.locator('.empty h1').textContent()??'',/Runtime ShapeKey/)
+ assert.equal(await p.locator('input[data-shape]').count(),0)
  await click('go:deck')
  // Actual OSC, no VRChat or personal data.
  send('/avatar/change',',s','avtr_00000000-0000-4000-8000-000000000001')
@@ -1024,11 +1082,11 @@ async function main(){
  assert.equal(await b('go:settings').getAttribute('aria-current'),'page')
  assert.equal(await b('go:general').getAttribute('aria-current'),'page')
  assert.equal(await b('go:reload').count(),0)
- assert.equal(await p.locator('#vrchatLink').count(),0)
- await click('go:vrchat')
+ assert.ok(await linkPanel.isHidden())
+ await openLink()
  assert.equal(await p.locator('#vrchatLink').count(),1)
  assert.equal(await p.locator('main [data-action^="launch"]').count(),0)
- const linkSection=p.locator('.vrchat #vrchatLink')
+ const linkSection=linkPanel.locator('#vrchatLink')
  assert.equal(await linkSection.locator('h2').textContent(),'接続')
  assert.equal(await linkSection.locator('[data-action=hotReload]').getAttribute('aria-label'),'ホットリロード')
  assert.ok(!(await p.locator('#content').textContent()??'').includes(worn))
@@ -1095,7 +1153,7 @@ async function main(){
  cloud=undefined
  account=undefined
  await p.waitForFunction(()=>state.hotReload.status==='preview'&&!state.cloud)
- await click('go:vrchat')
+ await openLink()
  await click('reloadAvatar')
  await p.waitForTimeout(100)
  assert.ok(packets.at(-1)!.equals(Buffer.concat([str('/avatar/change'),str(',s'),str(worn)])))
@@ -1103,8 +1161,18 @@ async function main(){
  await p.locator('#filter').fill('glow')
  assert.equal(await p.locator('#params .entry').count(),1)
  await p.locator('#filter').fill('')
- await p.locator('[data-action="param"]').first().click()
+ // One button adds a control. It offers the avatar's parameters, and saving stays on this page.
+ assert.equal(await p.locator('[data-action="param"]').count(),1)
+ await click('param')
+ const names=await p.locator('#parameterNames option').evaluateAll(all=>all.map(el=>(el as HTMLOptionElement).value))
+ assert.ok(names.length>1&&!names.some(name=>name.startsWith('VRCQ/Pose/')))
+ await p.fill('#parameter',names[0]!)
+ assert.equal(await p.inputValue('#label'),names[0]!.split('/').at(-1))
+ assert.equal(await b('go:parameters').getAttribute('aria-current'),'page')
  await p.locator('dialog button.primary').click()
+ await p.waitForFunction(()=>!document.querySelector('dialog')!.open)
+ assert.equal(await b('go:parameters').getAttribute('aria-current'),'page')
+ await click('go:advanced')
  await b('export:1').waitFor()
  await click('go:avatar')
  assert.equal(await b('go:avatar').getAttribute('aria-current'),'page')
@@ -1154,66 +1222,84 @@ async function main(){
  await text.fill('')
  assert.equal(await p.locator('#content > p').count(),0)
  assert.equal(await p.locator('#content select').count(),0)
- assert.equal(await b('tracking').getAttribute('aria-expanded'),'false')
- assert.ok(await p.locator('.input-options').isHidden())
- await click('tracking')
- assert.equal(await b('tracking').getAttribute('aria-expanded'),'true')
- assert.ok(await p.locator('.input-options').isVisible())
- assert.equal(await p.locator('.input-modes [aria-pressed=true] svg').count(),3)
- assert.equal(await p.locator('.vector').count(),20)
- assert.equal(await b('gazeMode:both').getAttribute('aria-pressed'),'true')
- const gazePaths=()=>p.locator('#gaze-fields [data-path]').evaluateAll(els=>els.map(el=>el.getAttribute('data-path')!.split('/').at(-1)))
- const gazePads=p.locator('#gaze-fields .orbit')
- const distance=p.locator('#gazeDistance'),distanceBar=p.locator('#gazeDistanceBar')
- const distanceText=p.locator('.gaze-distance output')
- assert.deepEqual(await gazePaths(),['CenterPitchYawDist'])
- assert.equal(await gazePads.count(),1)
- assert.ok(await distance.isChecked()&&await distanceBar.isEnabled())
- assert.equal(await distanceBar.inputValue(),'1')
- assert.equal(await distanceText.textContent(),'1 m')
- const changeGaze=async(mode:'each'|'both')=>{
-   await click('gazeMode:'+mode)
-   await p.locator('[data-action="gazeMode:'+mode+'"][aria-pressed=true]').waitFor()
-   assert.equal(await p.locator('.gaze-mode [aria-pressed=true]').count(),1)
- }
- assert.equal(await p.locator('.trackers tbody tr').count(),9)
- assert.equal(await p.locator('.component span,.stick .orientation,.drag-vector[data-angles=false] .orientation').count(),0)
- assert.equal(await p.locator('.trackers .orientation').count(),9)
- assert.equal(await p.locator('#input-eyes .orientation').count(),0)
- assert.ok(await p.locator('.orientation').evaluateAll(faces=>faces.every(face=>
-   [...face.querySelectorAll('text')].map(text=>text.textContent).sort().join('')==='XYZ')))
- assert.equal(await p.locator('.height-control button').count(),0)
- assert.ok((await p.locator('#content').textContent()??"").includes('アバターの身長'))
  const buttonNames=(selector:string)=>p.locator(selector+' [data-hold^="button:"]').evaluateAll(nodes=>
    nodes.map(node=>node.getAttribute('data-hold')!.slice('button:'.length)))
- assert.deepEqual((await buttonNames('#content')).sort(),(await getState()).buttons.sort())
- assert.deepEqual(await buttonNames('#content > .input-utility'),['AFKToggle','PanicButton'])
+ assert.deepEqual(await buttonNames('#content'),['Voice','AFKToggle','PanicButton'])
+ assert.equal(await p.locator('.input-options,.input-pad,#heightBar').count(),0)
+ await checkWidth('communication')
+ await snap('Communication')
+ const tapButton=async(name:string)=>{
+   const start:number=packets.length
+   await p.locator('[data-hold="button:'+name+'"]').click()
+   // Short taps are held for a frame or more. The engine here only ticks on a request.
+   for(let i=0;i<10&&packets.length<start+2;i++){
+     await p.waitForTimeout(60)
+     await getState()
+   }
+   await p.waitForTimeout(40)
+   assert.deepEqual(packets.slice(start),[1,0].map(v=>Buffer.concat([str('/input/'+name),str(',i'),Buffer.from([0,0,0,v])])))
+ }
+ for(const name of ['AFKToggle','PanicButton'])await tapButton(name)
+ // The button follows VRChat's report, not the click.
+ const afk=p.locator('[data-hold="button:AFKToggle"]')
+ assert.equal(await afk.getAttribute('aria-pressed'),null)
+ for(const [tag,on] of [[',T','true'],[',F','false']]){
+   send('/avatar/parameters/AFK',tag)
+   await p.waitForFunction(value=>document.querySelector('[data-hold="button:AFKToggle"]')!.getAttribute('aria-pressed')===value,on)
+ }
+ assert.equal(await p.locator('[data-hold="button:PanicButton"]').getAttribute('aria-pressed'),null)
+ // The height, the eyes and the axes stand under the pose.
+ await click('go:pose')
+ await p.locator('#poseFields input').first().waitFor()
+ assert.equal(await p.locator('.input-options').count(),0)
+ // The eyes are in the joint list, with the same rows as a joint.
+ const eye=(key:string)=>p.locator(`input[type=number][data-eye-field="${key}"]`)
+ const pickJoint=async(name:string)=>{
+   await p.click('#poseJoint')
+   await p.click(`[data-pick=${name}]`)
+ }
+ const eyeValues=()=>p.locator('input[type=number][data-eye-field]').evaluateAll(all=>all.map(el=>(el as HTMLInputElement).value))
+ const distance=p.locator('#gazeDistance')
+ assert.equal(await p.locator('.trackers').count(),0)
+ assert.equal(await p.locator('.component span,.stick .orientation,.drag-vector[data-angles=false] .orientation').count(),0)
+ assert.equal(await p.locator('.height-control button').count(),0)
+ assert.ok((await p.locator('#content').textContent()??"").includes('身長'))
+ const vrButtons=['ComfortLeft','QuickMenuToggleLeft','GrabLeft','UseLeft','DropLeft','ToggleSitStand','ComfortRight','QuickMenuToggleRight','GrabRight','UseRight','DropRight']
+ assert.equal(await p.locator('[data-axis]').count(),0)
  const checkPad=async()=>{
    await checkWidth('avatar inputs')
    assert.ok(await p.evaluate(()=>{
-     const box=(key:string)=>$('[data-hold="button:'+key+'"]').getBoundingClientRect()
-     const left=box('MoveLeft'),right=box('MoveRight'),up=box('MoveForward'),down=box('MoveBackward')
      const rect=(selector:string)=>$(selector).getBoundingClientRect()
-     const utility=rect('.input-utility'),chat=rect('.avatar-chat'),bar=rect('#heightBar')
-     const [axes,eyes,trackers]=['#input-axes','#input-eyes','#input-trackers'].map(rect)
-     return left.right<up.left&&up.right<right.left&&up.bottom<left.top&&left.bottom<down.top&&left.top===right.top
-       &&up.height===down.height
-       &&['Look','Comfort','Grab','Use','Drop','QuickMenuToggle'].every(name=>{
+     return rect('#heightBar').width>30&&rect('.height-reset').left>rect('#heightValue').right&&rect('.pose-body').bottom<rect('.pose-part').top&&rect('#heightBar').bottom<rect('.pose-body').bottom
+   }))
+   await checkFields()
+ }
+ const checkVr=async()=>{
+   await checkWidth('VR inputs')
+   assert.ok(await p.evaluate(()=>{
+     const rect=(selector:string)=>$(selector).getBoundingClientRect()
+     const box=(key:string)=>rect('[data-hold="button:'+key+'"],[data-action="latch:'+key+'"]')
+     const sit=box('ToggleSitStand'),pad=rect('.input-pad'),trackers=rect('#input-trackers')
+     return ['Comfort','Grab','Use'].every(name=>{
          const l=box(name+'Left'),r=box(name+'Right')
-         return l.right<left.left&&r.left>right.right&&l.top===r.top
+         return l.right<sit.left&&r.left>sit.right&&l.top===r.top
        })
-       &&box('LookLeft').top<box('GrabLeft').top&&box('GrabLeft').top<left.top
-       &&box('QuickMenuToggleLeft').bottom<utility.top&&utility.bottom<chat.top&&chat.bottom<rect('.input-options').top
-       &&box('AFKToggle').right<box('PanicButton').left&&box('PanicButton').right<bar.left
-       &&bar.width>0&&rect('.height-reset').left>rect('#heightValue').right&&utility.top<bar.top&&bar.bottom<utility.bottom
-       &&axes.top===eyes.top&&eyes.top===trackers.top&&axes.right<eyes.left&&eyes.right<trackers.left
-       &&rect('.input-options').height<=rect('main').height
-       &&[...document.querySelectorAll('.input-fields')].every(el=>el.scrollHeight<=el.clientHeight+1)
+       &&box('UseLeft').bottom<rect('.input-options').top
+       &&trackers.width>=pad.width-3
+       &&['Grab','Use'].every(name=>Math.abs(box(name+'Left').width-box(name+'Right').width)<1)
        &&state.trackers.every(n=>{
          const path='/tracking/trackers/'+n
          const pos=rect('[data-path="'+path+'/position"]'),rot=rect('[data-path="'+path+'/rotation"]')
          return pos.top===rot.top&&pos.right<rot.left&&pos.top>=trackers.top&&rot.bottom<=trackers.bottom
        })
+   }))
+   await checkFields()
+ }
+ const checkFields=async()=>{
+   assert.ok(await p.evaluate(()=>{
+     const rect=(selector:string)=>$(selector).getBoundingClientRect()
+     return (!document.querySelector('.input-options')||rect('.input-options').height<=rect('main').height)
+       &&[...document.querySelectorAll('.input-fields')].every(el=>el.scrollHeight<=el.clientHeight+1)
        &&[...document.querySelectorAll('.input-heading,.input-fields,.input-utility,.avatar-chat')].every(b=>b.scrollWidth<=b.clientWidth+1)
        &&[...document.querySelectorAll('.drag-pad')].every(pad=>{
          const face=pad.querySelector('.orbit')!.getBoundingClientRect()
@@ -1234,34 +1320,21 @@ async function main(){
  await checkPad()
  await p.evaluate(()=>{$('main').scrollTop=0})
  await snap('Input')
- for(const name of ['GrabLeft','Jump','GrabRight','AFKToggle','PanicButton']){
-   const start:number=packets.length
-   await p.locator('[data-hold="button:'+name+'"]').click()
-   // Short taps are held for a frame or more. The engine here only ticks on a request.
-   for(let i=0;i<10&&packets.length<start+2;i++){
-     await p.waitForTimeout(60)
-     await getState()
-   }
-   await p.waitForTimeout(40)
-   assert.deepEqual(packets.slice(start),[1,0].map(v=>Buffer.concat([str('/input/'+name),str(',i'),Buffer.from([0,0,0,v])])))
- }
- // The button follows VRChat's report, not the click.
- const afk=p.locator('[data-hold="button:AFKToggle"]')
- assert.equal(await afk.getAttribute('aria-pressed'),null)
- for(const [tag,on] of [[',T','true'],[',F','false']]){
-   send('/avatar/parameters/AFK',tag)
-   await p.waitForFunction(value=>document.querySelector('[data-hold="button:AFKToggle"]')!.getAttribute('aria-pressed')===value,on)
- }
- assert.equal(await p.locator('[data-hold="button:PanicButton"]').getAttribute('aria-pressed'),null)
  const floats=(path:string,values:number[])=>{
    const args=Buffer.alloc(values.length*4)
    values.forEach((v,i)=>args.writeFloatBE(v,4*i))
    return Buffer.concat([str(path),str(','+'f'.repeat(values.length)),args])
  }
  const changeMode=(id:string,mode:string)=>click('inputMode:'+id+':'+mode)
- const changeAll=async(mode:string)=>{
-   for(const group of ['axes','eyes','trackers'])await changeMode(group,mode)
+ const facePath='/tracking/face/v1'
+ // Left pitch, yaw, right pitch, yaw, then the left and right eyelids.
+ const eyePacket=([leftPitch,leftYaw,rightPitch,rightYaw,leftLid=0,rightLid=0]:number[])=>{
+   const keys=Buffer.alloc(104)
+   const angles=[rightYaw,-rightYaw,-rightPitch,rightPitch,-leftYaw,leftYaw,-leftPitch,leftPitch].map(v=>v/45)
+   ;[...angles,rightLid,leftLid].forEach((v,i)=>keys[i]=Math.round(Math.max(0,Math.min(1,v))*255))
+   return Buffer.concat([str(facePath),str(',b'),Buffer.from([0,0,0,102]),keys])
  }
+ const sentPacket=(path:string,values:number[])=>path===facePath?eyePacket(values):floats(path,values)
  const drag=async(path:string,selector:string,dx:number,dy:number,values:number[])=>{
    const target=p.locator('[data-path="'+path+'"] '+selector)
    await target.scrollIntoViewIfNeeded()
@@ -1274,7 +1347,7 @@ async function main(){
    await p.mouse.move(x+dx,y+dy)
    await p.mouse.up()
    await p.waitForTimeout(100)
-   assert.deepEqual(packets.slice(start),[floats(path,values)])
+   assert.deepEqual(packets.slice(start),[sentPacket(path,values)])
  }
  const vector=async(path:string,values:number[])=>{
    const input=p.locator('input[data-path="'+path+'"]')
@@ -1283,7 +1356,7 @@ async function main(){
    await p.locator('.vector:has(input[data-path="'+path+'"]) button').click()
    await p.waitForTimeout(100)
    assert.equal(packets.length,start+1)
-   assert.deepEqual(packets.at(-1),floats(path,values))
+   assert.deepEqual(packets.at(-1),sentPacket(path,values))
  }
  const eyeHeight=(metres:number)=>{
    const height=Buffer.alloc(4)
@@ -1308,147 +1381,257 @@ async function main(){
  assert.equal(await p.locator('#heightBar').inputValue(),'1.7')
  assert.deepEqual(packets.slice(beforeHeight),[eyeHeight(1.64),eyeHeight(1.65)])
  assert.ok(await b('heightReset').isDisabled())
- await p.locator('.input-options').evaluate(el=>el.scrollIntoView())
+ await pickJoint('leftHand')
  // One compass controls a pair. A click off centre applies immediately and
  // every release (including blur and mode changes) must return to neutral.
- const sticks=p.locator('#input-axes .stick')
+ const sticks=p.locator('.stick')
  assert.deepEqual(await sticks.evaluateAll(els=>els.map(el=>[el.getAttribute('data-x'),el.getAttribute('data-y')])),[
-   ['Horizontal','Vertical'],['LookHorizontal','LookVertical'],
-   ['SpinHoldLR','SpinHoldUD'],['SpinHoldCwCcw','MoveHoldFB']
+   ['Horizontal','Vertical'],['LookHorizontal','LookVertical'],['SpinHoldCwCcw','MoveHoldFB']
  ])
- const compassBox=await sticks.first().boundingBox()
- assert.ok(compassBox&&compassBox.width>40&&Math.abs(compassBox.width-compassBox.height)<1)
- const {x:cx,y:cy,width:diameter}=compassBox
+ // The first lies on the floor. Its own right and up are the right hand and ahead of the figure.
+ const floor=(x:number,y:number)=>sticks.first().evaluate((pad:HTMLElement,[x,y])=>{
+   const r=pad.getBoundingClientRect(),at=new DOMMatrix(getComputedStyle(pad).transform).transformPoint({x:x*100,y:-y*100})
+   return {x:r.left+r.width/2+at.x,y:r.top+r.height/2+at.y}
+ },[x,y])
+ const start=await floor(.9,0),end=await floor(.9,.9),middle=await floor(0,0)
+ assert.ok(start.x<middle.x-20&&end.y>start.y+5,'Seen from the front, ahead is down and the right hand is on the left')
  const beforeStick=packets.length
- await p.mouse.move(cx+diameter*.95,cy+diameter*.5)
+ await p.mouse.move(start.x,start.y)
  await p.mouse.down()
- await p.mouse.move(cx+diameter*.95,cy+diameter*.05)
+ await p.mouse.move(end.x,end.y)
  await p.mouse.up()
  await p.waitForTimeout(100)
- assert.deepEqual(packets.slice(beforeStick),[floats('/input/Horizontal',[1]),floats('/input/Vertical',[1]),
+ // The outer band runs, and a diagonal is no faster.
+ const isRun=(m:Buffer)=>m.includes('/input/Run'),walked=packets.slice(beforeStick)
+ assert.deepEqual(walked.filter(m=>!isRun(m)),[floats('/input/Horizontal',[1]),floats('/input/Horizontal',[.71]),floats('/input/Vertical',[.71]),
    floats('/input/Horizontal',[0]),floats('/input/Vertical',[0])])
+ assert.deepEqual(walked.filter(isRun).map(m=>m.at(-1)),[1,0])
+ // Closer to the center it walks, slower the closer.
+ const beforeSlow=packets.length
+ for(const far of [.6,.3,.1]){
+   const at=await floor(0,far)
+   await p.mouse.move(at.x,at.y)
+   if(far===.6)await p.mouse.down()
+ }
+ await p.mouse.up()
+ await p.waitForTimeout(100)
+ const paces=packets.slice(beforeSlow)
+ assert.ok(paces.every(m=>m.includes('/input/Vertical')),'Walking ahead without running')
+ const [fast,slow,none]=paces.map(m=>m.readFloatBE(m.length-4))
+ assert.ok(fast!<1&&slow!<fast!-.2&&slow!>=.2&&none===0&&paces.length===3,paces.map(m=>m.readFloatBE(m.length-4)).join())
  const beforeArrow=packets.length
- await sticks.nth(1).press('Shift+ArrowDown')
+ await sticks.nth(2).press('Shift+ArrowDown')
  await sticks.nth(2).focus()
  await p.keyboard.down('ArrowLeft')
  await p.evaluate(()=>window.dispatchEvent(new Event('blur')))
  await p.keyboard.up('ArrowLeft')
  await p.waitForTimeout(100)
- assert.deepEqual(packets.slice(beforeArrow),[floats('/input/LookVertical',[-.1]),floats('/input/LookVertical',[0]),
-   floats('/input/SpinHoldLR',[-1]),floats('/input/SpinHoldLR',[0])])
+ assert.deepEqual(packets.slice(beforeArrow),[floats('/input/MoveHoldFB',[-.1]),floats('/input/MoveHoldFB',[0]),
+   floats('/input/SpinHoldCwCcw',[-1]),floats('/input/SpinHoldCwCcw',[0])])
  assert.equal(await p.locator('.stick.down').count(),0)
  const beforePad=packets.length
- await changeGaze('each')
- assert.deepEqual(await gazePaths(),['LeftRightPitchYaw'])
- assert.equal(await distanceBar.count(),0)
- assert.deepEqual(await p.locator('#gaze-fields .drag-pad b').allTextContents(),['左目','右目'])
- assert.equal(await gazePads.count(),2)
- const [leftEye,rightEye]=await gazePads.evaluateAll(els=>els.map(el=>el.getBoundingClientRect().toJSON()))
- assert.ok(leftEye.right<rightEye.left&&leftEye.top===rightEye.top&&leftEye.height===rightEye.height)
- const face=p.locator('[data-path="/tracking/eye/LeftRightPitchYaw"] [data-plane="2"]')
- const size=await face.boundingBox()
- assert.ok(size)
- await face.click({position:{x:size.width*.5,y:size.height*.12}})
- await face.click({position:{x:size.width*.5,y:size.height*.88}})
+ await pickJoint('rightEye')
+ assert.equal(await distance.count(),0)
+ assert.deepEqual(await eyeValues(),['0','0','0'])
+ assert.equal(await p.locator('[data-eye]:visible').count(),2)
+ assert.equal(packets.length,beforePad,'Choosing an eye sends nothing')
+ const setEye=async(key:string,value:string,path:string,values:number[])=>{
+   await eye(key).fill(value)
+   await p.waitForTimeout(100)
+   assert.deepEqual(packets.at(-1),sentPacket(path,values))
+ }
+ // Only the chosen eye moves. Up is positive in the panel and negative in VRChat.
+ await setEye('yaw','20',facePath,[0,0,0,20])
+ await setEye('pitch','12',facePath,[0,0,-12,20])
+ await setEye('lid','40',facePath,[0,0,-12,20,0,.4])
+ await pickJoint('leftEye')
+ assert.deepEqual(await eyeValues(),['0','0','0'])
+ await setEye('yaw','-15',facePath,[0,-15,-12,20,0,.4])
+ await setEye('lid','100',facePath,[0,-15,-12,20,1,.4])
+ await snap('EachEye')
+ const combined='/tracking/eye/CenterPitchYawDist'
+ await pickJoint('eyes')
+ assert.equal(await p.locator('[data-eye]:visible').count(),1)
+ assert.deepEqual(await eyeValues(),['0','0','0','1'])
+ await setEye('yaw','30',combined,[0,30,1])
+ await setEye('metres','1.12',combined,[0,30,1.12])
+ await distance.click()
  await p.waitForTimeout(100)
- assert.deepEqual(packets.slice(beforePad),[floats('/tracking/eye/LeftRightPitchYaw',[0,0,-5,0]),floats('/tracking/eye/LeftRightPitchYaw',[0,0,0,0])])
+ assert.ok(await eye('metres').isDisabled())
+ assert.deepEqual(packets.at(-1),floats('/tracking/eye/CenterPitchYaw',[0,30]))
+ await setEye('yaw','28','/tracking/eye/CenterPitchYaw',[0,28])
+ await distance.click()
+ await p.waitForTimeout(100)
+ assert.deepEqual(packets.at(-1),floats(combined,[0,28,1.12]))
+ // Dragging the point in front of the face moves the eyes and the numbers.
+ await click('pose:fit')
+ const gazeAt=(await p.locator('[data-eye="0"]').boundingBox())!
+ await p.mouse.move(gazeAt.x+gazeAt.width/2,gazeAt.y+gazeAt.height/2)
+ await p.mouse.down()
+ await p.mouse.move(gazeAt.x+gazeAt.width/2+4,gazeAt.y+gazeAt.height/2-6,{steps:3})
+ await p.mouse.up()
+ await p.waitForTimeout(100)
+ const [side,up]=(await eyeValues()).map(Number)
+ // Facing the camera, the avatar's left is on the right of the screen.
+ assert.ok(side!<28&&up!>0,`The point leads the eyes: ${side}, ${up}`)
+ assert.deepEqual(packets.at(-1),floats(combined,[-up!,side!,1.12]))
+ await p.locator('[data-eye="0"]').press('ArrowRight')
+ await p.waitForTimeout(100)
+ assert.equal(+(await eyeValues())[0]!,+(side!+1).toFixed(1))
+ const blink='/tracking/eye/EyesClosedAmount'
+ await setEye('lid','25',blink,[.25])
+ const beforeRepeat=repeats
+ for(let i=0;i<30&&repeats===beforeRepeat;i++)await p.waitForTimeout(100)
+ assert.ok(repeats>beforeRepeat,'A set gaze keeps repeating')
+ await snap('Gaze')
+ // Each choice keeps its own values.
+ await pickJoint('leftEye')
+ assert.deepEqual(await eyeValues(),['-15','0','100'])
+ await pickJoint('eyes')
+ // The view compass is independent of the selected joint and its rotation.
+ assert.ok(await p.locator('.pose-gimbal').isHidden())
+ const look=p.locator('.pose-look'),beforeLook=packets.length
+ await look.press('Shift+ArrowDown')
+ await pickJoint('head')
+ assert.deepEqual(await p.locator('.pose-gimbal g:not([hidden])').evaluateAll(groups=>groups.map(g=>g.getAttribute('data-look'))),['x','y','z'])
+ assert.match(await p.locator('#poseHeadHint').innerText(),/Runtime Pose/)
+ const angles=()=>p.locator('#poseFields input[type=number][data-part=head]').evaluateAll(fields=>fields.map(f=>(f as HTMLInputElement).valueAsNumber))
+ await p.locator('#poseFields input[type=number][data-part=head][data-axis-index="0"]').fill('17')
+ await look.focus()
+ await p.locator('#poseStage[aria-busy=true]').waitFor({state:'hidden'})
+ const compass=(await look.boundingBox())!
+ const cx=compass.x+compass.width/2,cy=compass.y+compass.height/2
+ // The band around the head turns slowly. Past it, the view turns at full speed.
+ await p.mouse.move(cx,cy-compass.height*.42)
+ await p.mouse.down()
+ await p.mouse.move(cx,cy-compass.height*.7)
+ await p.mouse.move(cx+compass.width*.7,cy)
+ assert.equal(await p.locator('.pose-look.down').count(),1)
+ assert.ok(await p.locator('.pose-halo .lit').getAttribute('d'))
+ await snap('ViewCompass')
+ await p.mouse.up()
+ await p.waitForTimeout(100)
+ assert.deepEqual(packets.slice(beforeLook),[
+   floats('/input/LookVertical',[-.55]),floats('/input/LookVertical',[0]),
+   floats('/input/LookVertical',[.815]),floats('/input/LookVertical',[1]),
+   floats('/input/LookHorizontal',[1]),floats('/input/LookVertical',[0]),
+   floats('/input/LookHorizontal',[0])
+ ])
+ assert.deepEqual(await angles(),[17,0,0])
+ assert.equal(await p.locator('.pose-halo .lit').getAttribute('d'),'')
+ await p.keyboard.press('Control+z')
+ await p.waitForFunction(()=>document.querySelector<HTMLInputElement>('#poseFields [data-part=head][type=number]')!.valueAsNumber===0)
+ // A receiver needs an active avatar session. Tracker output does not send the head.
+ const pose=await p.evaluate(()=>state.pose)
+ // Without a receiver or trackers, the 3D view says what the avatar needs.
+ const lacks=p.locator('#poseLacks')
+ clients={pose:{...pose,avatar:false,trackers:false}}
+ await lacks.waitFor()
+ assert.match(await lacks.innerText(),/VRCQ for Unity/)
+ clients={pose:{...pose,avatar:true,parts:['body']}}
+ await lacks.waitFor({state:'hidden'})
+ await p.waitForFunction(()=>$('#poseHeadHint').textContent?.includes('この部位'))
+ clients={pose:{...pose,avatar:true,parts:['head']}}
+ await p.waitForFunction(()=>$('#poseHeadHint').textContent?.includes('VRChatに反映'))
+ clients={pose:{...pose,avatar:true,parts:['head'],mode:'avatar'}}
+ await p.waitForFunction(()=>$('#poseHeadHint').textContent==='')
+ clients={}
+ await p.waitForFunction(()=>$('#poseHeadHint').textContent?.includes('Runtime Pose'))
+ // Two more past the fingertips of a hand turn what it holds, and leave the pose alone.
+ await pickJoint('rightHand')
+ assert.equal(await p.locator('.pose-gimbal g:not([hidden])').count(),4)
+ const spin=await p.locator('.pose-held').boundingBox()
+ const spinBefore=packets.length,bend=await p.locator('#poseFields [type=number][data-part=rightHand]:not([data-xyz])').first().inputValue()
+ for(let dx=0;dx<60&&!await p.locator('.pose-gimbal g.near[data-look=SpinHoldLR]').count();dx+=3)await p.mouse.move(spin!.x+spin!.width/2+dx,spin!.y+spin!.height/2)
+ const grip=await p.locator('.pose-gimbal g.near[data-look=SpinHoldLR] .hit').count()
+ assert.equal(grip,1)
+ await p.mouse.down()
+ await p.mouse.move(spin!.x-40,spin!.y-40,{steps:3})
+ await p.mouse.move(spin!.x+90,spin!.y+90,{steps:3})
+ await p.mouse.up()
+ await p.waitForTimeout(100)
+ const spun=packets.slice(spinBefore)
+ assert.ok(spun.length>=2&&spun.every(m=>m.includes('/input/SpinHoldLR')),'Only the held object turns')
+ assert.deepEqual(spun.at(-1),floats('/input/SpinHoldLR',[0]))
+ assert.equal(await p.locator('#poseFields [type=number][data-part=rightHand]:not([data-xyz])').first().inputValue(),bend)
+ await pickJoint('eyes')
+ // A panel closes at its title and stays closed.
+ assert.equal(await p.locator('.pose-inspector .fold').count(),0)
+ const listed=p.locator('[data-action="pose:clip:b-sit"]')
+ await click('fold:vrcq')
+ await listed.waitFor({state:'hidden'})
+ await p.waitForFunction(()=>snapshot.config.sidebar.folded.includes('vrcq'))
+ await click('go:avatar')
+ await click('go:pose')
+ await listed.waitFor({state:'attached'})
+ assert.ok(await listed.isHidden())
+ await click('fold:vrcq')
+ await listed.waitFor()
+ await p.waitForFunction(()=>!snapshot.config.sidebar.folded.length)
+ await p.mouse.move(0,0)
+ await snap('Tracking')
+ await p.setViewportSize({width:718,height:760})
+ await checkPad()
+ await snap('TrackingTall')
+ await p.setViewportSize({width:1008,height:612})
+ // Resetting looks ahead, opens the eyes and stops repeating them.
+ const gazeReset=b('inputReset:eyes')
+ await gazeReset.click()
+ await p.waitForFunction(()=>!state.gaze)
+ await p.waitForTimeout(100)
+ assert.deepEqual(await eyeValues(),['0','0','0','1'])
+ assert.ok(await distance.isChecked()&&await gazeReset.isDisabled())
+ const afterReset=repeats
+ await p.waitForTimeout(300)
+ assert.equal(repeats,afterReset)
+ // Inputs that need VR mode have their own page under Avatar.
+ await click('go:vr')
+ assert.equal(await b('go:vr').getAttribute('aria-current'),'page')
+ assert.deepEqual(await buttonNames('#content'),vrButtons.filter(name=>!/^(Grab|Drop)/.test(name)))
+ assert.equal(await p.locator('.vector').count(),18)
+ assert.equal(await p.locator('.trackers tbody tr').count(),9)
+ assert.equal(await p.locator('.trackers .orientation').count(),9)
+ assert.ok(await p.locator('.orientation').evaluateAll(faces=>faces.every(face=>
+   [...face.querySelectorAll('text')].map(text=>text.textContent).sort().join('')==='XYZ')))
+ await checkVr()
+ await snap('VR')
+ await tapButton('UseRight')
+ // One button grabs, then drops.
+ const grab=b('latch:GrabLeft'),beforeGrab=packets.length
+ assert.equal(await grab.textContent(),'つかむ')
+ await grab.click()
+ await p.waitForFunction(()=>$('[data-action="latch:GrabLeft"]').textContent==='離す')
+ // The switch survives losing the focus.
+ await p.evaluate(()=>window.dispatchEvent(new Event('blur')))
+ await p.waitForTimeout(200)
+ assert.deepEqual((await getState()).held,['/input/GrabLeft'])
+ await grab.click()
+ await p.waitForFunction(()=>$('[data-action="latch:GrabLeft"]').textContent==='つかむ'&&!state.held.length)
+ assert.deepEqual(packets.slice(beforeGrab),([['Grab',1],['Grab',0],['Drop',1],['Drop',0]] as const).map(([name,v])=>
+   Buffer.concat([str('/input/'+name+'Left'),str(',i'),Buffer.from([0,0,0,v])])))
+ // Both hands have the same controls.
+ assert.equal(await p.locator('[data-axis]').count(),0)
  const position='/tracking/trackers/8/position',rotation='/tracking/trackers/8/rotation'
  const orientation=(path:string,start=0)=>p.locator('[data-path="'+path+'"] [data-plane="'+start+'"] .orientation').innerHTML()
  const neutral=await orientation(rotation)
  await drag(position,'.orbit',24,-12,[0.24,0.12,0])
  await drag(position,'[data-index="2"]',-15,0,[0.24,0.12,-0.15])
- await drag('/tracking/eye/LeftRightPitchYaw','[data-plane="2"]',20,-12,[0,0,-12,20])
- // Only the eye that moved shows it, and the dot stays there.
- const dot=(start:number)=>p.locator('[data-path="/tracking/eye/LeftRightPitchYaw"] [data-plane="'+start+'"] .cursor').evaluate(el=>[+el.getAttribute('cx')!,+el.getAttribute('cy')!])
- assert.deepEqual(await dot(0),[32,32])
- const moved=await dot(2)
- assert.ok(moved[0]>32&&moved[1]<32)
- await drag('/tracking/eye/LeftRightPitchYaw','[data-plane="0"]',-15,8,[8,-15,-12,20])
- assert.deepEqual(await dot(2),moved)
- await snap('EachEye')
- await changeGaze('both')
- assert.deepEqual(await gazePaths(),['CenterPitchYawDist'])
- assert.equal(await gazePads.count(),1)
- // Distance changes preserve the angles. A nearly straight drag keeps the other axis.
- const combined='/tracking/eye/CenterPitchYawDist'
- await drag(combined,'.orbit',30,-4,[0,30,1])
- await distanceBar.fill('1.11')
- await p.waitForTimeout(100)
- assert.deepEqual(packets.at(-1),floats(combined,[0,30,1.11]))
- await distanceBar.press('ArrowRight')
- await p.waitForTimeout(100)
- assert.deepEqual(packets.at(-1),floats(combined,[0,30,1.12]))
- assert.equal(await distanceText.textContent(),'1.12 m')
- await distance.click()
- await p.waitForTimeout(100)
- assert.ok(await distanceBar.isDisabled())
- assert.deepEqual(await gazePaths(),['CenterPitchYaw'])
- assert.deepEqual(packets.at(-1),floats('/tracking/eye/CenterPitchYaw',[0,30]))
- await drag('/tracking/eye/CenterPitchYaw','.orbit',30,-4,[0,45])
- await distance.click()
- await p.waitForTimeout(100)
- assert.deepEqual(await gazePaths(),['CenterPitchYawDist'])
- assert.equal(await gazePads.count(),1)
- assert.deepEqual(packets.at(-1),floats(combined,[0,45,1.12]))
- await changeGaze('each')
- await changeGaze('both')
- assert.equal(await distanceBar.inputValue(),'1.12')
- assert.equal(await distanceText.textContent(),'1.12 m')
- const blink='/tracking/eye/EyesClosedAmount'
- const beforeBlink=packets.length
- await p.locator('input[data-path="'+blink+'"]').fill('0.25')
- await p.waitForTimeout(100)
- assert.deepEqual(packets.slice(beforeBlink),[floats(blink,[0.25])])
- assert.equal(await p.locator('.blink output').textContent(),'25%')
- const beforeRepeat=repeats
- for(let i=0;i<30&&repeats===beforeRepeat;i++)await p.waitForTimeout(100)
- assert.ok(repeats>beforeRepeat,'A set gaze keeps repeating')
- await snap('Gaze')
- await p.mouse.move(0,0)
- await p.locator('.blink input').blur()
- await snap('Tracking')
  await p.setViewportSize({width:718,height:760})
- await p.locator('.input-options').evaluate(el=>el.scrollIntoView())
- await checkPad()
+ await checkVr()
  assert.ok(await p.locator('.trackers .compass').evaluateAll(els=>els.every(el=>{
    const r=el.getBoundingClientRect()
    return r.width>=56&&Math.abs(r.height-r.width)<1
  })))
- await snap('TrackingTall')
+ await snap('VRTall')
  await p.setViewportSize({width:1008,height:612})
- const beforeNumber=packets.length
- await changeMode('axes','number')
- assert.ok(await p.locator('#input-trackers .orbit').first().isVisible())
- await p.locator('[data-path="/input/Vertical"]').fill('-0.4')
- await p.locator('[data-hold="axis:Vertical"]').click()
- await p.waitForTimeout(100)
- assert.deepEqual(packets.slice(beforeNumber),[floats('/input/Vertical',[-0.4]),floats('/input/Vertical',[0])])
- await changeMode('eyes','number')
  await changeMode('trackers','number')
- await checkPad()
- assert.deepEqual(await gazePaths(),['CenterPitchYaw','CenterPitchYawDist','CenterVec','CenterVecFull'])
- assert.equal(await p.locator('.vector input[data-path]').count(),23)
+ await checkVr()
+ assert.equal(await p.locator('.vector input[data-path]').count(),18)
  assert.equal(await p.locator('input[data-path="'+position+'"]').inputValue(),'0.24,0.12,-0.15')
- assert.equal(await p.locator('input[data-path="'+blink+'"]').inputValue(),'0.25')
- await snap('TrackingNumeric')
- const distanceField=p.locator('input[data-path="/tracking/eye/CenterPitchYawDist"]')
- await distanceField.fill('0, 30, 2')
- await changeGaze('each')
- assert.deepEqual(await gazePaths(),['LeftRightPitchYaw','LeftRightVec'])
- assert.equal(await p.locator('input[data-path="'+blink+'"]').inputValue(),'0.25')
- await changeGaze('both')
- assert.equal(await distanceField.inputValue(),'0, 30, 2')
- // Restoring a mode sends its last applied value and leaves unsent edits alone.
- const monitor=(await call({op:'state',monitor:true})).data.log
- assert.deepEqual(monitor?.find(row=>row[0]==='TX')?.slice(1),['/tracking/eye/CenterPitchYawDist',[0,45,Math.fround(1.12)]])
- await changeGaze('each')
- await vector('/tracking/eye/LeftRightVec',[0,1,0,0,0,1])
  await vector('/tracking/trackers/1/position',[1,9.3,2])
  await vector(rotation,[10,20,30])
- const beforeMode=packets.length
- await changeAll('drag')
- assert.equal(packets.length,beforeMode)
- assert.deepEqual(await dot(2),moved)
+ await snap('VRNumeric')
+ await changeMode('trackers','drag')
  assert.equal(await p.locator('[data-path="/tracking/trackers/1/position"] .components').textContent(),'1, 9.3, 2')
  const turned=await orientation(rotation)
  assert.notEqual(turned,neutral)
@@ -1457,29 +1640,18 @@ async function main(){
  assert.notEqual(tilted,turned)
  await drag(rotation,'[data-index="2"]',12,0,[-5,15,36])
  assert.notEqual(await orientation(rotation),tilted)
- await drag('/tracking/eye/LeftRightPitchYaw','[data-index="3"]',20,0,[8,-15,-12,40])
  const beforeFine=packets.length
  await p.locator('[data-path="'+position+'"] [data-index="2"]').press('Shift+ArrowLeft')
  await p.waitForTimeout(100)
  assert.deepEqual(packets.slice(beforeFine),[floats(position,[0.24,0.12,-0.151])])
  assert.equal(await p.locator('[data-path="'+position+'"] .components').textContent(),'0.24, 0.12, -0.151')
- // Resetting looks ahead, opens the eyes and stops repeating them.
- const gazeReset=b('inputReset:eyes'),beforeReset=packets.length
- await gazeReset.click()
- await p.waitForFunction(()=>$('.blink output').textContent==='0%'&&!state.gaze)
- await p.waitForTimeout(100)
- assert.deepEqual(packets.slice(beforeReset),[floats('/tracking/eye/LeftRightPitchYaw',[0,0,0,0]),floats(blink,[0])])
- assert.ok(await gazeReset.isDisabled())
- assert.deepEqual(await dot(2),[32,32])
- await changeGaze('both')
- assert.deepEqual(await p.locator('#gaze-fields .components').allTextContents(),['0, 0'])
- assert.ok(await distance.isChecked()&&await distanceBar.isEnabled())
- assert.equal(await distanceBar.inputValue(),'1')
- assert.equal(await distanceText.textContent(),'1 m')
- assert.ok(await gazeReset.isDisabled())
- const afterReset=repeats
- await p.waitForTimeout(300)
- assert.equal(repeats,afterReset)
+ await call({op:'pause',value:true})
+ await p.waitForFunction(()=>state.paused)
+ assert.equal(await p.locator('.input-fields :enabled').count(),0)
+ assert.equal(await p.locator('[data-hold]:enabled').count(),0)
+ await call({op:'pause',value:false})
+ await p.waitForFunction(()=>!state.paused)
+ await click('go:avatar')
  // A lost connection replaces the page even while typing, and keeps the message.
  await text.fill('unsent')
  clients={connected:false}
@@ -1494,12 +1666,16 @@ async function main(){
  await p.waitForFunction(()=>state.paused)
  assert.equal(await p.locator('.input-fields :enabled').count(),0)
  assert.equal(await p.locator('[data-hold]:enabled').count(),0)
- assert.ok(await p.locator('#heightBar').isDisabled())
  assert.ok(await sync.isDisabled())
  assert.ok(await b('chat').isDisabled())
+ await click('go:pose')
+ await p.locator('#poseFields').waitFor()
+ assert.ok(await p.locator('#heightBar').isDisabled())
+ assert.equal(await p.locator('.stick:enabled').count(),0)
  await call({op:'pause',value:false})
  await p.waitForFunction(()=>!state.paused)
- assert.ok(await p.locator('#input-trackers .orbit').first().isEnabled())
+ await p.locator('.pose-walk:enabled').waitFor()
+ await p.locator('[data-eye-field=yaw]:enabled').first().waitFor()
  await click('go:settings')
  await click('go:advanced')
  await p.locator('#log code').first().waitFor()
@@ -1644,16 +1820,19 @@ async function main(){
  await click('shortcuts')
  const profile=p.locator('#keyProfile')
  await profile.selectOption('Sample')
- const fireKey=p.locator('#keyList select[data-parameter="Sample/Action"]').nth(1)
- const zoomKey=p.locator('#keyList select[data-parameter="Sample/Zoom"]')
- assert.equal(await p.locator('#keyList select[data-parameter="Sample/Near"]').inputValue(),'H')
- assert.equal(await p.locator('#keyList select[data-parameter="Sample/Far"]').inputValue(),'J')
- assert.equal(await fireKey.inputValue(),'MouseLeft')
- const firePreview=p.locator('#keyList .key-preview:has(+ select[data-parameter="Sample/Action"])').nth(1)
- assert.equal(await firePreview.locator('.mouse-key').count(),1)
- await fireKey.selectOption('F7')
- assert.equal(await firePreview.locator('.keycap text').textContent(),'F7')
- await zoomKey.selectOption('')
+ const fireKey=p.locator('#keyList .record[data-parameter="Sample/Action"]').nth(1)
+ const zoomKey=p.locator('#keyList .record[data-parameter="Sample/Zoom"]')
+ assert.equal(await p.locator('#keyList .record[data-parameter=\"Sample/Near\"]').getAttribute('value'),'H')
+ assert.equal(await p.locator('#keyList .record[data-parameter=\"Sample/Far\"]').getAttribute('value'),'J')
+ assert.equal(await fireKey.getAttribute('value'),'MouseLeft')
+ assert.equal(await fireKey.locator('.mouse-key').count(),1)
+ await fireKey.click()
+ await fireKey.click({button:'right'})
+ assert.equal(await fireKey.getAttribute('value'),'MouseRight')
+ await p.keyboard.press('F7')
+ assert.equal(await fireKey.locator('.keycap text').textContent(),'F7')
+ await zoomKey.locator('+ .key-pick').selectOption('')
+ assert.ok(!await fireKey.evaluate(el=>el.classList.contains('recording')))
  await snap('KeyBindings')
  await p.setViewportSize({width:638,height:512})
  await snap('KeyBindingsSmall')
@@ -1666,14 +1845,14 @@ async function main(){
  await click('go:settings')
  await click('shortcuts')
  await profile.selectOption('Sample')
- assert.equal(await zoomKey.inputValue(),'')
+ assert.equal(await zoomKey.getAttribute('value'),'')
  await click('resetKeys')
- assert.equal(await fireKey.inputValue(),'MouseLeft')
- assert.equal(await zoomKey.inputValue(),'Alt')
+ assert.equal(await fireKey.getAttribute('value'),'MouseLeft')
+ assert.equal(await zoomKey.getAttribute('value'),'Alt')
  await click('cancel')
  await click('shortcuts')
  await profile.selectOption('Sample')
- assert.equal(await fireKey.inputValue(),'F7')
+ assert.equal(await fireKey.getAttribute('value'),'F7')
  await click('resetKeys')
  await p.locator('#saveKeys').click()
  await p.locator('dialog').waitFor({state:'hidden'})
@@ -1701,7 +1880,7 @@ async function main(){
  await click('startup:unity:ui')
  await checkStartup('ui','off')
  await snap('SettingsEnglish')
- assert.deepEqual(await topPages(),['Avatar','Controls','Pose','Wardrobe','Expression','Gimmicks','Parameters','Camera','User','Friends','Worlds','Settings','General','Appearance','Advanced','Connect'])
+ assert.deepEqual(await topPages(),['Avatar','Communication','VR','Pose','Wardrobe','Expression','ShapeKey','Gimmicks','Parameters','Camera','User','Friends','Worlds','Settings','General','Appearance','Advanced','Connect'])
  assert.equal(await link.getAttribute('aria-label'),'Connect to VRChat')
  assert.equal(await b('keys').getAttribute('aria-label'),'Mouse & key bindings')
  await checkWidth('English settings')
@@ -1716,15 +1895,17 @@ async function main(){
  await checkWidth('connected parameters')
  await snap('SmallParameters')
  await click('go:avatar')
- await checkPad()
+ await checkWidth('small communication')
  assert.ok(await p.evaluate(()=>$('.input-utility').getBoundingClientRect().bottom<=innerHeight))
  await snap('SmallInput')
- await p.locator('.input-options').evaluate(el=>el.scrollIntoView())
- await snap('SmallTracking')
- await changeAll('number')
+ await click('go:pose')
+ await p.locator('#poseFields input').first().waitFor()
  await checkPad()
- await snap('SmallTrackingNumeric')
- await click('go:vrchat')
+ await snap('SmallTracking')
+ await click('go:vr')
+ await checkVr()
+ await snap('SmallVR')
+ await openLink()
  assert.equal(await linkSection.locator('h2').textContent(),'Connect')
  assert.equal(await b('hotReload').getAttribute('aria-label'),'Hot reload')
  await checkWidth('small hot reload')
@@ -1741,13 +1922,17 @@ async function main(){
  await click('linkCloud')
  await b('openCloud').waitFor()
  await checkWidth('small sign-in')
- // Below 590 px the two settings columns stack and the page scrolls.
- await p.setViewportSize({width:638,height:512})
- await checkHeight('small sign-in')
- await p.setViewportSize({width:568,height:512})
+ // Resizing closes the panel. It fits the smallest window too.
+ for(const width of [638,568]){
+   await p.setViewportSize({width,height:512})
+   await linkPanel.waitFor({state:'hidden'})
+   await openLink()
+   assert.ok(await linkPanel.evaluate(el=>{const r=el.getBoundingClientRect();return r.top>=0&&r.right<=innerWidth&&el.scrollWidth<=el.clientWidth}))
+ }
  await snap('SmallCloudSignIn')
  await click('unlinkCloud')
  cloud=undefined
+ await p.keyboard.press('Escape')
  await click('go:settings')
  assert.equal(await b('go:advanced').textContent(),'Advanced')
  await click('go:advanced')
@@ -1756,11 +1941,13 @@ async function main(){
  await click('osc')
  await p.waitForFunction(()=>!state.config.osc)
  assert.equal((await getState()).receive,0)
- for(const page of ['vrchat','settings','advanced','general','appearance','camera','avatar','parameters','deck']){
+ for(const page of ['settings','advanced','general','appearance','camera','avatar','vr','parameters','deck']){
    await click('go:'+page)
    await checkWidth(page)
-   if(page==='vrchat')assert.ok(await b('reloadAvatar').isDisabled())
  }
+ await openLink()
+ assert.ok(await b('reloadAvatar').isDisabled())
+ await p.keyboard.press('Escape')
  await checkOffline()
  await checkHeight('small deck')
  await snap('Small')

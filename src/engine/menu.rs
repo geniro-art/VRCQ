@@ -131,6 +131,46 @@ impl Engine {
         self.params.get(key) == Some(&as_json(arg))
     }
 
+    pub(super) fn shape_state(&self) -> Vec<Value> {
+        let Some(tree) = self.viewer.tree.as_ref().filter(|_| self.has_menu()) else {
+            return Vec::new();
+        };
+        tree.shapes.iter().map(|group| {
+            let keys: Vec<_> = group.keys.iter().map(|item| {
+                let key = &item.axes[0];
+                json!({"label":item.label, "global":key.starts_with("VRCQ_SK_G_"),
+                    "enabled":self.menu_enabled(item), "value":self.params.get(key), "initial":item.value})
+            }).collect();
+            json!({"mesh":group.mesh,"keys":keys})
+        }).collect()
+    }
+
+    // ShapeKeys never activate or release an Expression submenu parameter.
+    pub(super) fn shape_key(&mut self, v: &Value, index: usize) -> Res<()> {
+        if !self.has_menu() || self.paused || v["generation"].as_u64() != Some(self.generation) {
+            return Err("ShapeKey unavailable or changed".into());
+        }
+        let group = v["group"].as_u64().ok_or("Missing mesh")? as usize;
+        let item = self
+            .viewer
+            .tree
+            .as_ref()
+            .and_then(|tree| tree.shapes.get(group))
+            .and_then(|mesh| mesh.keys.get(index))
+            .filter(|item| self.menu_enabled(item))
+            .ok_or("ShapeKey unavailable")?;
+        let value = match v["action"].as_str() {
+            Some("reset") => item.value,
+            Some("set") => v["value"]
+                .as_f64()
+                .filter(|x| (0.0..=1.0).contains(x))
+                .ok_or("Invalid ShapeKey value")?,
+            _ => return Err("Invalid ShapeKey action".into()),
+        };
+        let key = item.axes[0].clone();
+        self.menu_send(&key, Scalar::Float.arg(value)?)
+    }
+
     pub(super) fn expression_state(&self, state: &mut Value, known_icons: &Value) {
         let Some(tree) = &self.viewer.tree else {
             return;

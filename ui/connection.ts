@@ -66,14 +66,14 @@ function gameStatus(){
  return !osc?t('オフ','Off'):busy?phaseLabel(busy):state.connectedProfiles.includes(id)?t('接続中','Connected'):t('接続待ち','Waiting for VRChat')
 }
 
-/** The game on the connection page. Its one button starts, connects or disconnects it. */
+/** The game in the connection panel. Its one button starts, connects or disconnects it. */
 function gameLink(){
  const {id,osc}=requestedLink(),step=clientPhase(id),up=clientRunning(id)
  const [symbol,name]:[SymbolName,string]=!up&&!step?['play',t('起動','Launch')]:osc?['unlink',t('切断','Disconnect')]:['link',t('接続','Connect')]
  return linkRow($('#vrcImage').innerHTML,t('ゲーム','Game'),gameStatus(),linkTool('client:'+id,symbol,name,!up&&step&&osc?'disabled':''))
 }
 const linkRow=(image:string,name:string,status:string,tools:string)=>
- `<div class="setting link-row"><i>${image}</i><div class="grow"><h3>${name}</h3><small>${status}</small></div>${tools}</div>`
+ `<div class="setting link-row"><i>${image}</i><div class="grow"><h3>${name}</h3><small title="${status}">${status}</small></div>${tools}</div>`
 const linkTool=(action:string,symbol:SymbolName,name:string,extra='')=>btn(action,icon(symbol,17),'tool',`title="${name}" aria-label="${name}" ${extra}`)
 
 // The name beside either VRChat mark opens the same menu. It only handles profiles.
@@ -116,11 +116,30 @@ $('#linkMenu').onkeydown=e=>{
  const at=items.indexOf(document.activeElement as HTMLButtonElement)
  items[(at+(e.key==='ArrowDown'?1:at<0?0:-1)+items.length)%items.length]?.focus()
 }
-addEventListener('resize',()=>{if($('#linkMenu').matches(':popover-open'))$('#linkMenu').hidePopover()})
+/** The browser opens the panel after this click, always at the bottom left. */
+function placeLinkPanel(){
+ const box=$('#connection').getBoundingClientRect(),panel=$('#linkPanel')
+ fillLinkPanel()
+ panel.style.left=box.left+6+'px'
+ panel.style.bottom=innerHeight-box.top+6+'px'
+}
+function fillLinkPanel(){
+ const panel=$('#linkPanel'),html=vrchatLink()
+ if(panel.dataset.version!==html){
+   const active=panel.contains(document.activeElement)?document.activeElement as HTMLElement:null
+   const focused=active&&(active.id?'#'+active.id:`[data-action="${active.dataset.action}"]`)
+   fill(panel,html)
+   if(focused)panel.querySelector<HTMLElement>(focused)?.focus()
+ }
+ paintSettings()
+}
+$('#linkPanel').addEventListener('toggle',e=>{if((e as ToggleEvent).newState==='closed')fill($('#linkPanel'),'')})
+addEventListener('resize',()=>{for(const el of [$('#linkMenu'),$('#linkPanel')])if(el.matches(':popover-open'))el.hidePopover()})
 function paintConnection(){
  paintLinks($('#connection'))
- if($('#welcome'))paintLinks($('#welcome'))
+ document.querySelectorAll<HTMLElement>(':is(#welcome,.welcome)').forEach(paintLinks)
  paintLinkMenu()
+ if($('#linkPanel').matches(':popover-open'))fillLinkPanel()
 }
 async function selectLink(id:number,osc:boolean){
  const next=pendingLink={id,osc}

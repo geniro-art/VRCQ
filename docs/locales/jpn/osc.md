@@ -44,7 +44,7 @@ OSCQuery の応答があるか、8 秒以内に OSC が届いていれば、つ�
 | 目の高さ | `/avatar/eyeheight` |
 | ボタンと軸 | `/input/…` |
 | チャット | `/chatbox/input`、`/chatbox/typing` |
-| 目線、トラッカー | `/tracking/eye/…`、`/tracking/trackers/…` |
+| 目線、トラッカー | `/tracking/eye/…`、`/tracking/face/v1`、`/tracking/trackers/…` |
 | カメラ | `/usercamera/…` |
 | ドリー | `/dolly/…` |
 

@@ -1,14 +1,15 @@
 // Lists of the linked VRChat account, shared by Wardrobe, User, Friends and Worlds.
 const isCloud=(page:string)=>['wardrobe','user','friends','worlds'].includes(page)
 let cloudLists:CloudLists={},cloudWorlds:Record<string,string>={}
-let cloudShown:{page:string;revision:number}|undefined
+// The revision each page has. Several open pages take turns asking.
+let cloudShown:Record<string,number>={},cloudTurn=0
 let cloudOutcome:number|undefined
 const cloudFilter:Record<string,string>={}
 const chosenList:Record<string,string>={wardrobe:'mine',worlds:'recent'}
 
 function cloudRequest(){
- const page=[tab,...sidePages()].filter(isCloud).join()
- return page?{cloud:page,cloudKnown:cloudShown?.page===page?cloudShown.revision:undefined}:{}
+ const pages=shownPages().filter(isCloud),page=pages[cloudTurn++%pages.length]
+ return page?{cloud:page,cloudKnown:cloudShown[page]}:{}
 }
 function receiveCloud(cloud:CloudState|null|undefined){
  if(!cloud){
@@ -16,14 +17,14 @@ function receiveCloud(cloud:CloudState|null|undefined){
    profileDraft={}
    // A focused field is never repainted, so it would keep the old text.
    document.querySelector<HTMLElement>('[data-profile]:focus')?.blur()
-   cloudShown=undefined
+   cloudShown={}
    pictures.clear()
    return
  }
  if(cloud.lists&&cloud.page){
-   cloudLists=cloud.lists
+   cloudLists={...cloudLists,...cloud.lists}
    cloudWorlds=cloud.worlds??cloudWorlds
-   cloudShown={page:cloud.page,revision:cloud.revision}
+   cloudShown[cloud.page]=cloud.revision
  }
  if(!cloud.page)return
  const outcome=cloud.outcome
@@ -45,7 +46,7 @@ function outcomeText(action:string,error:string|null){
 
 function linkPrompt(){
  return `<div class="empty"><h1>${t('先に VRChat と連携してください','Link to VRChat first')}</h1>
-   <div class="row">${btn('go:vrchat',t('VRChat と連携','Link to VRChat'),'primary')}</div></div>`
+   <div class="row">${btn('go:vrchat',t('VRChat と連携','Link to VRChat'),'primary','popovertarget="linkPanel"')}</div></div>`
 }
 function listBar(page:string,choices:Record<string,string>){
  const search=t('名前で検索','Search by name')
@@ -66,11 +67,11 @@ async function refreshList(page:string,b:HTMLButtonElement){
 function chooseList(page:string,name:string){
  chosenList[page]=name
  press('cloudList:'+page,name)
- paintPage(page)
+ paint()
 }
 function filterCloud(page:string,value:string){
  cloudFilter[page]=value
- paintPage(page)
+ paint()
 }
 const matches=(page:string,name:string|null)=>(name??'').toLowerCase().includes((cloudFilter[page]??'').trim().toLowerCase())
 

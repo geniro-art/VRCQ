@@ -56,7 +56,7 @@ impl Rig {
                         .clamp(-1., 1.)
                         .acos()
                         .to_degrees()
-                        .min(150.);
+                        .min(160.);
                     set(pose, angles);
                 }
                 for _ in 0..28 {

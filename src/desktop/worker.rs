@@ -17,7 +17,24 @@ use vrcq::{
     release::windows::uninstaller,
     runtime::{Runtime, SignIn},
 };
-use windows_sys::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState;
+use windows_sys::Win32::{
+    Media::{timeBeginPeriod, timeEndPeriod},
+    UI::Input::KeyboardAndMouse::GetAsyncKeyState,
+};
+
+/// Waits normally end on a 15.6 ms grid, which shows as stutter in the camera.
+struct FineTimer;
+impl FineTimer {
+    fn start() -> Self {
+        unsafe { timeBeginPeriod(1) };
+        Self
+    }
+}
+impl Drop for FineTimer {
+    fn drop(&mut self) {
+        unsafe { timeEndPeriod(1) };
+    }
+}
 
 pub(super) enum Request {
     Run(u64, Value, EventLoopProxy<UiEvent>),
@@ -41,6 +58,7 @@ impl Worker {
             let mut next = Instant::now();
             let installed = uninstaller().is_some();
             let mut sign_in: Option<SignInWindow> = None;
+            let mut fine_timer = None;
             loop {
                 if !rt.signing_in() {
                     sign_in = None;
@@ -53,11 +71,18 @@ impl Worker {
                             && startup::clients::selected(focus.pid, e.active_profile());
                         e.sample(foreground, |k| unsafe { GetAsyncKeyState(k as i32) < 0 });
                         8
+                    } else if e.moving_viewpoint() {
+                        8
                     } else if e.wants_osc() {
                         16
                     } else {
                         100
                     };
+                    if !e.moving_viewpoint() {
+                        fine_timer = None;
+                    } else if fine_timer.is_none() {
+                        fine_timer = Some(FineTimer::start());
+                    }
                     next = Instant::now() + Duration::from_millis(delay);
                 }
                 match rx.recv_timeout(next.saturating_duration_since(Instant::now())) {

@@ -15,13 +15,26 @@ pub(crate) const TRACKERS: [(Part, Part); 8] = [
 
 pub(crate) const RECEIVER: &str = "VRCQ/Pose/";
 pub(crate) const ENABLE: &str = "VRCQ/Pose/On";
+// Only a receiver built with Global has synced values. The avatar fills
+// them itself, so VRCQ sends the same parameters either way.
+pub(crate) const SHARED: &str = "VRCQ/Pose/Sync/Value0";
 pub(crate) const BEAT: &str = "VRCQ/Pose/Beat";
+/// Zero leaves the camera in the game alone. Any change between 1 and 2 moves it to the head.
+pub(crate) const VIEW: &str = "VRCQ/Pose/View";
 
 // Same slots as the optional Unity editor helper. Leave eye look and
 // visemes to VRChat. Slots 95+ drive RootT and RootQ.
-pub(crate) fn channels() -> impl Iterator<Item = usize> {
-    (0..15).chain(21..105)
-}
+/// The parts an avatar was built to receive, and where their slots start and end. Toes come after the legs.
+pub(crate) const GROUPS: [(&str, &[(usize, usize)]); 6] = [
+    ("body", &[(0, 9), (95, 105)]),
+    ("head", &[(9, 15)]),
+    ("legs", &[(21, 28), (29, 36)]),
+    ("toes", &[(28, 29), (36, 37)]),
+    ("arms", &[(37, 55)]),
+    ("fingers", &[(55, 95)]),
+];
+/// A receiver built with Global has this if others see every finger joint too.
+pub(crate) const JOINTS: &str = "VRCQ/Pose/Joints";
 
 impl Rig {
     pub fn trackers(&self, frame: &Frame, count: usize, height: f32) -> Vec<(V, V)> {
@@ -39,7 +52,8 @@ impl Rig {
         values
     }
 
-    pub fn channels(&self, frame: &Frame) -> [f32; 105] {
+    /// `shift` moves the whole body by shares of the hip height.
+    pub fn channels(&self, frame: &Frame, shift: V) -> [f32; 105] {
         let mut m = [0.; 105];
         for (p, next, i) in [
             (Spine, Chest, 0),
@@ -69,19 +83,25 @@ impl Rig {
             m[start..start + 8].copy_from_slice(&leg_muscles(self, frame, bones));
             let V(thumb, index, middle) = frame[fingers];
             let V(ring, little, spread) = frame[grip];
+            let V(a, b, c) = frame[bones.spreads[0]];
+            let V(d, e, _) = frame[bones.spreads[1]];
+            let apart = [a, b, c, d, e];
             for (i, flex) in [thumb, index, middle, ring, little].into_iter().enumerate() {
+                let own = frame[bones.digits[i]].array().map(|v| v * -0.02);
                 let k = 55 + side * 20 + i * 4;
                 let stretch = |base: f32| (1. + base) * (1. - flex / 100.) - 1.;
-                let curve = if i == 0 {
-                    [stretch(-0.68), spread * 0.01, stretch(0.25), stretch(0.51)]
+                // The same numbers are in ui/pose-model.ts.
+                let (joints, fan) = if i == 0 {
+                    ([-0.68, 0.25, 0.51], spread * 0.01)
                 } else {
-                    [
-                        stretch(0.67),
-                        spread * 0.015 - 0.5,
-                        stretch(0.81),
-                        stretch(0.81),
-                    ]
+                    ([0.67, 0.81, 0.81], spread * 0.015 - 0.5)
                 };
+                let curve = [
+                    stretch(joints[0]) + own[0],
+                    fan + apart[i] * 0.02,
+                    stretch(joints[1]) + own[1],
+                    stretch(joints[2]) + own[2],
+                ];
                 m[k..k + 4].copy_from_slice(&curve);
             }
         }
@@ -91,7 +111,10 @@ impl Rig {
         for value in &mut m[..55] {
             *value *= 0.5;
         }
-        let bones = self.bones(frame);
+        let mut bones = self.bones(frame);
+        for bone in bones.values_mut() {
+            bone.p = bone.p + shift * self.0[&Hips].1;
+        }
         let offset = self.root_motion(&bones);
         let Q(x, y, z, w) = self.root_rotation(&bones);
         m[95..98].copy_from_slice(&offset.array());
@@ -228,6 +251,7 @@ fn leg_muscles(rig: &Rig, frame: &Frame, side: Side) -> [f32; 8] {
     let V(x, y, z) = frame[leg];
     let V(bend, twist, _) = frame[knee];
     let V(pitch, turn, tilt) = frame[foot];
+    let V(toes, ..) = frame[side.toes];
     let upper = Q::axis(V::X, -x) * Q::axis(V::Z, s * y) * Q::axis(V::Y, s * z);
     let lower = Q::axis(V::X, bend) * Q::axis(V::Y, s * twist);
     let t = (rig.0[&leg] - rig.0[&knee]).normalized() * s;
@@ -249,7 +273,7 @@ fn leg_muscles(rig: &Rig, frame: &Frame, side: Side) -> [f32; 8] {
         roll / 90.,
         pitch / 50.,
         tilt / 30.,
-        0.,
+        toes / 50.,
     ]
 }
 
@@ -326,7 +350,7 @@ mod tests {
         for yaw in [-180., -92., 12., 180.] {
             let mut pose = Frame::default();
             pose.set(Hips, V(53., yaw, 43.));
-            let m = rig.channels(&pose);
+            let m = rig.channels(&pose, V::default());
             assert!(m[98..].iter().all(|v| *v >= 0.));
             assert!((m[98..].iter().sum::<f32>() - 1.).abs() < 1e-5);
             let q = Q(m[98] - m[99], m[100] - m[101], m[102] - m[103], m[104]);
@@ -353,8 +377,8 @@ mod tests {
         let mut last = 0.;
         for lift in [68., 75., 86., 90.] {
             frame.set(LeftArm, V(lift, -6., -10.));
-            let left = rig.channels(&frame);
-            let right = rig.channels(&frame.mirror());
+            let left = rig.channels(&frame, V::default());
+            let right = rig.channels(&frame.mirror(), V::default());
             assert!(left[39] > last && left[39] < 1.);
             assert!((left[39] - right[48]).abs() < 1e-5);
             last = left[39];
@@ -365,16 +389,88 @@ mod tests {
     #[test]
     fn neutral_muscles_and_sit_compensate_for_humanoid_center_of_mass() {
         let rig = Rig::default();
-        let m = rig.channels(&Frame::preset("t").unwrap());
+        let m = rig.channels(&Frame::preset("t").unwrap(), V::default());
         assert!((m[48] * 2. - 0.386).abs() < 1e-5);
         assert!((m[49] * 2. - 0.312).abs() < 1e-5);
         assert!((m[21] * 2. - 0.6).abs() < 1e-5);
         assert!(m[95..98].iter().all(|v| v.abs() < 1e-6));
-        let m = rig.channels(&Frame::preset("sit").unwrap());
+        let m = rig.channels(&Frame::preset("sit").unwrap(), V::default());
         assert!(m[96] < -0.25 && m[96] > -0.4);
         assert!(m[97] < -0.05 && m[97] > -0.2);
         for i in 0..9 {
             assert!((m[37 + i] - m[46 + i]).abs() < 1e-4);
+        }
+    }
+
+    #[test]
+    fn every_joint_reaches_the_ends_of_its_muscles() {
+        let rig = Rig::default();
+        let rest = Frame::preset("t").unwrap();
+        for (part, first, count) in [
+            (Spine, 0, 3),
+            (Chest, 3, 3),
+            (Neck, 9, 3),
+            (Head, 12, 3),
+            (LeftLeg, 21, 3),
+            (LeftKnee, 24, 2),
+            (LeftFoot, 26, 2),
+            (LeftToes, 28, 1),
+            (LeftShoulder, 37, 2),
+            (LeftArm, 39, 3),
+            (LeftElbow, 42, 2),
+            (LeftHand, 44, 2),
+        ] {
+            let (min, max) = part.limits();
+            let mut ends = [(0f32, 0f32); 3];
+            for axis in 0..3 {
+                for step in 0..=40 {
+                    let at = step as f32 / 40.;
+                    let mut angles = [0.; 3];
+                    angles[axis] = min.array()[axis] + (max.array()[axis] - min.array()[axis]) * at;
+                    let mut frame = rest.clone();
+                    frame.set(part, V(angles[0], angles[1], angles[2]));
+                    let values = rig.channels(&frame, V::default());
+                    for (i, end) in ends[..count].iter_mut().enumerate() {
+                        *end = (
+                            end.0.min(values[first + i] * 2.),
+                            end.1.max(values[first + i] * 2.),
+                        );
+                    }
+                }
+            }
+            for (low, high) in &ends[..count] {
+                assert!(*low < -0.98 && *high > 0.98, "{part:?} {ends:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn finger_joints_move_alone() {
+        let rig = Rig::default();
+        let mut frame = Frame::default();
+        let rest = rig.channels(&frame, V::default());
+        frame.set(LeftIndex, V(0., 60., 0.));
+        frame.set(LeftSpreadEnd, V(0., 80., 0.));
+        let moved = rig.channels(&frame, V::default());
+        let changed: Vec<_> = (0..105).filter(|&i| moved[i] != rest[i]).collect();
+        // The second joint of the index finger and the spread of the little one.
+        assert_eq!(changed, [61, 72]);
+        // Whatever the curl, every joint goes from one end to the other.
+        for curl in [0., 100.] {
+            for end in [-1f32, 1.] {
+                let mut frame = Frame::default();
+                frame.set(RightFingers, V(curl, curl, curl));
+                frame.set(RightGrip, V(curl, curl, 0.));
+                let all = V(end, end, end) * 100.;
+                for part in SIDES[1].digits.into_iter().chain(SIDES[1].spreads) {
+                    frame.set(part, all);
+                }
+                let values = rig.channels(&frame, V::default());
+                for (i, value) in values[75..95].iter().enumerate() {
+                    let wanted = if i % 4 == 1 { end } else { -end };
+                    assert!((value - wanted).abs() < 1e-5, "{curl} {end} {i} {value}");
+                }
+            }
         }
     }
 }

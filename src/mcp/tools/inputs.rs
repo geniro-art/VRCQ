@@ -145,7 +145,7 @@ impl Tools {
         let mut args = json!({
             "preset":{"type":"string","maxLength":8,"enum":["rest","wave","reach","sit","t"],"default":"rest"},
             "edit":{"type":"object","default":{},"properties":edits,"additionalProperties":false,
-                "description":"Override joints in degrees. Offset in cm, fingers (thumb, index, middle) and grip (ring, little, spread) in percent. See pose_preview with info."},
+                "description":"Override joints in degrees. Offset in cm, fingers (thumb, index, middle) and grip (ring, little, spread) in percent. Thumb to little move each of the three joints of a finger from there in percent of its range, spread (thumb, index, middle) and spreadEnd (ring, little) its spread. See pose_preview with info."},
             "part":{"type":"string","maxLength":12,"enum":["hips","leftHand","rightHand","leftElbow","rightElbow","leftKnee","rightKnee","leftFoot","rightFoot"],"default":"rightHand"},
             "target":{"type":"array","minItems":3,"maxItems":3,"items":{"type":"number","minimum":-3,"maximum":3},"default":null,
                 "description":"Optional IK target in metres, +X wearer's right, +Y up from floor, +Z forward. Defaults to moving the right hand."},

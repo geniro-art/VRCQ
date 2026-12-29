@@ -92,6 +92,10 @@ fn demo_avatar(app: &mut Runtime, port: u16) {
     access
         .telemetry
         .insert("/avatar/eyeheight".into(), json!([1.6]));
+    access.telemetry.insert(
+        "/usercamera/Pose".into(),
+        json!([1.0, 1.5, -2.0, 0.0, 30.0, 0.0]),
+    );
     access.extra.insert("/dolly/Play".into(), Kind::Toggle);
     access.extra.insert("/dolly/PlayDelayed".into(), Kind::Int);
     access

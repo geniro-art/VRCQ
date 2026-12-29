@@ -21,11 +21,11 @@ Execute o instalador e abra o VRCQ pelo menu Iniciar. No VRChat, ative **Options
 ## Capturas de tela
 
 <p align="center">
-<img src="https://raw.githubusercontent.com/geniro-art/VRCQ/main/docs/themes/dark/images/ui/avatar.webp" width="400" alt="Controles">
+<img src="https://raw.githubusercontent.com/geniro-art/VRCQ/main/docs/themes/dark/images/ui/avatar.webp" width="400" alt="Comunicação">
 <img src="https://raw.githubusercontent.com/geniro-art/VRCQ/main/docs/themes/dark/images/ui/camera.webp" width="400" alt="Câmera">
 </p>
 
-- **Controles**: Mova-se, use as mãos, mude a altura e envie mensagens no chat.
+- **Comunicação**: Use o microfone, os menus e o AFK, e envie mensagens no chat.
 - **Câmera**: Ajuste a câmera do VRChat e fotografe pelo computador.
 
 <p align="center">
@@ -49,7 +49,9 @@ Execute o instalador e abra o VRCQ pelo menu Iniciar. No VRChat, ative **Options
 | Página | O que faz |
 | --- | --- |
 | Gimmicks | Usa os gimmicks de avatares que incluem um manifesto do VRCQ |
-| Controles | Controla movimento, mãos, altura, chat e trackers |
+| Comunicação | Microfone, menus, AFK, modo seguro e chat |
+| VR | Usa as mãos e os trackers no modo VR |
+| Pose | Edita a pose, anda e ajusta a altura e os olhos |
 | Guarda-roupa \* | Troca para os seus avatares ou favoritos |
 | Expression | Usa o Expression Menu pelo computador. Requer um avatar compilado com o [VRCQ for Unity](https://geniro-art.github.io/vrcq-for-unity/) |
 | Parâmetros | Mostra e altera os parâmetros OSC do avatar |

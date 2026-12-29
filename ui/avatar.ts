@@ -4,15 +4,14 @@ const textBox = () => $<HTMLTextAreaElement>('#text')
 // Keeps an unsent message while a lost connection hides the page.
 let chatDraft={text:'',sound:false}
 
-function addParameter(name:string){
- if(name.startsWith('VRCQ/Pose/'))return ''
- const label=t('追加','Add')
- return btn('param',icon('add',15)+label,'',`data-name="${esc(name)}" aria-label="${label} · ${esc(name)}"`)
+const matching=()=>Object.entries(state.params).filter(([name])=>name.toLowerCase().includes(filter.toLowerCase()))
+/** The parameter a search narrowed the list to, to start a new control with. */
+function soleMatch(){
+ const list=matching()
+ return list.length===1?list[0][0]:''
 }
-
 function showParams(){
- const query=filter.toLowerCase()
- const list=Object.entries(state.params).filter(([name])=>name.toLowerCase().includes(query))
+ const list=matching()
  const visible=list.slice(0,250)
  const el=$('#params')
  const key=JSON.stringify([visible,list.length])
@@ -20,7 +19,7 @@ function showParams(){
  el.dataset.version=key
  const rows=visible.map(([name,value])=>{
    const type=typeof value==='boolean'?'Bool':state.floats.includes(name)?'Float':'Int'
-   return `<div class="entry"><b class="grow mono">${esc(name)}</b>${pill(type)}<code>${esc(shortVal(value))}</code>${addParameter(name)}</div>`
+   return `<div class="entry"><b class="grow mono">${esc(name)}</b>${pill(type)}<code>${esc(shortVal(value))}</code></div>`
  })
  if(!rows.length)rows.push(`<p class="padded">${t('該当するパラメーターがありません','No matching parameters')}</p>`)
  if(list.length>visible.length)rows.push(`<p class="padded">${visible.length} / ${list.length}</p>`)
@@ -46,63 +45,48 @@ function chatInput(field:HTMLTextAreaElement){
 }
 function chat(){
  const label=t('チャットボックス','Chatbox message')
- return `<div class="panel avatar-chat">
+ return `<section class="panel" data-fold="chat">${foldTitle('chat',t('チャット','Chat'))}<div class="avatar-chat">
    <textarea id="text" maxlength="144" rows="1" aria-label="${label}" placeholder="${label}"></textarea>
    <div class="row">
      <label class="row"><input type="checkbox" id="sound">${t('通知音','Sound')}</label>
      <label class="row"><input type="checkbox" id="syncTyping" ${syncTyping?'checked':''}>${t('入力中を同期','Sync typing')}</label>
      ${btn('draft',t('下書きを送る','Send draft'))}${btn('chat',t('今すぐ送信','Send now'),'primary','title="Ctrl+Enter" aria-keyshortcuts="Control+Enter"')}
    </div>
- </div>`
+ </div></section>`
 }
-function inputButtons(){
- const remaining=new Set(state.buttons)
- const hold=(name:string,label:string,symbol:SymbolName|''='',cls='',side='')=>{
-   if(!remaining.delete(name))return ''
-   const text=(symbol?icon(symbol,16):'')+(name==='Voice'?`<span id="voiceLabel">${esc(label)}</span>`:esc(label))
-   const accessible=side?`aria-label="${esc(side+' · '+label)}"`:''
-   const hint=name==='Voice'?t('VRChatの設定に応じて、クリックで切り替え、または押している間だけ通話します。','Click to toggle or hold to talk, depending on your VRChat settings.'):
-     name==='ToggleSitStand'?t('VRの座位・立位を切り替えます。ワールドの椅子に座る操作には使えません。','Switch seated and standing play in VR. This does not enter a chair in a world.'):
-     name==='PanicButton'?t('セーフモードをオンにします。VRChatは状態を通知しないため、確認と解除はクイックメニューで行ってください。','Turns Safe Mode on. VRChat does not report its state, so check it or turn it off in the Quick Menu.'):''
-   return btn('',text,cls,`data-hold="button:${esc(name)}" title="${esc(hint?hint+'\n':'')}/input/${esc(name)}" ${accessible}`)
- }
- const side=(key:'Left'|'Right')=>{
-   const left=key==='Left'
-   const title=left?t('左','Left'):t('右','Right')
-   const hand=(action:string,label:string)=>hold(action+key,label,'','',title)
-   return `<section class="input-side">
-     <h3>${title}</h3>
-     ${hold('Look'+key,left?t('左を向く','Turn left'):t('右を向く','Turn right'))}
-     ${hold('Comfort'+key,left?t('左にスナップ','Snap left'):t('右にスナップ','Snap right'))}
-     ${hand('Grab',t('つかむ','Grab'))}
-     ${hand('Use',t('使う','Use'))}
-     ${hand('Drop',t('離す','Drop'))}
-     ${hand('QuickMenuToggle',t('メニュー','Quick menu'))}
-   </section>`
- }
- const utility=hold('AFKToggle','AFK','moon')+hold('PanicButton',t('セーフモードをオン','Enable Safe Mode'),'shield')
- const pad=`<div class="panel input-pad">
-   ${side('Left')}
-   <section class="input-motion">
-     <h3>${t('全身・移動','Motion')}</h3>
-     ${hold('Voice',t('マイク','Voice'),'mic')}
-     ${hold('ToggleSitStand',t('座位・立位（VR）','Sit / stand (VR)'))}
-     <div class="input-body">
-       ${hold('Run',t('走る','Run'))}
-       ${hold('Jump',t('ジャンプ','Jump'))}
-     </div>
-     <div class="input-move">
-       ${hold('MoveForward',t('前進','Forward'),'arrow','forward')}
-       ${hold('MoveLeft',t('左移動','Left'),'arrow','left')}
-       ${icon('avatar',22)}
-       ${hold('MoveRight',t('右移動','Right'),'arrow','right')}
-       ${hold('MoveBackward',t('後退','Back'),'arrow','back')}
-     </div>
-   </section>
-   ${side('Right')}
- </div>`
- const extra=[...remaining].map(name=>hold(name,name.replace(/([a-z])([A-Z])/g,'$1 $2'))).join('')
- return {pad:pad+(extra?`<div class="pads">${extra}</div>`:''),utility}
+function holdButton(name:string,label:string,symbol:SymbolName|''='',cls='',side=''){
+ if(!state.buttons.includes(name))return ''
+ const text=(symbol?icon(symbol,16):'')+(name==='Voice'?`<span id="voiceLabel">${esc(label)}</span>`:esc(label))
+ const accessible=side?`aria-label="${esc(side+' · '+label)}"`:''
+ const hint=name==='Voice'?t('VRChatの設定に応じて、クリックで切り替え、または押している間だけ通話します。','Click to toggle or hold to talk, depending on your VRChat settings.'):
+   name==='ToggleSitStand'?t('VRの座位・立位を切り替えます。ワールドの椅子に座る操作には使えません。','Switch seated and standing play in VR. This does not enter a chair in a world.'):
+   name==='PanicButton'?t('セーフモードをオンにします。VRChatは状態を通知しないため、確認と解除はクイックメニューで行ってください。','Turns Safe Mode on. VRChat does not report its state, so check it or turn it off in the Quick Menu.'):''
+ return btn('',text,cls,`data-hold="button:${esc(name)}" title="${esc(hint?hint+'\n':'')}/input/${esc(name)}" ${accessible}`)
+}
+// Switches, so that the pointer is free for other controls. The engine keeps
+// them on until they are clicked again or everything is released.
+const latched=(name:string)=>state.held.includes('/input/'+name)
+const latchLabel=(name:string)=>latched(name)?t('離す','Drop'):t('つかむ','Grab')
+function latchButton(name:string,side=''){
+ if(!state.buttons.includes(name))return ''
+ return btn('latch:'+name,latchLabel(name),'',`title="/input/${name}" data-side="${esc(side)}" ${state.paused?'disabled':''}`)
+}
+function paintLatches(){
+ document.querySelectorAll<HTMLButtonElement>('[data-action^="latch:"]').forEach(b=>{
+   const name=b.dataset.action!.split(':')[1]!,label=latchLabel(name),side=b.dataset.side
+   if(b.textContent!==label)b.textContent=label
+   if(side)b.setAttribute('aria-label',side+' · '+label)
+   b.classList.toggle('on',latched(name))
+ })
+}
+/** Talking to others: voice, the away state, Safe Mode and chat. */
+function communicationView(){
+ return `<section class="panel" data-fold="voice">${foldTitle('voice',t('マイク・AFK','Voice & AFK'))}<div class="input-utility">
+   ${holdButton('Voice',t('マイク','Voice'),'mic')}
+   ${holdButton('AFKToggle','AFK','moon')}
+   ${holdButton('PanicButton',t('セーフモードをオン','Enable Safe Mode'),'shield')}
+ </div></section>
+ ${chat()}`
 }
 function paintMicrophone(){
  const label=$('#voiceLabel')
@@ -122,8 +106,7 @@ function paintAfk(){
  else button?.removeAttribute('aria-pressed')
 }
 let heightTimer:number|undefined
-function heightControl(){
- const label=t('アバターの身長','Avatar height')
+function heightControl(label=t('アバターの身長','Avatar height')){
  const title=t('目の高さ (m)','Eye height (m)')
  return `<div class="height-control" title="${title}">
     <label for="heightBar">${label}</label>
@@ -157,6 +140,16 @@ function paintHeight(){
  bar.value=String(value)
  paintRange(bar)
 }
+/** The size and the eyes stand on the pose page, which also works offline. */
+function paintBody(){
+ if(!$('#poseEditor'))return
+ const off=state.paused||!linked()
+ for(const field of document.querySelectorAll<HTMLInputElement>('.pose-size input'))field.disabled=off
+ paintHeightReset()
+ paintInputResets()
+ if(!pressed)paintHeight()
+ PoseEditor.paintGaze()
+}
 function syncHeight(field:HTMLInputElement,generation:number){
  clearTimeout(heightTimer)
  heightTimer=undefined
@@ -166,18 +159,10 @@ function syncHeight(field:HTMLInputElement,generation:number){
  optimistic('eyeHeight','metres',metres,'direct',{name:'/avatar/eyeheight',value:[metres],generation}).catch(fail)
 }
 
-function avatarView(){
- const {pad,utility}=inputButtons()
- return `${pad}
- <div class="panel input-utility">${utility}${heightControl()}${heightResetButton()}</div>
- ${chat()}
- ${trackingControls()}`
-}
-
 function parametersView(){
  const title=t('パラメータ','Parameters')
  return `<section class="avatar-params stack">
-     ${section(title,`<input id="filter" type="search" aria-label="${title}" value="${esc(filter)}" placeholder="${t('名前で検索','Search by name')}">`)}
+     ${section(title,`<input id="filter" type="search" aria-label="${title}" value="${esc(filter)}" placeholder="${t('名前で検索','Search by name')}">${btn('param',icon('add',15)+`<span>${t('追加','Add')}</span>`,'',`title="${t('操作を追加','Add control')}"`)}`)}
      <div class="panel" id="params"></div>
    </section>`
 }
@@ -190,7 +175,6 @@ async function sendChat(immediate:boolean){
 }
 
 function avatarChange(b:HTMLInputElement|HTMLSelectElement){
- if(b.dataset.axis)resetAxis(b)
  if(b.id==='heightValue'&&heightTimer!==undefined)syncHeight(input('heightValue'),state.generation)
  if(b instanceof HTMLInputElement&&b.id==='syncTyping'){
    syncTyping=b.checked
@@ -198,15 +182,7 @@ function avatarChange(b:HTMLInputElement|HTMLSelectElement){
  }
 }
 
-function resetAxis(b:HTMLInputElement|HTMLSelectElement){
- b.value='0'
- if(b instanceof HTMLInputElement)paintRange(b)
- rpc('axis',{name:b.dataset.axis,value:0}).catch(fail)
-}
-
 function avatarInput(b:HTMLInputElement){
- if(b.id==='gazeDistance'||b.id==='gazeDistanceBar')setGazeDistance(b)
- if(b.dataset.axis)rpc('axis',{name:b.dataset.axis,value:+b.value}).catch(fail)
  if(b.id==='filter'){filter=b.value;showParams()}
  if(b.id==='heightBar'){
    const field=input('heightValue')

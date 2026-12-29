@@ -21,11 +21,11 @@ VRChat Inc.와 관계없는 비공식 도구입니다.
 ## 스크린샷
 
 <p align="center">
-<img src="https://raw.githubusercontent.com/geniro-art/VRCQ/main/docs/themes/dark/images/ui/avatar.webp" width="400" alt="조작">
+<img src="https://raw.githubusercontent.com/geniro-art/VRCQ/main/docs/themes/dark/images/ui/avatar.webp" width="400" alt="커뮤니케이션">
 <img src="https://raw.githubusercontent.com/geniro-art/VRCQ/main/docs/themes/dark/images/ui/camera.webp" width="400" alt="카메라">
 </p>
 
-- **조작**: 이동, 손 조작, 키 변경, 채팅 전송을 할 수 있습니다.
+- **커뮤니케이션**: 마이크, 메뉴, AFK를 조작하고 채팅을 보낼 수 있습니다.
 - **카메라**: VRChat 카메라를 데스크톱에서 조작하고 촬영할 수 있습니다.
 
 <p align="center">
@@ -49,7 +49,9 @@ VRChat Inc.와 관계없는 비공식 도구입니다.
 | 페이지 | 내용 |
 | --- | --- |
 | 기믹 | VRCQ 매니페스트가 있는 아바타의 기믹을 조작 |
-| 조작 | 이동, 손, 키, 채팅, 트래커를 조작 |
+| 커뮤니케이션 | 마이크, 메뉴, AFK, 안전 모드, 채팅 |
+| VR | VR 모드의 손과 트래커를 조작 |
+| 포즈 | 포즈 편집, 걷기, 키, 시선 |
 | 옷장 \* | 내 아바타나 즐겨찾기로 변경 |
 | Expression | Expression Menu를 데스크톱에서 조작. [VRCQ for Unity](https://geniro-art.github.io/vrcq-for-unity/)로 빌드한 아바타가 필요 |
 | 파라미터 | 아바타의 OSC 파라미터를 표시·변경 |

@@ -31,5 +31,5 @@ You need neither Unity nor a VRChat sign-in to start.
 - VRCQ is a general tool. It ships with no settings for any particular product.
 
 ```callouth What this guide covers
-This guide covers version 0.0.12 and later. Update older versions with **Check for updates**.
+This guide covers version 0.0.17 and later. Update older versions with **Check for updates**.
 ```

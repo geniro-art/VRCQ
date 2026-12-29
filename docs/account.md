@@ -1,6 +1,6 @@
 Link your VRChat account to use Wardrobe, Friends and Worlds in VRCQ. Avatar and camera controls work without it.
 
-![The VRChat page with the account link, hot reload and launch profiles](images/ui/vrchat.webp)
+![The panel above Connect with the game, the account link and hot reload](images/ui/vrchat.webp)
 
 ```callouth This uses an unofficial API
 These features rely on a web API that VRChat does not officially offer. VRChat can change or block it without notice. If that worries you, use VRCQ without linking.
@@ -8,7 +8,7 @@ These features rely on a web API that VRChat does not officially offer. VRChat c
 
 ## Link
 
-Open **Connect** at the bottom left and choose **Sign in** or **QR code**. Both give the same result.
+Select **Connect** at the bottom left and choose **Sign in** or **QR code**. Both give the same result.
 
 ### Sign in
 

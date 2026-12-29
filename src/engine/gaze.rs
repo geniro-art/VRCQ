@@ -8,8 +8,10 @@ const REPEAT: Duration = Duration::from_millis(100);
 
 type EyeValue = (String, Vec<Arg>);
 
+/// VRChat 2026.4.2 moved both eyes together even for the gaze addresses with two
+/// directions. The face tracking input has separate values for each eye.
 fn per_eye(path: &str) -> bool {
-    path.starts_with("/tracking/eye/LeftRight")
+    path == wire::FACE
 }
 
 /// VRChat reads one gaze address at a time, and times the eyelids separately.
@@ -40,6 +42,9 @@ impl Gaze {
 
 /// Straight ahead at one metre, with open eyes.
 fn neutral(path: &str) -> Vec<Arg> {
+    if per_eye(path) {
+        return vec![Arg::Blob(wire::face_neutral())];
+    }
     let name = path.strip_prefix(EYE).unwrap_or_default();
     wire::EYES
         .iter()
@@ -54,11 +59,19 @@ fn neutral(path: &str) -> Vec<Arg> {
 
 impl Engine {
     pub(super) fn send_direct(&mut self, path: &str, args: Vec<Arg>) -> Res<()> {
+        // A wink must not stay behind when both eyes move together again.
+        if path.starts_with(EYE)
+            && path != LIDS
+            && let Some((active, _)) = &self.gaze.look
+            && per_eye(active)
+        {
+            self.send(wire::FACE, neutral(wire::FACE))?;
+        }
         self.send(path, args.clone())?;
         let gaze = &mut self.gaze;
         if path == LIDS {
             gaze.lids = Some((path.to_owned(), args));
-        } else if path.starts_with(EYE) {
+        } else if path.starts_with(EYE) || per_eye(path) {
             if let Some(previous) = gaze.look.replace((path.to_owned(), args))
                 && per_eye(&previous.0) != per_eye(path)
             {
@@ -83,7 +96,7 @@ impl Engine {
             return self.send_direct(&path, args);
         }
         let path = if separate {
-            "/tracking/eye/LeftRightPitchYaw"
+            wire::FACE
         } else {
             "/tracking/eye/CenterPitchYawDist"
         };
@@ -99,7 +112,11 @@ impl Engine {
         {
             return;
         }
-        for (path, args) in self.gaze.look.iter().chain(&self.gaze.lids) {
+        // The shared eyelids would hold both eyes, so leave them to VRChat's
+        // timeout while each eye has its own.
+        let each = (self.gaze.look.as_ref()).is_some_and(|(path, _)| per_eye(path));
+        let lids = self.gaze.lids.iter().filter(|_| !each);
+        for (path, args) in self.gaze.look.iter().chain(lids) {
             let _ = wire::transmit(socket, self.port(), path, args.clone());
         }
         self.gaze.sent = Some(now);

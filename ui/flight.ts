@@ -11,7 +11,7 @@ interface CameraFlight {
 }
 let flight:CameraFlight|null=null
 function flightAvailable(image:HTMLImageElement){
- return !image.hidden&&isCamera(tab)&&!document.hidden&&!cameraOffline()&&state.cameraOpen&&
+ return !image.hidden&&isShown('camera')&&!document.hidden&&!cameraOffline()&&state.cameraOpen&&
    !shooting()&&state.camera?.Play?.value!==true&&typeof state.camera?.Flying?.value==='boolean'
 }
 function paintFlight(image:HTMLImageElement){

@@ -69,12 +69,12 @@ Hand controls work mainly in VR mode.
 
 Use `pose_preview` offline to solve a pose without sending OSC or changing the panel draft. Set `info` to true for the current skeleton and limits. `vrc_state.pose.calibrated` indicates that VRCQ has received measurements from Runtime Pose. Targets and returned positions use the reference skeleton. Multiply positions by `vrc_state.pose.scale` to get the dimensions shown in the editor. Start with `preset` set to `rest`, `wave`, `reach`, `sit` or `t`. Supply a `part` and an XYZ `target` in metres for a hand, foot, elbow, knee or hips. Positive X is the wearer's right, Y is up and Z is forward. A missing part defaults to the right hand.
 
-Use `edit` to override triples of angles in degrees, `offset` in centimetres or finger values in percent. For each side, `Fingers` sets thumb, index and middle. `Grip` sets ring, little and spread. Enable `mirror` for both sides or `pin` to keep the feet in place while adjusting hips.
+Use `edit` to override triples of angles in degrees, `offset` in centimetres or finger values in percent. For each side, `Fingers` sets thumb, index and middle. `Grip` sets ring, little and spread. Fingers go from -20 (bent back) to 100 (curled), and spread from -30 to 100. Enable `mirror` for both sides or `pin` to keep the feet in place while adjusting hips.
 
 Read `vrc_state.pose` before calling `pose_send`. Include the current `generation`, `mode` and the pose arguments. The hold lasts `duration_ms` (100–60000, default 3000). `vrc_stop` releases an MCP pose early. A pose started on the panel remains under panel control.
 
 - `trackers` requires VR and FBT calibration. Set `height` to your real height in metres and `count` to 3, 4, 6 or 8. This excludes the head, wrists and fingers.
-- `avatar` requires the local [pose receiver](avatar.md). Enable Runtime Pose in VRCQ for Unity and rebuild the avatar for Windows. This controls the body and fingers locally.
+- `avatar` requires the [pose receiver](avatar.md). Enable Runtime Pose in VRCQ for Unity and rebuild the avatar for Windows. This controls the body and fingers. `vrc_state.pose.shared` is true when the avatar was built with Global, so everyone sees the pose.
 
 ## Menus, voice and chat
 

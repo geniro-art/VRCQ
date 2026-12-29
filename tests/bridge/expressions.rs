@@ -229,7 +229,7 @@ fn expressions_read_the_processed_unity_export_and_send_generated_addresses() {
 }
 
 #[test]
-fn expressions_drive_only_visible_writable_shapes_and_restore_the_exported_default() {
+fn shape_keys_are_independent_and_restore_only_the_exported_default() {
     let mut r = Rig::new();
     r.menu_file(menu_fixture());
     let local = "VRCQ_SK_L_0123456789abcdef";
@@ -245,25 +245,41 @@ fn expressions_drive_only_visible_writable_shapes_and_restore_the_exported_defau
     );
     let generation = r.state()["generation"].clone();
     let axis = |group: usize, value: f64| {
-        json!({"op":"expression","generation":generation,
-        "action":"axis","axis":0,"path":[group,0,0],"value":value})
+        json!({"op":"shapeKey","generation":generation,
+        "action":"set","index":0,"group":group,"value":value})
     };
-    let reset = json!({"op":"expression","generation":generation,"action":"reset","path":[4,0,0],"value":0.7});
-    r.rejected(axis(4, 0.7));
-    r.rejected(reset.clone());
-    r.ok(json!({"op":"expression","generation":generation,"action":"all","path":[]}));
-    assert_eq!(r.state()["tx"], 0);
-    r.rejected(axis(4, 1.01));
-    r.rejected(axis(4, -0.01));
-    r.rejected(axis(5, 0.2));
+    let reset = json!({"op":"shapeKey","generation":generation,"action":"reset","group":0,"index":0,"value":0.7});
+    let shapes = r.ok(json!({"op":"state","shapeKeys":true}));
+    assert!(shapes.get("expressionMenu").is_none());
+    assert!(r.state().get("shapeKeys").is_none());
+    assert_eq!(shapes["shapeKeys"][0]["mesh"], "Hair");
+    assert_eq!(
+        shapes["shapeKeys"][0]["keys"][0],
+        json!({
+            "label":"前髪の長さ", "global":false, "enabled":true, "value":0.25, "initial":0.25
+        })
+    );
+    assert_eq!(shapes["shapeKeys"][1]["keys"][0]["global"], true);
+    assert_eq!(shapes["shapeKeys"][1]["keys"][0]["enabled"], false);
+    assert_eq!(r.menu()["levels"][0].as_array().unwrap().len(), 5);
+    r.rejected(axis(0, 1.01));
+    r.rejected(axis(0, -0.01));
+    r.rejected(axis(1, 0.2));
+    r.rejected(axis(2, 0.2));
     let click = r.activate(&[4, 0, 0]);
     r.rejected(click);
-    r.ok(axis(4, 0.75));
+    assert_eq!(r.state()["tx"], 0);
+    r.ok(axis(0, 0.75));
     r.expect(&format!("/avatar/parameters/{local}"), &[Float(0.75)]);
+    r.ok(json!({"op":"closeExpressions"}));
     r.ok(reset.clone());
     r.expect(&format!("/avatar/parameters/{local}"), &[Float(0.25)]);
-    r.click(&[4]);
+    r.ok(json!({"op":"pause","value":true}));
+    r.rejected(reset.clone());
+    r.ok(json!({"op":"pause","value":false}));
+    r.menu_avatar(OTHER);
     r.rejected(reset);
+    r.menu_avatar(AV);
     for broken in [
         json!({"axes":["EyesMood"]}),
         json!({"value":2}),
@@ -277,6 +293,43 @@ fn expressions_drive_only_visible_writable_shapes_and_restore_the_exported_defau
         r.ok(json!({"op":"refresh"}));
         assert_eq!(r.state()["hasExpressions"], false);
     }
+}
+
+#[test]
+fn shape_keys_do_not_release_an_active_expression_gate_or_open_a_gated_mesh() {
+    let mut r = Rig::new();
+    let mut tree = menu_fixture();
+    tree["menus"][0][0]["parameter"] = json!("Expression");
+    tree["menus"][0][0]["value"] = json!(3);
+    tree["menus"][0][5]["parameter"] = json!("Expression");
+    tree["menus"][0][5]["value"] = json!(7);
+    // A name alone must never move an ordinary expression to ShapeKey.
+    tree["menus"][0][1]["label"] = json!("Runtime ShapeKey for Local");
+    r.menu_file(tree);
+    let key = "VRCQ_SK_L_0123456789abcdef";
+    r.rt.engine.discovered_tree(
+        r.peer.local_addr().unwrap().port(),
+        Some(AV.into()),
+        [(key.into(), json!(0.0)), ("Expression".into(), json!(0))].into(),
+        vrcq::query::Access {
+            writable: [key.into(), "Expression".into()].into(),
+            ..Default::default()
+        },
+    );
+    r.click(&[0]);
+    r.expect("/avatar/parameters/Expression", &[Int(3)]);
+    let before = r.menu();
+    assert_eq!(
+        before["levels"][0][1]["label"],
+        "Runtime ShapeKey for Local"
+    );
+    let state = r.ok(json!({"op":"state","shapeKeys":true}));
+    assert_eq!(state["shapeKeys"].as_array().unwrap().len(), 1);
+    r.ok(json!({"op":"shapeKey","action":"set","generation":state["generation"],"group":0,"index":0,"value":0.5}));
+    r.expect(&format!("/avatar/parameters/{key}"), &[Float(0.5)]);
+    assert_eq!(r.menu(), before);
+    r.ok(json!({"op":"closeExpressions"}));
+    r.expect("/avatar/parameters/Expression", &[Int(0)]);
 }
 
 #[test]
@@ -416,7 +469,7 @@ fn expressions_root_starts_open_and_quick_actions_follow_the_tree() {
     let g = r.state()["generation"].clone();
     let expand = |action: &str| json!({"op":"expression","path":[],"action":action,"generation":g});
     assert_eq!(r.menu()["levels"].as_array().unwrap().len(), 1);
-    assert_eq!(r.menu()["levels"][0][6]["kind"], "QuickActions");
+    assert_eq!(r.menu()["levels"][0][4]["kind"], "QuickActions");
     r.ok(expand("collapse"));
     assert_eq!(r.menu()["levels"], json!([]));
     let hidden = r.activate(&[3]);
@@ -424,7 +477,7 @@ fn expressions_root_starts_open_and_quick_actions_follow_the_tree() {
     r.ok(expand("level"));
     assert_eq!(r.menu()["levels"][0][0]["open"], false);
     r.ok(expand("all"));
-    assert_eq!(r.menu()["levels"][0][6]["open"], true);
+    assert_eq!(r.menu()["levels"][0][4]["open"], true);
     assert_eq!(r.menu()["levels"][1][3]["open"], true);
     assert_eq!(r.state()["tx"], 0);
     r.ok(expand("collapse"));

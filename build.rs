@@ -12,6 +12,7 @@ fn build_ui(dir: &std::path::Path) {
         "pnpm-lock.yaml",
         "tsconfig.json",
         "ui/index.html",
+        "src/model/virtual-keys.txt",
         "ui/installer/index.ts",
         "ui/installer/phrases.ts",
         "ui/installer/types.d.ts",

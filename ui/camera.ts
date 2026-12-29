@@ -49,9 +49,8 @@ function noCamera(){
 }
 
 // Keep the viewfinder mounted while controls or timeline status change.
-function renderCamera(){
- const root=$('#content')
- if(!$('#viewfinder')||root.dataset.cameraLocale!==lang){
+function renderCamera(root:HTMLElement){
+ if(!root.querySelector('#viewfinder')||root.dataset.cameraLocale!==lang){
    root.dataset.cameraLocale=lang
    root.innerHTML=`<div class="camera-top">
      ${previewPanel()}
@@ -61,6 +60,7 @@ function renderCamera(){
    </div>
    <div id="cameraControls">
      <div id="cameraBasics"></div>
+     <section id="cameraViewpoint" class="stack"></section>
      <div id="cameraSettings" class="capture-grid">
        <div id="cameraImageSettings" class="stack"></div>
        <div class="stack">
@@ -93,6 +93,7 @@ function renderCamera(){
  const adjustments=cameraControls([['Zoom','ズーム','Zoom'],['Exposure','露出','Exposure']])
  update('.capture-controls',photoPanel()+adjustments+(shooting()?takePanel():'')+cameraFooter())
  update('#cameraBasics',capturePanel())
+ update('#cameraViewpoint',viewpointPanel())
  const {image,motion}=cameraSettings()
  update('#cameraImageSettings',image)
  update('#cameraMotion',motion)
@@ -184,6 +185,7 @@ function dollyPanel(){
 function paintCamera(){
  paintTake()
  paintPreview()
+ paintViewpoint()
  const locked=cameraOffline()||shooting()
  document.querySelectorAll<HTMLButtonElement>('.lens-row .reset').forEach(b=>{
    const c=state.camera?.[b.dataset.key!]
@@ -239,7 +241,7 @@ async function setCameraMode(mode:number,startOutput=false){
  const camera=state.camera
  if(!camera||cameraOffline()||shooting())return
  const request=++modeRequest, generation=state.generation
- const current=()=>request===modeRequest&&generation===state.generation&&!cameraOffline()&&!shooting()&&isCamera(tab)
+ const current=()=>request===modeRequest&&generation===state.generation&&!cameraOffline()&&!shooting()&&isShown('camera')
  const confirmed=()=>mode===0?!snapshot.cameraOpen:snapshot.cameraOpen&&snapshot.camera?.Mode?.value===mode
  if(camera.Mode)await cameraCall(camera.Mode.tool,{value:mode})
  else if(mode===0&&camera.Close)await cameraCall(camera.Close.tool)
@@ -286,6 +288,7 @@ async function cameraAction(action:string,b:HTMLButtonElement){
    slider.value='0'
    return slider.dispatchEvent(new Event('input',{bubbles:true}))
  }
+ case 'resetSensitivity':return setSensitivity(b.dataset.key as Handle,100)
  case 'reset':{
    const key=b.dataset.key!,c=controls[key]
    if(c?.default==null)return

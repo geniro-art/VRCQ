@@ -13,15 +13,20 @@ pub const SCRIPTS: &[&str] = &[
     "icons",
     "appearance",
     "titlebar",
+    "tips",
     "deck",
     "avatar",
+    "vr",
     "compass",
     "tracking",
     "pose-model",
     "pose-scene",
+    "pose-clips",
     "pose",
     "expressions",
+    "shapes",
     "flight",
+    "viewpoint",
     "camera",
     "shot",
     "viewfinder",
@@ -42,7 +47,9 @@ pub const SCRIPTS: &[&str] = &[
 ];
 
 pub fn page() -> io::Result<String> {
-    let mut scripts = String::new();
+    let keys = include_str!("../src/model/virtual-keys.txt").trim();
+    let mut scripts =
+        format!("const virtualKeys = `{keys}`.split(/\\s+/).filter(key => key !== '-');\n");
     for name in SCRIPTS {
         scripts.push_str(&fs::read_to_string(format!("ui/dist/{name}.js"))?);
         scripts.push('\n');

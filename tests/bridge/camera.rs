@@ -165,18 +165,76 @@ fn preview_preferences_persist_without_sending_osc() {
 }
 
 #[test]
+fn camera_sensitivity_persists_without_sending_osc() {
+    let mut r = Rig::new();
+    let initial = r.state()["tx"].clone();
+    let set = |aim| json!({"op":"cameraHandles","value":{"move":100,"aim":aim,"lift":100}});
+    r.ok(set(40));
+    for invalid in [set(0), set(201)] {
+        assert!(r.rt.engine.dispatch(&invalid).is_err());
+    }
+    assert_eq!(Config::load(&r.path.0).unwrap().camera_handles.aim, 40);
+    assert_eq!(r.state()["config"]["cameraHandles"]["aim"], 40);
+    assert_eq!(r.state()["tx"], initial);
+}
+
+#[test]
+fn pose_figure_persists() {
+    let mut r = Rig::new();
+    assert_eq!(r.state()["config"]["poseFigure"], "doll");
+    r.ok(json!({"op":"poseFigure","value":"sticks"}));
+    let unknown = json!({"op":"poseFigure","value":"other"});
+    assert!(r.rt.engine.dispatch(&unknown).is_err());
+    let saved = Config::load(&r.path.0).unwrap().pose_figure;
+    assert_eq!(json!(saved), "sticks");
+    assert_eq!(r.state()["tx"], 0);
+}
+
+#[test]
+fn hidden_parts_of_the_pose_view_persist() {
+    let mut r = Rig::new();
+    r.ok(json!({"op":"poseHidden","value":["eyes","held"]}));
+    for wrong in [json!(["other"]), json!(["eyes", "eyes"])] {
+        let request = json!({"op":"poseHidden","value":wrong});
+        assert!(r.rt.engine.dispatch(&request).is_err());
+    }
+    let saved = Config::load(&r.path.0).unwrap().pose_hidden;
+    assert_eq!(saved, ["eyes", "held"]);
+    assert_eq!(r.state()["tx"], 0);
+}
+
+#[test]
 fn sidebar_preferences_persist() {
     let mut r = Rig::new();
-    let set = |width| json!({"op":"sidebar","value":{"collapsed":true,"width":width,"folded":["settings"]}});
+    let set = |width| json!({"op":"sidebar","value":{"collapsed":true,"width":width,"folded":["settings","axes"],"beside":["pose","camera"],"widths":{"pose":640,"poseList":180,"poseInspector":300}}});
     r.ok(set(210));
     let unknown = json!({"op":"sidebar","value":{"width":210,"folded":["other"]}});
     assert!(r.rt.engine.dispatch(&unknown).is_err());
     for invalid in [set(139), set(321)] {
         assert!(r.rt.engine.dispatch(&invalid).is_err());
     }
+    for widths in [json!({"pose":20}), json!({"other":640})] {
+        let mut invalid = set(200);
+        invalid["value"]["widths"] = widths;
+        r.rejected(invalid);
+    }
+    for beside in [json!(["other"]), json!(["pose", "pose"])] {
+        let mut invalid = set(210);
+        invalid["value"]["beside"] = beside;
+        assert!(r.rt.engine.dispatch(&invalid).is_err());
+    }
     let saved = Config::load(&r.path.0).unwrap().sidebar;
+    assert_eq!(saved.beside, ["pose", "camera"]);
     assert_eq!((saved.collapsed, saved.width), (true, 210));
-    assert_eq!(saved.folded, ["settings"]);
+    assert_eq!(saved.folded, ["settings", "axes"]);
+    // The connection is a panel now. Settings that kept it open still load.
+    let file = r.path.0.join("settings.json");
+    let old = std::fs::read_to_string(&file)
+        .unwrap()
+        .replace("\"camera\"", "\"vrchat\"");
+    assert!(old.contains("vrchat"));
+    std::fs::write(&file, old).unwrap();
+    assert_eq!(Config::load(&r.path.0).unwrap().sidebar.beside, ["pose"]);
 }
 
 #[test]
@@ -328,4 +386,88 @@ fn stream_output_defaults_on_and_never_overrides_the_game_later() {
     r.ok(json!({"op":"streamOutput","value":true}));
     assert_eq!(r.state()["tx"], 2);
     assert!(Config::load(&r.path.0).unwrap().stream_output);
+}
+
+#[test]
+fn camera_handles_move_evenly_from_the_reported_pose_only() {
+    const POSE: &str = "/usercamera/Pose";
+    let (mut r, generation) = flight_rig(false);
+    let request = |speed: Value| json!({"op":"cameraMove","generation":generation,"speed":speed});
+    let report = |r: &mut Rig, pose: [f32; 6]| {
+        let rx = r.state()["rx"].as_u64();
+        let port = r.rt.engine.receive_port();
+        transmit(&r.peer, port, POSE, pose.map(Float).to_vec()).unwrap();
+        let start = std::time::Instant::now();
+        while r.state()["rx"].as_u64() == rx {
+            r.rt.tick();
+            assert!(start.elapsed() < Duration::from_secs(1));
+        }
+    };
+    let run = |r: &mut Rig, millis: u64| {
+        let start = std::time::Instant::now();
+        while start.elapsed() < Duration::from_millis(millis) {
+            r.rt.tick();
+            std::thread::sleep(Duration::from_millis(8));
+        }
+    };
+    let z = |r: &mut Rig| r.state()["viewpoint"][2].as_f64().unwrap();
+    let forward = request(json!([0, 0, 1, 0, 0, 0]));
+    let rest = request(json!([0, 0, 0, 0, 0, 0]));
+    // An unknown position must never send the camera to the world origin.
+    assert!(r.state()["viewpoint"].is_null());
+    r.rejected(forward.clone());
+    r.rejected(request(json!([0, 0, 9, 0, 0, 0])));
+
+    report(&mut r, [10., 1., 20., 0., 0., 90.]);
+    r.rejected(request(json!([0, 0, 9, 0, 0, 0])));
+    r.rejected(request(json!([0, 0, 0])));
+    r.ok(forward.clone());
+    run(&mut r, 200);
+    // A late echo of the old position doesn't pull the camera back.
+    report(&mut r, [10., 1., 20., 0., 0., 90.]);
+    run(&mut r, 100);
+    let moved = z(&mut r) - 20.;
+    assert!((0.1..0.6).contains(&moved), "{moved}");
+    // Letting go eases out, then sends nothing more.
+    r.ok(rest.clone());
+    run(&mut r, 900);
+    assert!(!r.rt.engine.moving_viewpoint());
+    // The monitor and MCP clients see only the final position.
+    assert_eq!(r.state()["tx"], 1);
+    let mut previous = 20.;
+    let mut data = [0u8; 4096];
+    r.peer.set_nonblocking(true).unwrap();
+    while let Ok((n, _)) = r.peer.recv_from(&mut data) {
+        let sent = decode(&data[..n]).unwrap().remove(0);
+        assert_eq!((sent.addr.as_str(), sent.args.len()), (POSE, 6));
+        let Float(next) = sent.args[2] else { panic!() };
+        assert!(next >= previous, "{next} after {previous}");
+        previous = next;
+        assert_eq!(sent.args[5], Float(90.));
+    }
+    assert!((f64::from(previous) - z(&mut r)).abs() < 1e-4);
+
+    // Moving the camera in the game wins again.
+    report(&mut r, [5., 1., 5., 0., 0., 0.]);
+    assert_eq!(z(&mut r), 5.);
+    // A panel that goes quiet, loses focus or meets a pause stops the camera.
+    r.ok(forward.clone());
+    run(&mut r, 1100);
+    assert!(!r.rt.engine.moving_viewpoint());
+    for stop in [json!({"op":"blur"}), json!({"op":"pause","value":true})] {
+        r.ok(forward.clone());
+        assert!(r.rt.engine.moving_viewpoint());
+        r.ok(stop);
+        r.rt.tick();
+        assert!(!r.rt.engine.moving_viewpoint());
+    }
+    r.ok(json!({"op":"pause","value":false}));
+
+    let generation = r.state()["generation"].clone();
+    let forward = json!({"op":"cameraMove","generation":generation,"speed":[0,0,1,0,0,0]});
+    r.receive("/usercamera/Mode", Int(0));
+    r.rejected(forward.clone());
+    // The next camera opens somewhere else.
+    r.receive("/usercamera/Mode", Int(1));
+    r.rejected(forward);
 }

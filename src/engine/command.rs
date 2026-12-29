@@ -61,6 +61,13 @@ impl Engine {
         Ok(())
     }
 
+    /// Like `prefer`, for an edit that can be invalid.
+    fn prefer_checked(&mut self, edit: impl FnOnce(&mut Config) -> Res<()>) -> Res<()> {
+        let mut config = self.config.clone();
+        edit(&mut config)?;
+        self.prefer(|current| *current = config)
+    }
+
     fn configure(&mut self, c: Config) -> Res<()> {
         if c.port != 0 && c.port == self.receive {
             return Err("Send and receive ports must differ".into());
@@ -108,6 +115,9 @@ impl Engine {
                 if v["expressions"] == true {
                     self.expression_state(&mut state, &v["knownExpressionIcons"]);
                 }
+                if v["shapeKeys"] == true {
+                    state["shapeKeys"] = Value::Array(self.shape_state());
+                }
                 return Ok(state);
             }
             "appearance" => {
@@ -139,6 +149,31 @@ impl Engine {
                     self.prefer(|config| config.camera_preview = preview)?;
                 }
             }
+            "cameraHandles" => {
+                let handles = parse(value)?;
+                if self.config.camera_handles != handles {
+                    self.prefer(|config| config.camera_handles = handles)?;
+                }
+            }
+            "poseKey" => {
+                let key: PoseKey = parse(value)?;
+                self.prefer_checked(|config| config.bind_pose(key))?;
+            }
+            "poseFigure" => {
+                let figure = parse(value)?;
+                if self.config.pose_figure != figure {
+                    self.prefer(|config| config.pose_figure = figure)?;
+                }
+            }
+            "poseHidden" => {
+                let hidden = parse(value)?;
+                if self.config.pose_hidden != hidden {
+                    self.prefer_checked(|config| {
+                        config.pose_hidden = hidden;
+                        Ok(())
+                    })?;
+                }
+            }
             "sidebar" => {
                 let sidebar = parse(value)?;
                 if self.config.sidebar != sidebar {
@@ -148,10 +183,6 @@ impl Engine {
             "statusPresets" => {
                 let presets = parse(value)?;
                 self.prefer(|config| config.status_presets = presets)?;
-            }
-            "panels" => {
-                let panels = parse(value)?;
-                self.prefer(|config| config.panels = panels)?;
             }
             "refresh" => {
                 self.sync();
@@ -165,14 +196,23 @@ impl Engine {
             "poseImport" => {
                 return crate::pose::clip::Clip::parse(&v["clip"]).map(|clip| json!(clip));
             }
-            "poseExport" => return crate::pose::clip::Clip::parse(&v["clip"])?.export(&self.root),
+            "poseExport" => {
+                return crate::pose::clip::Clip::parse(&v["clip"])?
+                    .export(&self.root, v["name"].as_str().unwrap_or_default());
+            }
             "poseStart" => return self.begin_pose(v, pose::Owner::Panel),
+            "posePlay" => return self.play_pose(v),
+            "poseClips" => return Ok(crate::pose::clip::Clip::list(&self.root)),
+            "poseClip" => return Ok(json!(crate::pose::clip::Clip::named(&self.root, name()?)?)),
             "poseUpdate" => return self.pose_update(v),
+            "poseShift" => return self.shift_pose(v),
             "poseStop" => self.stop_pose(),
             "cameraFlight" => return self.camera_flight(v),
+            "cameraMove" => return self.move_viewpoint(v),
             "photoTimer" => return self.photo_timer(value),
             "clear" => self.log.clear(),
             "expression" => self.expression(v)?,
+            "shapeKey" => self.shape_key(v, index()?)?,
             "closeExpressions" => self.close_menu(),
             "touch" | "toggle" => self.touch(v)?,
             "button" => {

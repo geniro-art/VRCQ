@@ -37,6 +37,9 @@ impl Engine {
             self.requested_camera_mode = None;
         }
         self.camera_open = mode != 0;
+        if !self.camera_open {
+            self.viewpoint = viewpoint::Viewpoint::default();
+        }
         if !was_paused && self.camera_pauses_gimmicks() {
             self.release_gimmicks();
         }

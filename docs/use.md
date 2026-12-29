@@ -1,14 +1,16 @@
 Choose a page from the list on the left, and work with it in the middle.
 
-![A wide VRCQ window with Avatar in the middle, and Gimmicks and Friends beside it](images/ui/wide.webp)
+![VRCQ with the page list on the left and Communication open](images/ui/avatar.webp)
 
 ## The page list
 
 | Page | What it does | Needs |
 | --- | --- | --- |
-| [Controls](avatar.md) | Movement, hands, height, chat, trackers | Nothing extra |
+| [Communication](avatar.md) | Microphone, menus, AFK, chat | Nothing extra |
+| [VR](avatar.md) | Hands and trackers | VR mode |
 | [Wardrobe](wardrobe.md) | Change avatars | A linked account |
-| [Expression Menu](expressions.md) | Menus and ShapeKeys | An avatar built with VRCQ for Unity |
+| [Expression](expressions.md) | Use the avatar's Expression Menu | An avatar built with VRCQ for Unity |
+| [ShapeKey](expressions.md) | Adjust individual ShapeKeys | An avatar built with Runtime ShapeKey |
 | [Gimmicks](gimmicks.md) | Controls for each product | A supported avatar |
 | [Parameters](parameters.md) | Read avatar values, add controls | Nothing extra |
 | [Camera](camera.md) | Preview, photos and [shot plans](shots.md) | Nothing extra |
@@ -20,16 +22,18 @@ Choose a page from the list on the left, and work with it in the middle.
 
 Wardrobe appears under **Avatar** once you link your account. Friends and Worlds work even when VRChat is closed. The other control pages need a [connection](connect.md) to VRChat.
 
+## Show pages side by side
+
+Tick the box to the right of a page to keep it open beside the current one. Ticked pages line up in the order you tick them. Their contents keep their size and rearrange to fit the column. The window cannot get narrower than the open columns need. It grows when there is not enough room, and columns that do not fit the screen scroll sideways.
+
+Drag the line between two columns to change their widths. Double-click a line to make every column its original size again.
+
+Clear the box to close it. VRCQ remembers your choice. The boxes are hidden while the list is collapsed to icons.
+
 ## Resize the list
 
 - The button above the list collapses it to icons.
 - Drag its right edge to change the width. Double-click the edge to reset it.
-
-## Make the window wide
-
-As you widen the window, more pages appear to the right of the open one. Select a heading to move that page to the middle.
-
-Choose the pages under **Settings → Appearance → Side panels**. They appear in the order you turn them on, as numbered. A dashed button is on but not visible at the moment: the window is too narrow, or the page needs a linked account or a supported avatar. Point at it to see why.
 
 ## Window buttons
 

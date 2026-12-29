@@ -1,0 +1,16 @@
+- MouseLeft MouseRight Cancel MouseMiddle Mouse4 Mouse5 VK_07 Backspace Tab VK_0A VK_0B Clear Enter VK_0E VK_0F
+Shift Ctrl Alt Pause CapsLock Kana ImeOn Junja Final Kanji ImeOff Escape Convert NonConvert Accept ModeChange
+Space PageUp PageDown End Home ArrowLeft ArrowUp ArrowRight ArrowDown Select Print Execute PrintScreen Insert Delete Help
+Digit0 Digit1 Digit2 Digit3 Digit4 Digit5 Digit6 Digit7 Digit8 Digit9 VK_3A VK_3B VK_3C VK_3D VK_3E VK_3F
+VK_40 A B C D E F G H I J K L M N O
+P Q R S T U V W X Y Z MetaLeft MetaRight ContextMenu VK_5E Sleep
+Numpad0 Numpad1 Numpad2 Numpad3 Numpad4 Numpad5 Numpad6 Numpad7 Numpad8 Numpad9 NumpadMultiply NumpadAdd NumpadSeparator NumpadSubtract NumpadDecimal NumpadDivide
+F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 F13 F14 F15 F16
+F17 F18 F19 F20 F21 F22 F23 F24 VK_88 VK_89 VK_8A VK_8B VK_8C VK_8D VK_8E VK_8F
+NumLock ScrollLock VK_92 VK_93 VK_94 VK_95 VK_96 VK_97 VK_98 VK_99 VK_9A VK_9B VK_9C VK_9D VK_9E VK_9F
+ShiftLeft ShiftRight ControlLeft ControlRight AltLeft AltRight BrowserBack BrowserForward BrowserRefresh BrowserStop BrowserSearch BrowserFavorites BrowserHome VolumeMute VolumeDown VolumeUp
+MediaTrackNext MediaTrackPrevious MediaStop MediaPlayPause LaunchMail LaunchMediaPlayer LaunchApp1 LaunchApp2 VK_B8 VK_B9 Semicolon Equal Comma Minus Period Slash
+Backquote VK_C1 VK_C2 VK_C3 VK_C4 VK_C5 VK_C6 VK_C7 VK_C8 VK_C9 VK_CA VK_CB VK_CC VK_CD VK_CE VK_CF
+VK_D0 VK_D1 VK_D2 VK_D3 VK_D4 VK_D5 VK_D6 VK_D7 VK_D8 VK_D9 VK_DA BracketLeft Backslash BracketRight Quote Oem8
+VK_E0 VK_E1 IntlBackslash VK_E3 VK_E4 Process VK_E6 Packet VK_E8 VK_E9 VK_EA VK_EB VK_EC VK_ED VK_EE VK_EF
+VK_F0 VK_F1 VK_F2 VK_F3 VK_F4 VK_F5 Attn CrSel ExSel EraseEof Play Zoom NoName Pa1 OemClear -

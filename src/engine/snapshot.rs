@@ -32,7 +32,7 @@ impl Engine {
             }).collect::<Vec<_>>(),
             "timeline":self.studio.status(),"pose":self.pose_status(),
             "disabledProfiles":self.disabled,
-            "cameraOpen":self.camera_open,
+            "cameraOpen":self.camera_open,"viewpoint":self.viewpoint(),
             "gimmicksPausedByCamera":self.camera_pauses_gimmicks(),
             "micMuted":reported("MuteSelf"),"afk":reported("AFK"),
             "floats":self.params.iter().filter(|(_,v)|v.is_f64()).map(|(p,_)|p).collect::<Vec<_>>(),

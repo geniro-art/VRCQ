@@ -145,8 +145,8 @@ fn lists_load_only_for_the_open_page_and_only_when_due() {
     settle(&mut cloud, now);
     assert!(log(&rx).is_empty());
 
-    // A wide window shows more pages. Lists at hand are not requested again.
-    cloud.state(&json!({"cloud":"wardrobe,worlds"}));
+    // Another page asks for its own lists. Those at hand are not requested again.
+    cloud.state(&json!({"cloud":"worlds"}));
     settle(&mut cloud, now);
     assert_eq!(
         log(&rx),
@@ -155,8 +155,11 @@ fn lists_load_only_for_the_open_page_and_only_when_due() {
             "GET /worlds/favorites?n=100&offset=0 "
         ]
     );
-    let lists = &cloud.state(&json!({"cloud":"wardrobe,worlds"}))["lists"];
-    assert!(lists["mine"].is_array() && lists["recent"].is_array());
+    let lists = &cloud.state(&json!({"cloud":"worlds"}))["lists"];
+    assert!(lists["recent"].is_array());
+    cloud.state(&json!({"cloud":"wardrobe"}));
+    settle(&mut cloud, now);
+    assert!(log(&rx).is_empty());
 
     // A refresh still keeps a gap between requests.
     cloud.refresh("wardrobe");

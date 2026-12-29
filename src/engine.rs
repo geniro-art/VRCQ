@@ -27,11 +27,14 @@ mod remote;
 mod selection;
 mod snapshot;
 mod studio;
+mod viewpoint;
 
 /// A press is armed only after an up sample in the same foreground window.
 #[derive(Default)]
 struct Keys {
-    previous: BTreeMap<u16, bool>,
+    previous: BTreeMap<u32, bool>,
+    /// The key being tapped, how often so far, and when last.
+    taps: Option<(u32, u8, Instant)>,
 }
 
 #[derive(Default)]
@@ -48,6 +51,7 @@ struct PanelPress {
 pub struct Engine {
     posing: pose::Posing,
     flight: Option<flight::Flight>,
+    viewpoint: viewpoint::Viewpoint,
     viewer: menu::Viewer,
     studio: studio::Studio,
     root: PathBuf,
@@ -121,6 +125,7 @@ impl Engine {
         let mut engine = Engine {
             posing: pose::Posing::default(),
             flight: None,
+            viewpoint: viewpoint::Viewpoint::default(),
             viewer: menu::Viewer::default(),
             studio: studio::Studio::default(),
             root,
@@ -235,6 +240,7 @@ impl Engine {
         let now = Instant::now();
         self.initialize_stream_output();
         self.tick_flight(now);
+        self.tick_viewpoint(now);
         self.tick_menu(now);
         self.tick_gaze(now);
         self.tick_pose(now);
@@ -248,9 +254,7 @@ impl Engine {
         }
         self.expire_remote(now);
         self.finish_pulses(now);
-        if self.ui_last.elapsed() > Duration::from_millis(1500)
-            && self.held.len() > self.physical.len()
-        {
+        if self.ui_last.elapsed() > Duration::from_millis(1500) && !self.momentary().is_empty() {
             self.release_ui()
         }
     }

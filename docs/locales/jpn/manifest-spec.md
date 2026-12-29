@@ -53,11 +53,12 @@
 | 種類 | 名前 |
 | --- | --- |
 | マウス | `MouseLeft`、`MouseRight`、`MouseMiddle`、`Mouse4`、`Mouse5` |
-| 文字 | `E`、`H`、`J`、`Q`、`T` |
-| 数字 | `Digit1`、`Digit2`、`Digit3` |
-| その他 | `Space`、`Alt`、`F1`〜`F12` |
+| 文字、数字 | `A`〜`Z`、`Digit0`〜`Digit9`、`Numpad0`〜`Numpad9` |
+| ファンクションキー | `F1`〜`F24` |
+| その他の例 | `Space`、`Enter`、`ArrowLeft`、`ShiftLeft`、`ControlRight`、`Alt` |
+| [Windows 仮想キー](https://learn.microsoft.com/windows/win32/inputdev/virtual-key-codes) | `VK_01`〜`VK_FE`（大文字の16進数2桁） |
 
-`Alt` は左右を区別しません。`float` と、`controls` にない名前には指定できません。使う人は、自分の PC でほかの文字や数字にも変えられます。
+`key` と `bindings` のどちらでも、名前のないキーを含めてコードで指定できます。`VK_41` と `A` は同じキーです。`Alt`、`Shift`、`Ctrl` は左右を区別しません。実際に反応するキーは機器や配列、Windows の入力処理によります。`float` と `controls` にない名前には割り当てられません。
 
 同じキーを別々のパラメーターに割り当てると、同時に動きます。
 

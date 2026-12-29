@@ -2,12 +2,30 @@
 //! Preview and file operations are pure with respect to OSC. Late pointer
 //! events may update a live session, but can never start or resurrect one.
 use super::*;
-use crate::pose::{Frame, Rig, output::*};
+use crate::pose::{Frame, Rig, V, clip::Clip, output::*};
 use serde::{Deserialize, Serialize};
 
 const EMOTE: &str = "VRCEmote";
 const TRACKER: &str = "/tracking/trackers/";
+const PLAYBACK: Duration = Duration::from_millis(33);
 const HEARTBEAT: Duration = Duration::from_millis(500);
+/// VRChat has to see the parameter return to zero between two emotes. A body
+/// pose hides the Action layer as it ends, which would also hide an emote
+/// started at that moment.
+const EMOTE_GAP: Duration = Duration::from_millis(200);
+/// The camera follows once the height rests, as VRChat measures the head only once.
+const VIEW_REST: Duration = Duration::from_millis(300);
+/// The receiver reaches from the floor to about twice the standing height.
+const MAX_SHIFT: f32 = 0.9;
+/// These move the player, by button or by axis.
+const WALK: [&str; 6] = [
+    "/input/MoveForward",
+    "/input/MoveBackward",
+    "/input/MoveLeft",
+    "/input/MoveRight",
+    "/input/Vertical",
+    "/input/Horizontal",
+];
 
 #[derive(Clone, Copy, Debug, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -20,6 +38,9 @@ pub(crate) enum Output {
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Owner {
     Panel,
+    /// Started with one click. It runs until stopped, even while the game
+    /// covers the window and the page sleeps.
+    Library,
     Mcp(Instant),
 }
 
@@ -29,6 +50,14 @@ pub(super) struct Posing {
     active: Option<Session>,
     rig: Rig,
     revision: u64,
+    /// Tracker count and height, once the panel sent to trackers.
+    trackers: Option<(usize, f32)>,
+    /// An emote waiting for VRChat to see the previous one end.
+    queued: Option<(String, Instant)>,
+    /// Moves the body in every pose, in shares of the hip height: to the
+    /// avatar's right, up and forward.
+    shift: V,
+    shifted: Option<Instant>,
 }
 
 impl Posing {
@@ -37,15 +66,52 @@ impl Posing {
     }
 }
 
+struct Playback {
+    name: String,
+    clip: Option<Clip>,
+    started: Instant,
+    sent: Instant,
+    /// Ends after this many rounds, or never at zero.
+    times: u8,
+}
+
+impl Playback {
+    fn finished(&self, now: Instant) -> bool {
+        self.times > 0
+            && self.clip.as_ref().is_some_and(|clip| {
+                now.duration_since(self.started).as_millis()
+                    >= u128::from(clip.duration()) * u128::from(self.times)
+            })
+    }
+
+    fn position(&self, now: Instant) -> u32 {
+        let elapsed = now.duration_since(self.started).as_millis();
+        self.clip
+            .as_ref()
+            .map_or(0, |clip| (elapsed % u128::from(clip.duration())) as u32)
+    }
+}
+
 struct Session {
+    playback: Option<Playback>,
     generation: u64,
+    /// The slots of the receiver that this avatar has.
+    channels: Vec<usize>,
     owner: Owner,
     mode: Output,
     count: usize,
     height: f32,
     emote: i32,
     values: Vec<(String, Vec<Arg>)>,
+    /// The pose before the height is added.
+    frame: Frame,
+    /// The last value of VIEW, and the place it was sent for.
+    view: (i32, V),
     beat: bool,
+    /// Sync: stays on while the page sleeps, until it is turned off.
+    keep: bool,
+    /// The avatar walks by itself, and takes the pose again when it stops.
+    walking: bool,
     last: Instant,
     refreshed: Instant,
 }
@@ -55,7 +121,7 @@ fn parameter(name: &str) -> String {
 }
 
 impl Session {
-    fn packets(&self, rig: &Rig, frame: &Frame) -> Vec<(String, Vec<Arg>)> {
+    fn packets(&self, rig: &Rig, frame: &Frame, shift: V) -> Vec<(String, Vec<Arg>)> {
         match self.mode {
             Output::Trackers => {
                 let mut packets = Vec::with_capacity(self.count * 2);
@@ -74,9 +140,16 @@ impl Session {
                 packets
             }
             Output::Avatar => {
-                let m = rig.channels(frame);
-                channels()
-                    .map(|i| (format!("{PREFIX}{RECEIVER}{i}"), vec![Arg::Float(m[i])]))
+                // Another program states the exact pose it wants.
+                let shift = if matches!(self.owner, Owner::Mcp(_)) {
+                    V::default()
+                } else {
+                    shift
+                };
+                let m = rig.channels(frame, shift);
+                self.channels
+                    .iter()
+                    .map(|&i| (format!("{PREFIX}{RECEIVER}{i}"), vec![Arg::Float(m[i])]))
                     .collect()
             }
             Output::Emote => vec![(parameter(EMOTE), vec![Arg::Int(self.emote)])],
@@ -127,7 +200,27 @@ impl Engine {
                 p.strip_prefix(PREFIX)
                     .is_some_and(|s| s.starts_with(RECEIVER))
             })
-            && channels().all(|i| typed(&format!("{RECEIVER}{i}"), Value::is_f64))
+            && !self.pose_groups().is_empty()
+    }
+
+    /// The parts that the avatar was built to receive. Each comes with all its slots.
+    fn pose_groups(&self) -> Vec<(&'static str, Vec<usize>)> {
+        GROUPS
+            .iter()
+            .map(|(name, slots)| {
+                (
+                    *name,
+                    slots.iter().flat_map(|&(a, b)| a..b).collect::<Vec<_>>(),
+                )
+            })
+            .filter(|(_, slots)| {
+                slots.iter().all(|i| {
+                    let name = format!("{RECEIVER}{i}");
+                    self.access.writable.contains(&name)
+                        && self.observed.get(&name).is_some_and(Value::is_f64)
+                })
+            })
+            .collect()
     }
 
     pub(super) fn pose_status(&self) -> Value {
@@ -162,10 +255,16 @@ impl Engine {
             "eyeHeight":eye, "scale":scale, "rigRevision": self.posing.revision,
             "calibrated":self.posing.rig.has_calibration(),
             "avatar":self.pose_writable(Output::Avatar),
+            "shared":self.access.writable.contains(SHARED),
+            "parts":self.pose_groups().into_iter().map(|(name, _)| name).collect::<Vec<_>>(),
+            "joints":!self.access.writable.contains(SHARED) || self.access.writable.contains(JOINTS),
             "trackers":self.pose_writable(Output::Trackers),
             "emote":self.pose_writable(Output::Emote),
             "mode":live.map(|p|p.mode),
             "session":live.map(|_|self.posing.serial),
+            "clip":live.and_then(|p|p.playback.as_ref()).map(|p|&p.name),
+            "position":live.and_then(|p|p.playback.as_ref()).map(|p|p.position(Instant::now())),
+            "shift":self.posing.shift, "maxShift":MAX_SHIFT, "view":self.view_writable(),
             "remote":live.is_some_and(|p|matches!(p.owner,Owner::Mcp(_)))
         })
     }
@@ -227,19 +326,31 @@ impl Engine {
             return Err("Another emote is playing".into());
         }
         let now = Instant::now();
+        let mut channels: Vec<_> = self
+            .pose_groups()
+            .into_iter()
+            .flat_map(|(_, slots)| slots)
+            .collect();
+        channels.sort_unstable();
         let mut session = Session {
+            playback: None,
             generation: self.generation,
+            channels,
             owner,
             mode,
             count: count as usize,
             height,
             emote: emote as i32,
             values: Vec::new(),
+            frame: frame.clone(),
+            view: (0, V::default()),
             beat: false,
+            keep: request["keep"] == true,
+            walking: false,
             last: now,
             refreshed: now,
         };
-        session.values = session.packets(&self.posing.rig, &frame);
+        session.values = session.packets(&self.posing.rig, &frame, self.posing.shift);
         for (path, args) in &session.values {
             self.send(path, args.clone())?;
         }
@@ -250,9 +361,156 @@ impl Engine {
         if owner == Owner::Panel {
             self.ui_last = now;
         }
+        if mode == Output::Trackers && !matches!(owner, Owner::Mcp(_)) {
+            self.posing.trackers = Some((session.count, height));
+        }
+        self.posing.shifted = Some(now);
         self.posing.serial += 1;
         self.posing.active = Some(session);
         Ok(self.pose_status())
+    }
+
+    /// Loops a clip, or holds an emote. Switching clips keeps the output running.
+    pub(super) fn play_pose(&mut self, request: &Value) -> Res<Value> {
+        let name = request["name"]
+            .as_str()
+            .filter(|name| !name.is_empty() && name.len() <= 300)
+            .ok_or("Missing name")?
+            .to_owned();
+        let mode: Output =
+            serde_json::from_value(request["mode"].clone()).map_err(|e| e.to_string())?;
+        let clip = match mode {
+            Output::Emote => None,
+            _ => Some(Clip::parse(&request["clip"])?),
+        };
+        self.check_pose_target(request["generation"].as_u64().ok_or("Missing generation")?)?;
+        let running = self.posing.active.as_ref().map(|p| (p.owner, p.mode));
+        if matches!(running, Some((Owner::Mcp(_), _))) {
+            return Err("Stop the current pose first".into());
+        }
+        if !self.pose_writable(mode) {
+            return Err(
+                "This avatar or play mode does not support the selected pose output".into(),
+            );
+        }
+        if clip.is_none() || !running.is_some_and(|(_, active)| active == mode) {
+            self.stop_pose();
+            let mut start = request.clone();
+            if let Some(clip) = &clip {
+                start["frame"] = json!(clip.at(0));
+            }
+            self.begin_pose(&start, Owner::Library)?;
+        } else {
+            self.posing.serial += 1;
+        }
+        let now = Instant::now();
+        let session = self.posing.active.as_mut().ok_or("Pose session ended")?;
+        session.owner = Owner::Library;
+        session.playback = Some(Playback {
+            name,
+            clip,
+            started: now,
+            sent: now,
+            times: request["times"]
+                .as_u64()
+                .and_then(|n| n.try_into().ok())
+                .unwrap_or(0),
+        });
+        Ok(self.pose_status())
+    }
+
+    /// Sync holds the last frame until the panel sends the next one.
+    fn end_clip(&mut self) {
+        match self.posing.active.as_mut() {
+            Some(session) if session.keep && session.mode != Output::Emote => {
+                session.playback = None;
+                session.owner = Owner::Panel;
+                self.posing.serial += 1;
+            }
+            _ => self.stop_pose(),
+        }
+    }
+
+    /// A key plays an animation as a click in the list does, and stops it again.
+    /// With a number of times, another press starts it over.
+    pub(super) fn toggle_pose(&mut self, name: String, times: u8) -> Res<()> {
+        self.posing.queued = None;
+        let live = self.posing.active.as_ref();
+        if live.is_some_and(|p| matches!(p.owner, Owner::Mcp(_))) {
+            return Err("Stop the current pose first".into());
+        }
+        let running = live.map(|p| p.mode);
+        if live
+            .and_then(|p| p.playback.as_ref())
+            .is_some_and(|p| p.name == name && (times == 0 || p.clip.is_none()))
+        {
+            self.end_clip();
+            return Ok(());
+        }
+        let mut request = json!({"name":name,"generation":self.generation,"times":times});
+        let body = matches!(running, Some(Output::Avatar | Output::Trackers))
+            || self.pose_writable(Output::Avatar)
+            || self.posing.trackers.is_some() && self.pose_writable(Output::Trackers);
+        let emote = match name.strip_prefix("e-") {
+            Some(number) => number.parse().ok(),
+            None if body => None,
+            None => name
+                .strip_prefix("b-")
+                .and_then(crate::pose::library::emote),
+        };
+        if let Some(number) = emote {
+            if matches!(running, Some(Output::Emote | Output::Avatar)) {
+                self.stop_pose();
+                self.posing.queued = Some((name, Instant::now() + EMOTE_GAP));
+                return Ok(());
+            }
+            request["mode"] = json!(Output::Emote);
+            request["emote"] = json!(number);
+        } else {
+            // Trackers need calibration in the game, so the panel comes first.
+            let mode = match running {
+                Some(mode @ (Output::Avatar | Output::Trackers)) => mode,
+                _ if self.pose_writable(Output::Avatar) => Output::Avatar,
+                _ => Output::Trackers,
+            };
+            if mode == Output::Trackers {
+                let (count, height) = self.posing.trackers.ok_or("Trackers are not set up")?;
+                request["count"] = json!(count);
+                request["height"] = json!(height);
+            }
+            request["mode"] = json!(mode);
+            request["clip"] = json!(Clip::named(&self.root, &name)?);
+        }
+        self.play_pose(&request).map(|_| ())
+    }
+
+    /// Sends the next frame of a clip. Like repeats, it bypasses the monitor.
+    fn advance_pose(&mut self, now: Instant) -> bool {
+        let port = self.port();
+        let (Some(session), Some(socket)) = (self.posing.active.as_mut(), self.socket.as_ref())
+        else {
+            return true;
+        };
+        let Some(playback) = session.playback.as_mut() else {
+            return true;
+        };
+        let Some(clip) = &playback.clip else {
+            return true;
+        };
+        if now.duration_since(playback.sent) < PLAYBACK {
+            return true;
+        }
+        playback.sent = now;
+        let frame = clip.at(playback.position(now));
+        let values = session.packets(&self.posing.rig, &frame, self.posing.shift);
+        session.frame = frame;
+        let sent = values
+            .iter()
+            .zip(&session.values)
+            .filter(|((_, args), (_, old))| args != old)
+            .all(|((path, args), _)| wire::transmit(socket, port, path, args.clone()).is_ok());
+        session.values = values;
+        sent
     }
 
     pub(super) fn pose_update(&mut self, request: &Value) -> Res<Value> {
@@ -262,7 +520,7 @@ impl Engine {
             .active
             .as_ref()
             .filter(|p| {
-                p.owner == Owner::Panel
+                matches!(p.owner, Owner::Panel | Owner::Library)
                     && p.mode != Output::Emote
                     && request["session"].as_u64() == Some(self.posing.serial)
             })
@@ -272,8 +530,23 @@ impl Engine {
             self.stop_pose();
             return Err("Pose output no longer available".into());
         }
-        let values = session.packets(&self.posing.rig, &frame);
-        let prior = std::mem::take(&mut self.posing.active.as_mut().unwrap().values);
+        self.pose_changed(frame)?;
+        let session = self.posing.active.as_mut().unwrap();
+        // An edit in the panel takes over from the clip.
+        session.owner = Owner::Panel;
+        session.playback = None;
+        self.ui_last = Instant::now();
+        Ok(Value::Null)
+    }
+
+    /// Sends what differs from the last packets of the running session.
+    fn pose_changed(&mut self, frame: Frame) -> Res<()> {
+        let Some(session) = self.posing.active.as_mut() else {
+            return Ok(());
+        };
+        let values = session.packets(&self.posing.rig, &frame, self.posing.shift);
+        session.frame = frame;
+        let prior = std::mem::replace(&mut session.values, values.clone());
         for ((path, args), (_, old)) in values.iter().zip(prior) {
             if *args != old
                 && let Err(err) = self.send(path, args.clone())
@@ -282,13 +555,105 @@ impl Engine {
                 return Err(err);
             }
         }
-        self.posing.active.as_mut().unwrap().values = values;
-        self.ui_last = Instant::now();
-        Ok(Value::Null)
+        Ok(())
+    }
+
+    /// Moves the body in every pose. The camera follows in `tick_view`.
+    pub(super) fn shift_pose(&mut self, request: &Value) -> Res<Value> {
+        let shift = V::deserialize(&request["value"]).map_err(|e| e.to_string())?;
+        let reach = -MAX_SHIFT..=MAX_SHIFT;
+        if !shift.array().iter().all(|n| reach.contains(n)) {
+            return Err("Position out of range".into());
+        }
+        if shift != self.posing.shift {
+            self.posing.shift = shift;
+            self.posing.shifted = Some(Instant::now());
+            if let Some(session) = self
+                .posing
+                .active
+                .as_ref()
+                .filter(|p| p.mode == Output::Avatar)
+            {
+                let frame = session.frame.clone();
+                self.pose_changed(frame)?;
+            }
+        }
+        Ok(self.pose_status())
+    }
+
+    /// Avatars built before the height control have no such parameter.
+    fn view_writable(&self) -> bool {
+        self.access.writable.contains(VIEW) && self.observed.get(VIEW).is_some_and(Value::is_i64)
+    }
+
+    fn tick_view(&mut self, now: Instant) {
+        let shift = self.posing.shift;
+        let rested = self
+            .posing
+            .shifted
+            .is_some_and(|at| now.duration_since(at) >= VIEW_REST);
+        let Some(session) = self.posing.active.as_ref().filter(|p| {
+            rested
+                && p.mode == Output::Avatar
+                && !matches!(p.owner, Owner::Mcp(_))
+                && p.view.1 != shift
+        }) else {
+            return;
+        };
+        if !self.view_writable() {
+            return;
+        }
+        let step = match session.view.0 {
+            _ if shift == V::default() => 0,
+            1 => 2,
+            _ => 1,
+        };
+        if self.send(&parameter(VIEW), vec![Arg::Int(step)]).is_ok()
+            && let Some(session) = self.posing.active.as_mut()
+        {
+            session.view = (step, shift);
+        }
+    }
+
+    /// A pose covers the whole body, so its legs would slide along. Let go of
+    /// the avatar while the player moves. True while there is nothing to send.
+    fn walk_pose(&mut self, now: Instant) -> Res<bool> {
+        let walking = WALK.iter().any(|path| self.held.contains_key(*path));
+        let Some(session) = self.posing.active.as_mut().filter(|p| {
+            p.mode == Output::Avatar
+                    && !matches!(p.owner, Owner::Mcp(_))
+                    // Fingers alone are not in the way.
+                    && p.channels.iter().any(|&i| !(55..95).contains(&i))
+        }) else {
+            return Ok(false);
+        };
+        if session.walking == walking {
+            return Ok(walking);
+        }
+        session.walking = walking;
+        if walking {
+            let view = std::mem::take(&mut session.view);
+            if view.0 != 0 {
+                self.send(&parameter(VIEW), vec![Arg::Int(0)])?;
+            }
+            self.send(&parameter(ENABLE), vec![Arg::Bool(false)])?;
+            return Ok(true);
+        }
+        session.beat = false;
+        session.last = now;
+        session.refreshed = now;
+        for (path, args) in session.values.clone() {
+            self.send(&path, args)?;
+        }
+        self.send(&parameter(BEAT), vec![Arg::Bool(false)])?;
+        self.send(&parameter(ENABLE), vec![Arg::Bool(true)])?;
+        self.posing.shifted = Some(now);
+        Ok(false)
     }
 
     pub(super) fn forget_pose(&mut self) {
         // /avatar/change means the previous avatar already disappeared.
+        self.posing.queued = None;
         self.posing.active = None;
         if self.posing.rig.has_calibration() {
             self.posing.rig = Rig::default();
@@ -297,12 +662,16 @@ impl Engine {
     }
 
     pub(super) fn stop_pose(&mut self) {
+        self.posing.queued = None;
         if let Some(session) = self.posing.active.take() {
             match session.mode {
                 // A zero position would pin everything to the floor. VRChat
                 // releases trackers on its own after it stops hearing them.
                 Output::Trackers => (),
                 Output::Avatar => {
+                    if session.view.0 != 0 {
+                        let _ = self.send(&parameter(VIEW), vec![Arg::Int(0)]);
+                    }
                     let _ = self.send(&parameter(ENABLE), vec![Arg::Bool(false)]);
                 }
                 Output::Emote => {
@@ -326,16 +695,47 @@ impl Engine {
     }
 
     pub(super) fn tick_pose(&mut self, now: Instant) {
+        if self
+            .posing
+            .queued
+            .as_ref()
+            .is_some_and(|(_, at)| now >= *at)
+            && let Some((name, _)) = self.posing.queued.take()
+        {
+            // Only emotes wait here, and they are not counted.
+            let _ = self.toggle_pose(name, 0);
+        }
         let Some(session) = self.posing.active.as_ref() else {
             return;
         };
         let expired = match session.owner {
-            Owner::Panel => now.duration_since(self.ui_last) > Duration::from_millis(1500),
+            Owner::Panel => {
+                !session.keep && now.duration_since(self.ui_last) > Duration::from_millis(1500)
+            }
+            Owner::Library => false,
             Owner::Mcp(until) => now >= until,
         };
         if expired || self.check_pose_target(session.generation).is_err() {
             return self.stop_pose();
         }
+        if (session.playback.as_ref()).is_some_and(|playback| playback.finished(now)) {
+            self.end_clip();
+            if self.posing.active.is_none() {
+                return;
+            }
+        }
+        match self.walk_pose(now) {
+            Ok(false) => (),
+            Ok(true) => return,
+            Err(_) => return self.stop_pose(),
+        }
+        if !self.advance_pose(now) {
+            return self.stop_pose();
+        }
+        self.tick_view(now);
+        let Some(session) = self.posing.active.as_ref() else {
+            return;
+        };
         let period = if session.mode == Output::Trackers {
             Duration::from_millis(80)
         } else {

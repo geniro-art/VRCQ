@@ -23,13 +23,27 @@ Switching pages or windows also stops it. VRCQ turns on VRChat's Flying mode whe
 
 Change the speed with **Fly speed** and **Turn speed** under **Motion and tracking**. You cannot move the camera while a dolly or a shot plan is playing.
 
+### Use the handles
+
+The handles under **Position and angle** move the camera without Flying mode. Hold one and drag: the farther you push, the faster it goes. Let go to stop. Hold `Shift` to go slower. The arrow keys also work while a handle is selected.
+
+| Handle | Sideways | Up and down |
+| --- | --- | --- |
+| Move | Left and right | Forward and back |
+| Aim | Turn | Tilt |
+| Height and roll | Roll | Height |
+
+The **Sensitivity** bar under each handle sets its speed, from 10% to 200%. ↺ returns it to 100%.
+
+If the handles are dimmed, move the camera a little in the game. VRCQ cannot tell where the camera is until VRChat reports a movement. **Aim** is also off while **Look at me** is on.
+
 ## Choose a mode
 
 The modes are Off, Photo, Stream, Emoji, Multilayer, Print and Drone. VRChat decides which ones you can use.
 
 **Close camera** turns the camera off. VRCQ cannot open the camera. Start it in the game, from VRChat's Quick Menu or from **Tools → Camera** in the Action Menu (`R`). You can choose a mode only while the camera is open.
 
-While the camera is open in the game, VRChat may ignore movement, view and jump from the **Controls** page. Close the camera to move your avatar.
+While the camera is open in the game, VRChat may ignore movement and view from the **Pose** page. Close the camera to move your avatar.
 
 ## Fine-tune the picture
 

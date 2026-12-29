@@ -720,8 +720,8 @@ fn pose_tools_preview_and_hold_without_crossing_owners() {
     );
     assert_eq!(preview["inputSchema"]["required"], json!([]));
     let pose = app.ok("pose_preview", json!({"target":[0.5,1.3,0.3],"info":true}));
-    assert_eq!(pose["parts"].as_array().unwrap().len(), 24);
-    assert_eq!(pose["frame"].as_object().unwrap().len(), 24);
+    assert_eq!(pose["parts"].as_array().unwrap().len(), 40);
+    assert_eq!(pose["frame"].as_object().unwrap().len(), 40);
     for (i, v) in [0.5, 1.3, 0.3].into_iter().enumerate() {
         assert!((pose["bones"]["rightHand"]["p"][i].as_f64().unwrap() - v).abs() < 0.005)
     }

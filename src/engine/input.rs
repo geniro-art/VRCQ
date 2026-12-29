@@ -1,6 +1,9 @@
 //! Keyboard and mouse bindings, and the panel controls that share their addresses.
 use super::*;
 
+/// The longest pause between two taps of the same key.
+const TAP: Duration = Duration::from_millis(350);
+
 impl Engine {
     pub fn needs_keys(&self) -> bool {
         self.socket.is_some()
@@ -8,13 +11,14 @@ impl Engine {
             && !self.paused
             && !self.camera_pauses_gimmicks()
             && self.connected()
-            && self.active.iter().any(|e| {
-                e.armed
-                    && (!e.control.key.is_empty()
-                        || e.bindings
-                            .as_ref()
-                            .is_some_and(|b| b.keys().any(|k| k.key_code().is_some())))
-            })
+            && (!self.config.pose_keys.is_empty()
+                || self.active.iter().any(|e| {
+                    e.armed
+                        && (!e.control.key.is_empty()
+                            || e.bindings
+                                .as_ref()
+                                .is_some_and(|b| b.keys().any(|k| k.chord().is_some())))
+                }))
     }
     pub fn sample(&mut self, foreground: bool, mut pressed: impl FnMut(u16) -> bool) {
         if !foreground || !self.needs_keys() {
@@ -24,20 +28,42 @@ impl Engine {
             return;
         }
         let mut keys = BTreeMap::new();
+        let mut down = |chord: u32| {
+            [(16, 0x11), (17, 0x10), (18, 0x12)]
+                .into_iter()
+                .all(|(bit, key)| chord & (1 << bit) == 0 || pressed(key))
+                && pressed(chord as u16)
+        };
         for a in self.active.iter().filter(|a| a.armed) {
             if let Some(bindings) = &a.bindings {
-                for key in bindings.keys().filter_map(Binding::key_code) {
-                    keys.entry(key).or_insert_with(|| pressed(key));
+                for key in bindings.keys().filter_map(Binding::chord) {
+                    keys.entry(key).or_insert_with(|| down(key));
                 }
             }
-            if let Some(code) = shortcut_code(&a.control.key) {
-                keys.entry(code).or_insert_with(|| pressed(code));
+            if let Some(code) = chord(&a.control.key) {
+                keys.entry(code).or_insert_with(|| down(code));
+            }
+        }
+        for code in self.config.pose_keys.iter().filter_map(|k| chord(&k.key)) {
+            keys.entry(code).or_insert_with(|| down(code));
+        }
+        // Ctrl+F is not also a plain F.
+        let combined: Vec<_> = keys
+            .iter()
+            .filter(|&(&key, &on)| on && key > 0xFFFF)
+            .map(|(key, _)| key & 0xFFFF)
+            .collect();
+        for key in combined {
+            if let Some(on) = keys.get_mut(&key) {
+                *on = false;
             }
         }
         // Do not send e.g. a Q shortcut during the window change. Require
         // an up sample before allowing the same physical key to fire again.
         if let Some(key) = self.focus_key()
-            && keys.get(&key.code) == Some(&true)
+            && keys
+                .iter()
+                .any(|(&code, &on)| on && code as u16 == key.code)
             && pressed(0x11) == key.ctrl
             && pressed(0x10) == key.shift
             && pressed(0x12) == key.alt
@@ -53,7 +79,7 @@ impl Engine {
             }
             if let Some(bindings) = self.active[i].bindings.as_ref() {
                 let edge = |b: &Binding| {
-                    let k = b.key_code()?;
+                    let k = b.chord()?;
                     let down = *keys.get(&k)?;
                     (self.keys.previous.get(&k) == Some(&!down)).then_some(down)
                 };
@@ -66,7 +92,7 @@ impl Engine {
                 continue;
             }
             let c = &self.active[i].control;
-            if let Some(k) = shortcut_code(&c.key) {
+            if let Some(k) = chord(&c.key) {
                 let down = keys[&k];
                 if self.keys.previous.get(&k) == Some(&!down) {
                     let addr = c.address.clone();
@@ -92,7 +118,50 @@ impl Engine {
             }
         }
         self.step(&mut pressed);
+        self.tap_poses(&keys, Instant::now());
         self.keys.previous = keys;
+    }
+
+    /// Counts taps. A key that is also bound to more taps waits for them.
+    fn tap_poses(&mut self, keys: &BTreeMap<u32, bool>, now: Instant) {
+        let binds = &self.config.pose_keys;
+        let bound = |code, taps| {
+            let mut all = binds.iter();
+            all.find(|k| k.taps == taps && chord(&k.key) == Some(code))
+                .map(|k| (k.clip.clone(), k.times))
+        };
+        let mut due = None;
+        if let Some((code, taps, at)) = self.keys.taps
+            && now.duration_since(at) > TAP
+        {
+            due = bound(code, taps);
+            self.keys.taps = None;
+        }
+        for (&code, &down) in keys {
+            if !down
+                || self.keys.previous.get(&code) != Some(&false)
+                || !binds.iter().any(|k| chord(&k.key) == Some(code))
+            {
+                continue;
+            }
+            let taps = match self.keys.taps.take() {
+                Some((last, taps, _)) if last == code => taps + 1,
+                Some((last, taps, _)) => {
+                    due = bound(last, taps).or(due);
+                    1
+                }
+                None => 1,
+            };
+            if (binds.iter()).any(|k| k.taps > taps && chord(&k.key) == Some(code)) {
+                self.keys.taps = Some((code, taps, now));
+            } else {
+                due = bound(code, taps).or(due);
+            }
+        }
+        if let Some((clip, times)) = due {
+            // Nothing can play it now, for example without a writable output.
+            let _ = self.toggle_pose(clip, times);
+        }
     }
     // Automatic movement belongs to the foreground keyboard, never to the
     // panel. A manifest only declares a bounded step for its own two holds.

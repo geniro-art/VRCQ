@@ -81,12 +81,12 @@ function menuPicture(item:ExpressionItem,label:string){
 function shapeValue(value:number|null){
  return value==null?'—':Number((100*value).toFixed(1))+'%'
 }
-function shapeRow(item:ExpressionItem,attr:string){
+function shapeRow(item:ExpressionItem|ShapeKey,attr:string){
  const label=esc(item.label)
  const disabled=state.paused||!item.enabled?'disabled':''
  const reset=t('初期値に戻す','Restore default')
  return `<li class="shape-row">
-   ${item.icon==null?'':menuPicture(item,label)}
+   ${'icon' in item&&item.icon!=null?menuPicture(item,label):''}
    <label><span title="${label}">${label}</span>
      <input type="range" ${attr} data-shape data-axis-index="0" min="0" max="1" step="0.001" aria-label="${label}" ${disabled}>
      <output></output>

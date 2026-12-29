@@ -53,11 +53,12 @@ Give a `hold` or `toggle` one of these names.
 | Group | Names |
 | --- | --- |
 | Mouse | `MouseLeft`, `MouseRight`, `MouseMiddle`, `Mouse4`, `Mouse5` |
-| Letters | `E`, `H`, `J`, `Q`, `T` |
-| Digits | `Digit1`, `Digit2`, `Digit3` |
-| Other | `Space`, `Alt`, `F1`–`F12` |
+| Letters and numbers | `A`–`Z`, `Digit0`–`Digit9`, `Numpad0`–`Numpad9` |
+| Function keys | `F1`–`F24` |
+| Other examples | `Space`, `Enter`, `ArrowLeft`, `ShiftLeft`, `ControlRight`, `Alt` |
+| [Windows virtual keys](https://learn.microsoft.com/windows/win32/inputdev/virtual-key-codes) | `VK_01`–`VK_FE` (two uppercase hexadecimal digits) |
 
-`Alt` means either side. You cannot bind a `float` or a name that is not in `controls`. Users can choose other letters and digits on their own PC.
+Both `key` and `bindings` accept a code even when there is no display name. For example, `VK_41` and `A` refer to the same key. `Alt`, `Shift` and `Ctrl` include both sides. The device, keyboard layout and Windows determine which keys report a press. You cannot bind a `float` or a name outside `controls`.
 
 If different parameters share a key, they all act at once.
 
