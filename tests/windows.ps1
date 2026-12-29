@@ -355,7 +355,12 @@ try {
     Write-Output 'PASS no new Windows security window observed'
     Write-Output 'PASS linked launch, manual reopen, embedded WebView2 and standalone Basic profile'
     if ($Headless) {
+        # While minimized, .NET and taskkill may find the hidden event window of Tao first.
+        (Wait-VrcqElement 'Minimize' -Button).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+        [void](Wait-VrcqFrame $false 'Minimized')
+        $process.Refresh()
         if (!$process.CloseMainWindow() -or !$process.WaitForExit(5000)) { throw 'Close failed' }
+        Write-Output 'PASS close while minimized'
         $process = Start-VrcqTestProcess ''
         (Wait-VrcqElement 'Settings' -Button).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
         (Wait-VrcqElement 'Appearance' -Button).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()

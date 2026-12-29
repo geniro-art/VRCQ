@@ -12,15 +12,16 @@ use windows_sys::Win32::{
             MOD_ALT, MOD_CONTROL, MOD_NOREPEAT, MOD_SHIFT, RegisterHotKey, UnregisterHotKey,
         },
         WindowsAndMessaging::{
-            EVENT_SYSTEM_FOREGROUND, IsIconic, IsWindowVisible, MSG, PM_REMOVE, PeekMessageW,
-            PostThreadMessageW, SW_RESTORE, ShowWindow, ShowWindowAsync, WINEVENT_OUTOFCONTEXT,
-            WM_APP, WM_HOTKEY,
+            EVENT_SYSTEM_FOREGROUND, GetClassNameW, IsIconic, IsWindowVisible, MSG, PM_REMOVE,
+            PeekMessageW, PostMessageW, PostThreadMessageW, SW_RESTORE, ShowWindow,
+            ShowWindowAsync, WINEVENT_OUTOFCONTEXT, WM_APP, WM_CLOSE, WM_HOTKEY,
         },
     },
 };
 
 pub(super) const ID: i32 = 0x5156;
 const FOREGROUND: u32 = WM_APP + 0x515;
+const EVENT_WINDOW: &str = "Tao Thread Event Target";
 
 // Out-of-context events run on the registering thread. Queue the update so no
 // Windows callback reenters a mutable borrow of the UI state.
@@ -156,9 +157,25 @@ impl Switch {
                 .is_some_and(|k| k.code == (msg.lParam >> 16) as u16)
     }
 
+    // Task managers and `taskkill` ask every top-level window to close, or only
+    // the first one, which is Tao's invisible event window while the app is
+    // minimized. Without it the loop never ends, so close the app instead.
+    fn close_helper(&self, msg: &MSG) -> bool {
+        if msg.message != WM_CLOSE || self.app.is_null() || msg.hwnd == self.app {
+            return false;
+        }
+        let mut class = [0u16; 32];
+        // SAFETY: the buffer outlives the call, and stale handles only fail.
+        unsafe {
+            let length = GetClassNameW(msg.hwnd, class.as_mut_ptr(), class.len() as i32);
+            String::from_utf16_lossy(&class[..length.max(0) as usize]) == EVENT_WINDOW
+                && PostMessageW(self.app, WM_CLOSE, 0, 0) != 0
+        }
+    }
+
     pub fn message(&mut self, msg: &MSG) -> bool {
         if !msg.hwnd.is_null() {
-            return false;
+            return self.close_helper(msg);
         }
         if msg.message == FOREGROUND {
             self.refresh();

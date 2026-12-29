@@ -108,7 +108,7 @@ VRCQ picks the output: body and finger control if the avatar has it, or OSC trac
 
 ### Prepare body and finger control
 
-1. In **VRCQ for Unity** 0.0.6 or later, select the Humanoid avatar and open **Geniro → VRCQ**. Every feature of the package is in this panel.
+1. In **VRCQ for Unity** 0.0.7 or later, select the Humanoid avatar and open **Geniro → VRCQ**. Every feature of the package is in this panel.
 2. Under **Runtime Pose**, set **Visible to** to **Local** or **Global**. It is off by default. Then choose what VRCQ moves: the body, head, arms, legs, toes and fingers. For Global, also choose the **Synced size**. Save the scene and use the SDK to build for Windows. Try **Build & Test** before uploading.
 3. Enable OSC in VRChat and wear the avatar. Turn on **Show in VRChat** in VRCQ.
 
@@ -125,7 +125,7 @@ VRChat shares up to 256 bits of parameters per avatar, too few for a whole pose.
 | 91 bit | 2 s |
 | 194 bit | 1 s |
 
-Parts that you leave out follow your body tracking, or stand still without it. If you choose only the fingers, the rest keeps its usual motion. With one bend per finger, you still see every joint, and others receive the curl. In our desktop test, VRChat showed other players its default hand whatever the avatar sent. VRChat's own emotes did the same.
+Parts that you leave out follow your body tracking, or stand still without it. If you choose only the fingers, the rest keeps its usual motion. With one bend per finger, you still see every joint, and others receive the curl. Avatars built with VRCQ for Unity 0.0.6 show others the default hand of VRChat instead. Rebuild them with 0.0.7 or later.
 
 Others see the pose once every part has arrived, so it appears a little late. Changes then arrive step by step. Global suits still poses. Fast animations look rough to others, while you always see the full motion.
 
