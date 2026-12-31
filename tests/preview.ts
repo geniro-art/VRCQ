@@ -33,7 +33,9 @@ async function main(){
    }
    await page.setViewportSize({width:1240,height:720})
    assert.ok(await page.locator('#titlebar').isHidden())
-   assert.equal(await page.locator('#params .entry').count(),22)
+   const parameters=page.locator('#params .entry')
+   assert.equal(await parameters.count(),23)
+   assert.equal(await parameters.filter({hasText:'VRCEmote'}).count(),1)
    await page.locator('[data-action="go:deck"]').click()
    assert.deepEqual(await page.locator('.profile h2').allTextContents(),['Basic','Sample'])
    assert.equal(await page.locator('.profile :is(svg,img):not(kbd svg,.camera-pause svg)').count(),0)
