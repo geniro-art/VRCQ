@@ -292,6 +292,10 @@ document.addEventListener('change',e=>{
  const b=e.target
  if(!(b instanceof HTMLInputElement||b instanceof HTMLSelectElement))return
  if(b instanceof HTMLInputElement&&b.id==='rememberCloud'){rememberCloud=b.checked;return}
+ if(b instanceof HTMLInputElement&&b.id==='wardrobeHotReload'){
+   setting('hotReload',b.checked).catch(fail)
+   return
+ }
  if(b instanceof HTMLInputElement&&(b.id==='accentPicker'||b.id==='accentHex')){
    commitAccent(b)?.catch(fail)
    return

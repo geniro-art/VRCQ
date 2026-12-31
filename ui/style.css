@@ -671,7 +671,10 @@ main:has(#expressions,#shapeKeys,#objects){scrollbar-gutter:stable}
 :is(#shapeKeys,#objects) p{color:var(--muted);text-align:center}
 /* An object is not visible while its parent is off. */
 #objects .menu-row[aria-checked=false]+ul{opacity:.55}
-#objects .menu-row{width:100%}
+/* Object switches have a visible outline. Join their edges, not their labels. */
+#objects .tree-item{padding-top:4px}
+#objects .menu-row::before{right:100%;top:-4px;height:calc(var(--elbow-end) + 4px)}
+#objects .menu-row::after{top:100%}
 .shape-row:not([hidden]){display:flex;align-items:center;gap:6px;padding:2px 7px}
 .shape-row label{flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(60px,1.2fr) 4em;align-items:center;gap:12px}
 .shape-row span{overflow-wrap:anywhere}
@@ -748,6 +751,7 @@ main:has(#expressions,#shapeKeys,#objects){scrollbar-gutter:stable}
 nav .count{flex:none;min-width:17px;padding:0 4px;border-radius:var(--dot-radius);background:var(--accent-ink);color:var(--contrast);font-size:11px;line-height:17px;text-align:center}
 .list-bar .choices{display:flex;flex-wrap:nowrap}
 .list-bar input{min-width:120px;min-height:30px;padding:4px 10px}
+.wardrobe-reload{align-self:flex-start;min-height:24px;cursor:pointer}
 .gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:8px}
 .list-note{grid-column:1/-1;text-align:center}
 .tile{display:grid;justify-items:stretch;align-content:start;gap:3px;padding:6px;text-align:left}

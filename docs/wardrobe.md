@@ -1,6 +1,8 @@
 Choose an avatar from pictures and change into it. You need a [linked account](account.md) and a [connection](connect.md) to VRChat.
 
-![The Wardrobe page with avatar pictures and names](images/ui/wardrobe.webp)
+![The Hot reload checkbox above the avatar list](images/ui/wardrobe.webp)
+
+Select **[Hot reload](hot-reload.md)** above the list to reload your current avatar whenever its Windows build changes. The switch in **Connect** controls the same setting.
 
 ## Change avatars
 

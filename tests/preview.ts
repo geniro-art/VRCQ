@@ -353,6 +353,12 @@ async function main(){
    assert.deepEqual(await objects.locator('small').allTextContents(),['自分だけに見える','全員に見える','他の人向け'])
    await hat.click()
    await page.waitForFunction(()=>snapshot.params.VRCQ_OB_L_1123456789abcdef===true)
+   // The tree guides must stop at the outlined parent and child switches.
+   assert.ok(await costume.evaluate(el=>parseFloat(getComputedStyle(el,'::after').top)>=el.clientHeight))
+   assert.ok(await hat.evaluate(el=>{
+     const elbow=getComputedStyle(el,'::before')
+     return parseFloat(elbow.left)+parseFloat(elbow.width)<=0
+   }))
    await costume.click()
    await page.waitForFunction(()=>snapshot.params.VRCQ_OB_L_0123456789abcdef===false)
    await page.waitForFunction(()=>document.querySelector('#objects [role=switch]')!.getAttribute('aria-checked')==='false')

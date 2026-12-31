@@ -216,6 +216,7 @@ async function main(){
      await click('go:'+page)
      await p.locator('.empty [data-action="go:vrchat"]').waitFor()
    }
+   assert.equal(await p.locator('#wardrobeHotReload').count(),0)
    const location='wrld_a:1~hidden(usr_f)~region(jp)'
    const avatar=(n:number,over={}):CloudAvatar=>({id:'avtr_00000000-0000-4000-8000-00000000000'+n,name:'Avatar '+n,author:'Me',public:false,image:'file_'+n+'/1',platforms:['standalonewindows','android'],rating:'Good',...over})
    cloud={status:'linked',linked:true}
@@ -326,6 +327,16 @@ async function main(){
    await p.locator('#wardrobe .tile').first().waitFor()
    await p.locator('#wardrobe img').first().waitFor()
    await snap('Wardrobe')
+   const reload=p.getByRole('checkbox',{name:'ホットリロード'})
+   assert.equal(await reload.isChecked(),false)
+   await reload.check()
+   await p.waitForFunction(()=>snapshot.config.hotReload)
+   await openLink()
+   assert.equal(await b('hotReload').getAttribute('aria-checked'),'true')
+   await click('hotReload')
+   await p.waitForFunction(()=>!snapshot.config.hotReload)
+   await p.keyboard.press('Escape')
+   assert.equal(await reload.isChecked(),false)
    await p.locator('#wardrobe .tile').last().click()
    assert.equal(cloudCalls.at(-1)?.avatar,avatar(2).id)
    await click('cloudList:wardrobe:favorites')

@@ -3,7 +3,7 @@ Hot reload asks VRChat to reload the avatar you are wearing when a new Windows b
 ## Reload automatically
 
 1. [Connect over OSC](connect.md) and [link your VRChat account](account.md).
-2. Turn on **Hot reload** in **Connect** at the bottom left.
+2. In **Avatar** → **[Wardrobe](wardrobe.md)**, select **Hot reload** above the avatar list. The switch in **Connect** controls the same setting.
 3. Upload a new Windows build of the same avatar as usual. An Android-only update does nothing.
 
 VRCQ checks for a new build a few seconds after VRChat sends a notification. If the build is not visible yet, VRCQ checks up to three more times over the next minute. When notifications are unavailable, it checks about every 60 seconds.

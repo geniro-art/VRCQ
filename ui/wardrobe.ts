@@ -1,6 +1,11 @@
 // Change avatars. The list comes from the account, the change goes over OSC.
 function wardrobeView(){
- return listBar('wardrobe',{mine:t('自分のアバター','My avatars'),favorites:t('お気に入り','Favorites')})+'<div id="wardrobe" class="gallery"></div>'
+ const bar=listBar('wardrobe',{mine:t('自分のアバター','My avatars'),favorites:t('お気に入り','Favorites')})
+ return `${bar}
+   <label class="row wardrobe-reload" title="${t('アバターの更新を検知したら自動で再読み込み','Automatically reload the avatar when its Windows build changes')}">
+     <input type="checkbox" id="wardrobeHotReload">${t('ホットリロード','Hot reload')}
+   </label>
+   <div id="wardrobe" class="gallery"></div>`
 }
 const platformNames:Record<string,string>={standalonewindows:'PC',android:'Android',ios:'iOS',web:'Web'}
 function avatarCard(avatar:CloudAvatar,mine:Set<string>){
@@ -17,6 +22,7 @@ function avatarCard(avatar:CloudAvatar,mine:Set<string>){
 function paintWardrobe(){
  const el=$('#wardrobe')
  if(!el)return
+ input('wardrobeHotReload').checked=state.config.hotReload
  const items=chosenList.wardrobe==='favorites'?cloudLists.favorites:cloudLists.mine
  const mine=new Set(cloudLists.mine?.map(a=>a.id))
  const shown=(items??[]).filter(a=>matches('wardrobe',a.name))
