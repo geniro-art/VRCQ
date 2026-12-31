@@ -107,6 +107,7 @@
       changed:t('配布ファイルが変わりました。バージョンを選び直してください。','The release changed. Choose the version again.'),
       write:t('保存できません。空き容量と書き込み権限を確認してください。','Could not save setup. Check free space and permissions.'),
       running:t('VRCQ を終了できませんでした。手動で閉じて再試行してください。','Could not close VRCQ. Close it yourself and try again.'),
+      settings:t('設定を移行できません。%LOCALAPPDATA%\\VRCQ の設定ファイルと書き込み権限を確認してください。','Could not migrate settings. Check the files and write permissions in %LOCALAPPDATA%\\VRCQ.'),
       folder:t('このフォルダーには書き込めません。別の場所を選んでください。','Cannot write to this folder. Choose another location.'),
       start:t('セットアップを起動できませんでした。','Could not start setup.'),
       install:t('インストールを確認できませんでした。再試行してください。','Could not confirm installation. Please try again.'),

@@ -21,7 +21,7 @@ use tao::{
 };
 use vrcq::model::Config;
 use vrcq::release::{
-    Result, SETUP,
+    Result, SETUP, version,
     windows::{EXE, default_dir, installed, launch},
 };
 use windows_sys::Win32::Graphics::Dwm::{DWMWA_CAPTION_COLOR, DwmSetWindowAttribute};
@@ -92,6 +92,9 @@ fn install(
     }
     // A live app could overwrite the language or keep using the previous version.
     let _guard = running::close()?;
+    if version(&package.version)? <= [0, 0, 18] {
+        Config::migrate_page_windows(root).map_err(|_| "settings")?;
+    }
     let dir = root.join("Installer");
     let mut child = launch(&dir, bytes, |path| {
         let _ = proxy.send_event(Message::Installing);

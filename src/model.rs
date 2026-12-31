@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, HashSet};
 use std::path::Path;
 mod appearance;
 mod catalog;
+mod layout;
 mod manifest;
 mod shortcuts;
 pub use appearance::*;
@@ -384,7 +385,7 @@ impl Config {
         if !path.try_exists().map_err(|e| e.to_string())? {
             return Ok(Self::default());
         }
-        let mut s: Self = read(&path, MAX_FILE * 4)?;
+        let mut s = layout::load(root)?;
         if let Some(dark) = s.legacy_dark.take() {
             s.appearance.theme = if dark {
                 ThemeMode::Dark
@@ -572,7 +573,7 @@ impl Config {
 
     pub fn save(&self, root: &Path) -> Res<()> {
         self.check()?;
-        write_json(root, "settings.json", self, MAX_FILE * 4)
+        layout::save(root, self)
     }
     /// Manual overrides win per address. Other modules keep working.
     pub fn select(

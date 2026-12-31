@@ -25,6 +25,91 @@ fn installer_changes_only_the_language() {
 }
 
 #[test]
+fn reinstall_preserves_windows_and_leaves_settings_readable_by_0_0_18() {
+    let root = Dir::new();
+    let slot = root.0.join("Windows/2");
+    let old = json!({
+        "locale": "ja", "osc": false, "hotReload": true,
+        "keyOverrides": {"hand": "F8"},
+        "launchProfiles": [{"id":0},{"id":2}], "activeProfile":2,
+        "profileSettings": {"0":{"input":false}},
+        "sidebar": {"width": 200, "widths": {"pose": 420}}
+    });
+    let mut inline = old.clone();
+    inline["pageWindows"] = json!(["pose", "objects"]);
+    inline["windowPlaces"] = json!({"pose":{"x":-20,"y":10,"width":560,"height":410,"sized":true}});
+    inline["sidebar"]["widths"]["objects"] = json!(340);
+    write_json(&root.0, "settings.json", &inline, MAX_FILE).unwrap();
+    write_json(&slot, "settings.json", &inline, MAX_FILE).unwrap();
+    let before = Config::load(&root.0).unwrap();
+    for _ in 0..2 {
+        Config::migrate_page_windows(&root.0).unwrap();
+        for dir in [&root.0, &slot] {
+            let disk = value(&fs::read_to_string(dir.join("settings.json")).unwrap());
+            assert_eq!(disk, old);
+            let restored = Config::load(dir).unwrap();
+            assert_eq!(json!(restored), json!(before));
+        }
+    }
+    // An old version can change preferences without erasing the newer layout.
+    Config::set_language(&root.0, "en").unwrap();
+    let mut config = Config::load(&root.0).unwrap();
+    assert_eq!(config.locale, "en");
+    assert_eq!(config.page_windows, ["pose", "objects"]);
+    assert_eq!(config.window_places["pose"].x, -20);
+    config.activate(0).unwrap();
+    assert!(!config.input);
+    config.page_windows.clear();
+    config.save(&root.0).unwrap();
+    let reopened = Config::load(&root.0).unwrap();
+    assert!(reopened.page_windows.is_empty());
+    assert_eq!(reopened.window_places["pose"].width, 560);
+    let disk = value(&fs::read_to_string(root.0.join("settings.json")).unwrap());
+    assert!(disk.get("pageWindows").is_none() && disk.get("windowPlaces").is_none());
+    assert!(disk["sidebar"]["widths"].get("objects").is_none());
+}
+
+#[test]
+fn migrating_empty_layouts_does_not_reset_or_create_settings() {
+    let root = Dir::new();
+    let settings = root.0.join("settings.json");
+    Config::migrate_page_windows(&root.0).unwrap();
+    assert!(!settings.exists());
+    fs::write(
+        &settings,
+        r#"{"locale":"ja","pageWindows":[],"windowPlaces":{}}"#,
+    )
+    .unwrap();
+    Config::migrate_page_windows(&root.0).unwrap();
+    assert_eq!(
+        value(&fs::read_to_string(&settings).unwrap()),
+        json!({"locale":"ja"})
+    );
+    assert!(!root.0.join("page-windows.json").exists());
+    Config::default().save(&root.0).unwrap();
+    let saved = value(&fs::read_to_string(&settings).unwrap());
+    assert!(saved.get("pageWindows").is_none() && saved.get("windowPlaces").is_none());
+    assert_eq!(
+        json!(Config::load(&root.0).unwrap())["pageWindows"],
+        json!([])
+    );
+    fs::write(&settings, "{broken").unwrap();
+    assert!(Config::migrate_page_windows(&root.0).is_err());
+    assert_eq!(fs::read_to_string(&settings).unwrap(), "{broken");
+}
+
+#[test]
+fn layout_write_failure_keeps_the_original_settings() {
+    let root = Dir::new();
+    let file = root.0.join("settings.json");
+    let text = r#"{"pageWindows":["camera"],"windowPlaces":{},"locale":"en"}"#;
+    fs::write(&file, text).unwrap();
+    fs::create_dir(root.0.join("page-windows.json")).unwrap();
+    assert!(Config::migrate_page_windows(&root.0).is_err());
+    assert_eq!(fs::read_to_string(&file).unwrap(), text);
+}
+
+#[test]
 fn profile_links_isolate_input_and_release_all_before_switching() {
     // Reserve two unused loopback port pairs away from the live game.
     let mut pairs = (6500..8500).filter_map(|id| {
