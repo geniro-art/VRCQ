@@ -1310,15 +1310,15 @@ namespace PoseEditor {
  }
  // One click plays a list entry here and in VRChat. A second click stops it.
  function pressClip(){
-   lastRoot?.querySelectorAll<HTMLButtonElement>('#poseClips [data-action^="pose:clip:"]').forEach(b=>
+   lastRoot?.querySelectorAll<HTMLButtonElement>('#poseClips [data-action^="pose:clip:"]:not([data-emote])').forEach(b=>
      b.setAttribute('aria-pressed',String(!!current&&b.dataset.action==='pose:clip:'+current)))
+   paintEmotes()
  }
  function paintClips(){
    paintedKeys=JSON.stringify(state.config.poseKeys)
    $('#poseClips').innerHTML=PoseClips.list(saved)
    paintFolds()
    pressClip()
-   paintEmotes()
  }
  // Without a receiver or trackers, some entries fall back to an emote and the
  // others only play here.
@@ -1332,8 +1332,11 @@ namespace PoseEditor {
      b.title=!limited?label:fallback(id)?label+' · VRCEmote '+fallback(id):label+' · '+t('このアバターでは画面内だけ','On screen only with this avatar')
    })
    lastRoot?.querySelectorAll<HTMLButtonElement>('[data-emote]').forEach(b=>{
+     const on=b.dataset.action==='pose:clip:'+current||b.dataset.action==='pose:clip:e-'+state.pose.externalEmote
+     b.setAttribute('aria-pressed',String(on))
      b.disabled=!state.pose.emote
-     b.title=state.pose.emote?b.innerText:t('書き込み可能なVRCEmoteがありません。','No writable VRCEmote.')
+     b.title=!state.pose.emote?t('書き込み可能なVRCEmoteがありません。','No writable VRCEmote.')
+       :on?b.innerText+' · '+t('もう一度押すと止まります。','Press it again to stop.'):b.innerText
    })
  }
  async function refreshSaved(){
@@ -1465,6 +1468,11 @@ namespace PoseEditor {
  async function playClip(id:string){
    // A state read before this click must not bring back the old clip.
    sentAt=performance.now()
+   const emote=id.startsWith('e-')?+id.slice(2):fallback(id)
+   if(emote&&state.pose.externalEmote===emote){
+     // Reset only the selected emote, even while Sync is sending a body pose.
+     return send('poseStop',{generation:state.generation,emote})
+   }
    if(id===current)return stopClip()
    if(state.pose.remote)throw new Error(t('MCPからの送信を停止してください。','Stop the pose sent from MCP first.'))
    if(fallback(id)){

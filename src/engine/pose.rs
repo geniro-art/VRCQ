@@ -262,6 +262,7 @@ impl Engine {
             "joints":!self.access.writable.contains(SHARED) || self.access.writable.contains(JOINTS),
             "trackers":self.pose_writable(Output::Trackers),
             "emote":self.pose_writable(Output::Emote),
+            "externalEmote":self.external_emote(),
             "mode":live.map(|p|p.mode),
             "session":live.map(|_|self.posing.serial),
             "clip":live.and_then(|p|p.playback.as_ref()).map(|p|&p.name),
@@ -290,6 +291,36 @@ impl Engine {
         {
             return Err("Pose output unavailable or avatar changed".into());
         }
+        Ok(())
+    }
+
+    /// VRChat can restore a saved emote without restoring a VRCQ session.
+    /// It can coexist with a body pose, which must keep running on reset.
+    fn external_emote(&self) -> Option<u8> {
+        let number = self.params.get(EMOTE)?.as_u64()?;
+        if !(1..=8).contains(&number)
+            || self.access.unknown.contains(EMOTE)
+            || !self.pose_writable(Output::Emote)
+            || self.studio.playing()
+            || self
+                .posing
+                .active
+                .as_ref()
+                .is_some_and(|p| p.mode == Output::Emote || matches!(p.owner, Owner::Mcp(_)))
+        {
+            return None;
+        }
+        Some(number as u8)
+    }
+
+    /// Only an explicit press on the matching emote may clear an external value.
+    pub(super) fn reset_emote(&mut self, generation: u64, number: u8) -> Res<()> {
+        self.check_pose_target(generation)?;
+        if self.external_emote() != Some(number) {
+            return Err("Emote unavailable or changed".into());
+        }
+        self.send(&parameter(EMOTE), vec![Arg::Int(0)])?;
+        self.posing.queued = None;
         Ok(())
     }
 
@@ -461,6 +492,9 @@ impl Engine {
                 .and_then(crate::pose::library::emote),
         };
         if let Some(number) = emote {
+            if running != Some(Output::Emote) && self.params.get(EMOTE).is_some_and(|v| v != 0) {
+                return self.reset_emote(self.generation, number);
+            }
             if matches!(running, Some(Output::Emote | Output::Avatar)) {
                 self.stop_pose();
                 self.posing.queued = Some((name, Instant::now() + EMOTE_GAP));
@@ -703,6 +737,8 @@ impl Engine {
             .as_ref()
             .is_some_and(|(_, at)| now >= *at)
             && let Some((name, _)) = self.posing.queued.take()
+            // An emote that arrived during the gap was never pressed to stop it.
+            && self.params.get(EMOTE).is_some_and(|v| v == 0)
         {
             // Only emotes wait here, and they are not counted.
             let _ = self.toggle_pose(name, 0);

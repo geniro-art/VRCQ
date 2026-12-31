@@ -105,6 +105,7 @@ fn demo_avatar(app: &mut Runtime, port: u16) {
     access.writable = [
         "Basic/Hold",
         "Sample/Action",
+        "VRCEmote",
         "Outfit/Jacket",
         "Accessories/Glasses",
         "Expression",
@@ -132,6 +133,7 @@ fn demo_avatar(app: &mut Runtime, port: u16) {
         [
             ("Basic/Hold".into(), json!(false)),
             ("Sample/Action".into(), json!(0)),
+            ("VRCEmote".into(), json!(0)),
             ("Sample/Tool".into(), json!(2)),
             ("Sample/On".into(), json!(true)),
             ("VRMode".into(), json!(0)),

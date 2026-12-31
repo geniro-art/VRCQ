@@ -548,6 +548,99 @@ fn a_key_plays_an_animation_by_its_number_of_taps() {
 }
 
 #[test]
+fn the_same_shortcut_clears_a_saved_emote_after_avatar_reload() {
+    const EMOTE: &str = "/avatar/parameters/VRCEmote";
+    let mut r = Rig::new();
+    let port = r.peer.local_addr().unwrap().port();
+    let load = |r: &mut Rig, saved: i32| {
+        let (mut params, access) = receiver();
+        params.insert("VRCEmote".into(), json!(saved));
+        r.rt.engine
+            .discovered_tree(port, Some(AV.into()), params, access);
+    };
+    let double_space = |r: &mut Rig| {
+        for _ in 0..2 {
+            r.rt.engine.sample(true, |_| false);
+            r.rt.engine.sample(true, |key| key == 32);
+            r.rt.engine.sample(true, |_| false);
+        }
+    };
+    r.ok(json!({"op":"settings","input":true}));
+    r.ok(json!({"op":"poseKey","value":{"clip":"e-6","key":"Space","taps":2}}));
+    load(&mut r, 0);
+    double_space(&mut r);
+    r.expect(EMOTE, &[Int(6)]);
+    assert!(r.state()["pose"]["externalEmote"].is_null());
+    let generation = r.state()["generation"].clone();
+    let tx = r.state()["tx"].clone();
+    r.receive("/avatar/change", String(AV.into()));
+    load(&mut r, 6);
+    assert_eq!(r.state()["pose"]["externalEmote"], 6);
+    assert!(r.state()["pose"]["mode"].is_null());
+    r.rejected(json!({"op":"poseStop","generation":generation,"emote":6}));
+    r.ok(json!({"op":"poseStop"}));
+    assert_eq!(r.state()["tx"], tx, "only an explicit match may reset it");
+    for value in [0, 6, 0] {
+        double_space(&mut r);
+        r.expect(EMOTE, &[Int(value)]);
+        assert!(r.state()["pose"]["externalEmote"].is_null());
+    }
+}
+
+#[test]
+fn resetting_an_emote_preserves_body_sync_and_checks_the_current_value() {
+    const EMOTE: &str = "/avatar/parameters/VRCEmote";
+    let mut r = Rig::new();
+    let port = r.peer.local_addr().unwrap().port();
+    let (params, access) = receiver();
+    r.rt.engine
+        .discovered_tree(port, Some(AV.into()), params, access);
+    let g = r.state()["generation"].clone();
+    let sync = r.ok(json!({"op":"poseStart","mode":"avatar","generation":g,"keep":true}));
+    for _ in 0..100 {
+        r.peer.recv(&mut [0u8; 1024]).unwrap();
+    }
+    r.expect("/avatar/parameters/VRCQ/Pose/On", &[Bool(true)]);
+    r.receive(EMOTE, Int(6));
+    let reset = json!({"op":"poseStop","generation":g,"emote":6});
+    assert_eq!(r.state()["pose"]["externalEmote"], 6);
+    r.receive(EMOTE, Int(2));
+    r.rejected(reset.clone());
+    r.receive(EMOTE, Int(6));
+    r.ok(reset.clone());
+    r.expect(EMOTE, &[Int(0)]);
+    r.rejected(reset);
+    let state = r.state();
+    assert_eq!(state["params"]["VRCEmote"], 0);
+    assert_eq!(state["pose"]["session"], sync["session"]);
+    assert_eq!(state["params"]["VRCQ/Pose/On"], true);
+}
+
+#[test]
+fn a_queued_emote_never_toggles_off_an_incoming_one() {
+    const EMOTE: &str = "/avatar/parameters/VRCEmote";
+    let mut r = Rig::new();
+    let port = r.peer.local_addr().unwrap().port();
+    let (params, access) = receiver();
+    r.ok(json!({"op":"settings","input":true}));
+    r.rt.engine
+        .discovered_tree(port, Some(AV.into()), params, access);
+    r.ok(json!({"op":"poseKey","value":{"clip":"e-6","key":"N","taps":1}}));
+    let g = r.state()["generation"].clone();
+    r.ok(json!({"op":"poseStart","mode":"emote","generation":g,"emote":1}));
+    r.expect(EMOTE, &[Int(1)]);
+    r.rt.engine.sample(true, |_| false);
+    r.rt.engine.sample(true, |key| key == 78);
+    r.expect(EMOTE, &[Int(0)]);
+    r.receive(EMOTE, Int(6));
+    let tx = r.state()["tx"].clone();
+    std::thread::sleep(Duration::from_millis(250));
+    r.rt.tick();
+    assert_eq!(r.state()["tx"], tx);
+    assert_eq!(r.state()["pose"]["externalEmote"], 6);
+}
+
+#[test]
 fn an_emote_waits_until_the_body_pose_has_ended() {
     const ON: &str = "/avatar/parameters/VRCQ/Pose/On";
     const EMOTE: &str = "/avatar/parameters/VRCEmote";

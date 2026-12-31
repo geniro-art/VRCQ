@@ -289,6 +289,8 @@ interface PoseOutput {
   avatar:boolean
   shared:boolean
   emote:boolean
+  /** A standard emote reported by VRChat outside the current session. */
+  externalEmote:number|null
   shift:[number,number,number]
   maxShift:number
   /** What the avatar was built to receive: body, head, arms, legs, toes, fingers. */

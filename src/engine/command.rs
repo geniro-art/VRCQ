@@ -244,6 +244,9 @@ impl Engine {
             "poseClip" => return Ok(json!(Clip::named(&self.root, name()?)?)),
             "poseUpdate" => return self.pose_update(v),
             "poseShift" => return self.shift_pose(v),
+            "poseStop" if v.get("emote").is_some() => {
+                self.reset_emote(parse(&v["generation"])?, parse(&v["emote"])?)?
+            }
             "poseStop" => self.stop_pose(),
             "cameraFlight" => return self.camera_flight(v),
             "cameraMove" => return self.move_viewpoint(v),
