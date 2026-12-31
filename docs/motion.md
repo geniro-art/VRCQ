@@ -22,6 +22,8 @@ The list to the left of the 3D view plays an animation in the editor and in VRCh
 | **VRCQ** | T-pose, seated, point, idle, wave, nod, shake head, bow, clap, cheer and dance | [Body and finger control](avatar.md) from VRCQ for Unity |
 | **Custom** | The 100 most recently modified motion files in `Exports`, newest first | Same as VRCQ |
 
+If an emote stays on after you reload your avatar, look for the highlighted row under **Built-in**. In VRCQ 0.0.20 or later, click that row or use its shortcut again to stop just that emote. For example, if you assigned two presses of `Space` to **6 Backflip**, press `Space` twice again in VRChat. Body and finger sync stays on.
+
 In VR, the VRCQ and Custom groups also work over OSC trackers without that setup. VRCQ asks once for the tracker count and your height before it first sends from the list over OSC trackers. If you cancel, the list only plays in the editor until you turn on **Show in VRChat**. Trackers leave out the head, wrists and fingers, so nodding and shaking the head only show with body and finger control. Without either output, point, wave, clap, cheer and dance play the closest standard emote instead. The other entries are dimmed and play in the editor only.
 
 ## Play an animation with a key
