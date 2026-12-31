@@ -4,27 +4,31 @@ import fs from 'node:fs'
 import {openApp,gimmick,greeting,seek} from './demo.mjs'
 import {scenes,fps} from './scenes.mjs'
 
-const photo=name=>'data:image/png;base64,'+fs.readFileSync('build/booth/unity/'+name+'.png','base64')
+// Match the places and photos in the website's interactive demo.
+export const places=[
+ {name:'船の上',image:'ship',occupants:12},
+ {name:'湖のほとり',image:'lake',occupants:8},
+ {name:'レンガ造りの家',image:'house',occupants:24}
+]
+const photo=name=>'data:image/webp;base64,'+fs.readFileSync(new URL('../../../vrcq-website/static/studio/thumb-'+name+'.webp',import.meta.url),'base64')
 const id=(kind,n)=>kind+'_00000000-0000-4000-8000-00000000000'+n
 function account(){
- const recent=['海辺のテラス','夕暮れデッキ','木漏れ日の広場','花の庭'].map((name,i)=>({id:id('wrld',i+1),name,author:'Sample',image:'world'+i,occupants:[12,8,31,9][i]}))
+ const recent=places.map((place,i)=>({id:id('wrld',i+1),...place,author:'Sample'}))
  const here=n=>recent[n].id+':1~region(jp)'
- const mine=['いつもの服','ボレロ','白い髪','撮影用'].map((name,i)=>({id:id('avtr',i+1),name,author:'You',public:false,image:'wear'+i,platforms:['standalonewindows'],rating:'Good'}))
+ const mine=['いつもの服','ボレロ','白い髪'].map((name,i)=>({id:id('avtr',i+1),name,author:'Nagi',public:false,image:'wear-'+i,platforms:['standalonewindows'],rating:'Good'}))
  return {count:2,revision:1,error:null,loading:false,acting:false,outcome:null,worlds:Object.fromEntries(recent.map(w=>[w.id,w.name])),
   lists:{mine,favorites:mine.slice(1,3),me:{id:id('usr',0),name:'Nagi',status:'active',message:'のんびり過ごしてます',location:here(0),bio:'写真とワールド巡りが好きです。',pronouns:'',history:['撮影中','お散歩中']},
-   friends:['Aoi','Ren','Mio','Sora'].map((name,i)=>({id:id('usr',i+1),name,status:['join me','active','ask me','active'][i],
-    message:['一緒に撮ろう！','海を見ています','お散歩中','写真撮影中'][i],image:'friend'+i,location:here(i),place:recent[i].id})),
+   friends:['Aoi','Ren','Mio'].map((name,i)=>({id:id('usr',i+1),name,status:['join me','active','ask me'][i],
+    message:['一緒に撮ろう！','夕日がきれい',''][i],image:['face-kirakira','face-happy','face-surprise'][i],location:here(i),place:recent[i].id})),
    notifications:[{id:'not_1',type:'invite',user:id('usr',1),name:'Aoi',message:null,at:null,location:here(0),world:recent[0].name},
     {id:'not_2',type:'friendRequest',user:id('usr',5),name:'Haru',message:null,at:null,location:null,world:null}],
    recent,saved:recent.slice(0,2)}}
 }
 export async function filmApp(browser,url,scale=1.5){
  const app=await openApp(browser,url,480,720,scale)
- const cloud=account(),shots={}
- for(const [kind,list] of Object.entries({wear:['wear-2','wear-1','wear-3','photo-square'],friend:['face-happy','face-wink','face-kirakira','face-surprise'],world:['photo-back','lantern-3','walk','height']}))
-  list.forEach((name,i)=>shots[kind+i]=photo(name))
- for(const [name,frame] of Object.entries({wear0:'wardrobe-0005',wear1:'wardrobe-0125',world1:'worlds-0000'}))
-  shots[name]='data:image/jpeg;base64,'+fs.readFileSync(work+'/world/'+frame+'.jpg','base64')
+ const cloud=account()
+ const {mine,friends,recent}=cloud.lists
+ const shots=Object.fromEntries([...mine,...friends,...recent].map(({image})=>[image,photo(image)]))
  const demo={deck:false,params:{...gimmick.params,'Geniro/LastNote/HandBloom':false,'Geniro/LastNote/Garden':false}}
  await app.route('**/ipc',async route=>{
   const req=route.request().postDataJSON()

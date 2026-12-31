@@ -3,12 +3,12 @@
 import fs from 'node:fs'
 import {C} from './art.mjs'
 import {scenes} from './scenes.mjs'
-import {work} from './record.mjs'
+import {places,work} from './record.mjs'
 
 export async function artwork(browser){
  const page=await browser.newPage()
  const logo='data:image/svg+xml;base64,'+fs.readFileSync('docs/images/icon.svg','base64')
- const layers=await page.evaluate(async({logo,C,scenes})=>{
+ const layers=await page.evaluate(async({logo,C,scenes,destination})=>{
   const output={}
   const mark=new Image()
   mark.src=logo
@@ -103,7 +103,7 @@ export async function artwork(browser){
   save('away')
   size(1200,1080)
   box(42,124,456,78,20,'#102733ef')
-  label('夕暮れデッキへの招待',95,175,34)
+  label(destination+'への招待',95,175,34)
   save('invite')
   for(const down of [false,true]){
    size(100,100)
@@ -115,7 +115,7 @@ export async function artwork(browser){
    save(down?'pressed':'pointer')
   }
   return output
- },{logo,C,scenes})
+ },{logo,C,scenes,destination:places[1].name})
  fs.mkdirSync(work+'/art',{recursive:true})
  for(const [name,data] of Object.entries(layers))fs.writeFileSync(work+'/art/'+name,Buffer.from(data,'base64'))
  await page.close()

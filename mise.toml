@@ -136,11 +136,27 @@ description = "Take the guide's screenshots again"
 depends = ["build:preview"]
 run = "node tools/docs-images.ts {{vars.preview}}"
 
+# BOOTH and YouTube
+
 [tasks."build:booth"]
-description = "Build the BOOTH images in build/booth-images: mise run build:booth [number,...]"
+description = "Build the BOOTH images, listing, trailer and setup ZIP (or use --installer for just the ZIP and listing)"
 depends = ["build:preview"]
 raw_args = true
-run = "node design/booth/pages.mjs"
+run = "node design/booth/build.mjs booth"
+
+[tasks."build:youtube"]
+description = "Build the YouTube folder with video, thumbnail, title and description"
+raw_args = true
+run = "node design/booth/build.mjs youtube"
+
+[tasks."build:media"]
+description = "Build both upload folders in build/booth and build/youtube"
+run = [{ task = "build:booth" }, { task = "build:youtube" }]
+
+[tasks."booth:promo"]
+description = "Render only the BOOTH trailer from the recorded VRChat and VRCQ takes"
+raw_args = true
+run = "node design/booth/build.mjs promo"
 
 [tasks."booth:scene"]
 description = "Render the Unity footage: mise run booth:scene <photo project>"
@@ -148,7 +164,7 @@ raw_args = true
 run = "bash design/booth/unity/movie.sh"
 
 [tasks."booth:video"]
-description = "Record the BOOTH demo in build/booth/VRCQ-demo.mp4 with FFmpeg"
+description = "Record the silent Unity demo in build/work/film/VRCQ-demo.mp4 with FFmpeg"
 depends = ["build:preview"]
 raw_args = true
 run = "node design/booth/video.mjs"

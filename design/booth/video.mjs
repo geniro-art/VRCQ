@@ -9,7 +9,7 @@ import {artwork} from './film-art.mjs'
 import {scenes,fps} from './scenes.mjs'
 
 const lastnote=process.env.LASTNOTE_MOVIE??'../lastnote/local/promo/lastnote_Lapwing_silent.mp4'
-const output='build/booth/VRCQ-demo.mp4'
+const output=work+'/VRCQ-demo.mp4'
 const files=work+'/clips'
 const rate=['-framerate',String(fps)]
 const codec=['-c:v','libx264','-preset','veryfast','-crf','16','-pix_fmt','yuv420p',
@@ -120,7 +120,6 @@ async function assemble(){
  const temp=files+'/complete.mp4'
  await ffmpeg(['-f','concat','-safe','0','-i',files+'/list.txt','-i',files+'/chapters.txt','-map','0:v','-map_metadata','1',
    '-map_chapters','1','-an','-c:v','copy','-movflags','+faststart',temp])
- fs.mkdirSync('build/booth',{recursive:true})
  fs.renameSync(temp,output)
  console.log(output)
 }
