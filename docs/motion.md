@@ -39,7 +39,7 @@ You can assign up to 64 [shortcuts](keys.md). Reusing the same key combination a
 
 ## Import and export
 
-**Add → File** saves a VRMA copy in `Exports` and opens it for editing. To export in another format, choose the format beside the name and select **Save**. The original stays unchanged. These formats are available in the development build. For an animation saved in 0.0.18, open the original `.pose.json` file here.
+**Add → File** saves a VRMA copy in `Exports` and opens it for editing. To export in another format, choose the format beside the name and select **Save**. The original stays unchanged. For an animation saved in 0.0.18 or earlier, open the original `.pose.json` file here.
 
 | Format | Save | Open | Use |
 | --- | --- | --- | --- |

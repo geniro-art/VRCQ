@@ -27,6 +27,6 @@ You can start without Unity or linking an account. If the chain keeps blinking, 
 
 [Explore the controls](use.md) · [Account features](account.md) · [For creators](creators.md) · [Troubleshooting](troubleshooting.md)
 
-This guide follows the development build. In 0.0.18, **Communication** is under **Avatar** and pages open side by side. The development build adds a separate [Object page](expressions.md), detachable windows and [new motion formats](motion.md). For a particular version, open `VRCQ-Guide.html` from its [release](https://github.com/geniro-art/VRCQ/releases).
+VRCQ 0.0.19 lets you open pages in separate windows, switch clothing on the [Object page](expressions.md) and [import and export motion](motion.md). For a particular version, open `VRCQ-Guide.html` from its [release](https://github.com/geniro-art/VRCQ/releases).
 
 VRCQ is an unofficial tool, unaffiliated with and not endorsed by VRChat Inc. [Privacy](privacy.md) · [Image credits](development.md)

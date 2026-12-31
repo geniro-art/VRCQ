@@ -14,8 +14,7 @@ VRCQ has no Windows Authenticode signature. Check the download source before run
 
 ## Choose a version
 
-- **0.0.18** · `VRCQ-Setup.exe` includes this version. Even if GitHub is unavailable, you can install the bundled version. Choose a different version to download it from GitHub.
-- **Development build** · Opening `VRCQ-Installer.exe` or `VRCQ-Setup.exe` interactively starts the online picker. It downloads the version you select. Stay connected until installation finishes.
+Starting with 0.0.19, both `VRCQ-Installer.exe` and `VRCQ-Setup.exe` open a version picker. Stay online until the selected version finishes downloading and installing. If VRCQ is already installed, your settings carry over when you update or reinstall.
 
 If no versions appear, check your connection and reopen the version menu. You can also find setup files by version in [GitHub Releases](https://github.com/geniro-art/VRCQ/releases).
 
@@ -46,6 +45,8 @@ In the ZIP edition the button says **Install and restart**. It moves you to the 
 ## Go back to an older version
 
 Choose the version in the picker or use the setup file from its release. An older version may not be able to read newer settings, so [back up your settings](files.md) first.
+
+If 0.0.18 reports “unknown field `pageWindows`”, run the 0.0.19 installer. Update to 0.0.19, or select 0.0.18 to reinstall it. When reinstalling 0.0.18, the installer moves the page layout to `page-windows.json` and keeps your other settings. Leave `settings.json` in place.
 
 ## Uninstall
 

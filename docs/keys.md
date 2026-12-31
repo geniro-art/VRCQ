@@ -1,4 +1,4 @@
-**Settings → General → Mouse & key bindings** controls both gimmicks and [animation shortcuts](motion.md). The default is **Off** in 0.0.18 and **On** in the development build. Updating keeps your saved choice.
+**Settings → General → Mouse & key bindings** controls both gimmicks and [animation shortcuts](motion.md). It is **On** by default for new installations starting with 0.0.19. Updating keeps your saved choice.
 
 ## When gimmick keys work
 

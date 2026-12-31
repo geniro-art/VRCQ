@@ -22,7 +22,7 @@
 
 聊天、形态键、服装与道具、机关、VR 操作和个人资料也都在同一个应用里。每个页面都可以用单独的窗口打开并排摆放。
 
-[网页演示](https://vrcq.dev/en/#demo)使用示例图片，无需启动 VRChat。上图展示的是开发版。已下载版本的操作请参阅[发行版指南](https://vrcq.dev/guide/?lang=eng#/en)。
+[网页演示](https://vrcq.dev/en/#demo)使用示例图片，无需启动 VRChat。已下载版本的操作请参阅[发行版指南](https://vrcq.dev/guide/?lang=eng#/en)。
 
 ## 三步上手
 
@@ -37,7 +37,7 @@
 - **虚拟形象** · 使用 [VRCQ for Unity](https://vrcq.dev/guide/?lang=eng#/en/creators/unity) 构建后，即可以列表形式打开 [Expression Menu](https://vrcq.dev/guide/?lang=eng#/en/use/expressions) 并微调形态键。可以用分配给[专用机关](https://vrcq.dev/guide/?lang=eng#/en/use/gimmicks)的按键控制兼容的小道具。
 - **好友** · [关联账号](https://vrcq.dev/guide/?lang=eng#/en/account)后即可更换虚拟形象、编辑状态、回复邀请或创建世界实例。这些功能使用非官方 API。
 - **创作** · [为预制件添加控件](https://vrcq.dev/guide/?lang=eng#/en/creators/Manifest) · [规划拍摄](https://vrcq.dev/guide/?lang=eng#/en/use/shots) · [连接 MCP 客户端](https://vrcq.dev/guide/?lang=eng#/en/MCP)
-- **开发版** · 在相机旁用独立窗口编辑姿势，用 **Object** 显示或隐藏服装，并将动画保存为 VRMA、FBX、BVH 或 Unity `.anim` 文件。
+- **0.0.19 新功能** · 在相机旁用独立窗口编辑姿势，用 **Object** 显示或隐藏服装，并将动画保存为 VRMA、FBX、BVH 或 Unity `.anim` 文件。
 
 [全部主题](https://github.com/geniro-art/VRCQ/blob/main/docs/index.md) · [开发](https://github.com/geniro-art/VRCQ/blob/main/docs/development.md) · [发行记录](https://github.com/geniro-art/VRCQ/releases) · [反馈问题](https://github.com/geniro-art/VRCQ/issues) · [隐私](https://vrcq.dev/guide/?lang=eng#/en/privacy)
 

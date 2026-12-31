@@ -34,7 +34,7 @@ VRCQ does not store:
 
 ## Reading keys
 
-When [Mouse & key bindings](keys.md) is on, VRCQ checks the assigned keys for gimmicks and animations only when VRChat is in front. The default is off in 0.0.18 and on in the development build. You can turn it off under **Settings → General**.
+When [Mouse & key bindings](keys.md) is on, VRCQ checks the assigned keys for gimmicks and animations only when VRChat is in front. It is on by default for new installations starting with 0.0.19. Updates keep your saved choice. You can turn it off under **Settings → General**.
 
 ## What a product's file cannot do
 

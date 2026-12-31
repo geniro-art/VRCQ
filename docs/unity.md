@@ -21,9 +21,9 @@ Modular Avatar is optional.
 
 There is no component to add. If you installed the older `.unitypackage`, remove it first.
 
-<img src="images/site/unity-panel-en.webp" width="640" alt="Unity development panel with Local and Global controls for ShapeKey, Pose and Object">
+<img src="images/site/unity-panel-en.webp" width="640" alt="VRCQ for Unity 0.0.8 panel with Local and Global controls for ShapeKey, Pose and Object">
 
-The image shows the development panel. Version 0.0.7 has a **Visible to** selector for Runtime Pose and no Runtime Object tab. Check the [package releases](https://github.com/geniro-art/vrcq-for-unity/releases) if your panel looks different.
+In VRCQ for Unity 0.0.8, the **Overview** tab shows the **Local** and **Global** switches for each feature. Select a feature to choose which items to control. Check the [package releases](https://github.com/geniro-art/vrcq-for-unity/releases) if your panel looks different.
 
 ## What gets embedded
 
@@ -58,7 +58,7 @@ Keys used by blinking, lip sync or existing animations are left out automaticall
 
 ## Runtime Object
 
-In builds that include **Runtime Object**, choose the clothes or props you want to switch and rebuild. An existing animation that already switches an object can prevent you from selecting it. Each **Global** object uses one synced bit. Open [Avatar → Object](expressions.md) to try the switches.
+Under **Runtime Object**, choose the clothes or props you want to switch and rebuild. An existing animation that already switches an object can prevent you from selecting it. Each **Global** object uses one synced bit. Open [Avatar → Object](expressions.md) to try the switches.
 
 ## Runtime Pose
 

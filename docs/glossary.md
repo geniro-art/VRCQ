@@ -14,7 +14,7 @@ Words used in this guide.
 | **Runtime Pose** | A [VRCQ for Unity](unity.md) feature that lets the avatar receive body and finger movements from [Pose](avatar.md). |
 | **Local / Global** | Local changes are visible to you. Global changes can also be seen by other players. |
 | **Keyframe** | A pose at one point on the timeline. VRCQ fills in the movement between [keyframes](motion.md). |
-| **VRMA** | VRM Animation, the default format for saving motion in the development build. |
+| **VRMA** | VRM Animation, the default format for saving motion since VRCQ 0.0.19. |
 | **Spout** | A way to share video between programs on one PC. VRCQ and OBS can receive VRChat's camera through it. |
 | **Camera Dolly** | A VRChat feature that moves the camera along a path. It requires VRC+. |
 | **Instance** | One room of a world. People in different instances of a world cannot see each other. |

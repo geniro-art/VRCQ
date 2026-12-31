@@ -33,7 +33,7 @@
 
 <img src="images/site/objects-ja.webp" width="660" alt="Object の衣装とその子のボレロ、Global のきらめきのスイッチ">
 
-本体に **Object**、Unity パッケージに **Runtime Object** がある版で使えます。本体 0.0.18 と Unity 版 0.0.7 には、それぞれの画面がありません。
+**Object** 画面は VRCQ 0.0.19 以降、**Runtime Object** は VRCQ for Unity 0.0.8 以降で使えます。
 
 1. Unity で **Geniro → VRCQ** を開き、**Runtime Object** で切り替えたいものを選びます。**Local** は自分だけに、**Global** はほかの人にも反映されます。
 2. アバターをビルドし直します。

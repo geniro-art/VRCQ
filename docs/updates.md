@@ -5,7 +5,7 @@
 | File | Contents |
 | --- | --- |
 | [VRCQ-Setup.exe](https://vrcq.dev/download/VRCQ-Setup.exe) | Windows setup package. The in-app updater uses this file |
-| `VRCQ-Installer.exe` | Online version picker, when included in a release. See [Install and update](install.md) |
+| [VRCQ-Installer.exe](https://vrcq.dev/download/VRCQ-Installer.exe) | Online version picker. See [Install and update](install.md) |
 | [VRCQ.zip](https://vrcq.dev/download/VRCQ.zip) | ZIP edition |
 | `VRCQ-Windows.zip` | The same as `VRCQ.zip`, under its older name |
 | [VRCQ-Guide.html](https://github.com/geniro-art/VRCQ/releases/latest/download/VRCQ-Guide.html) | Offline guide for that release |

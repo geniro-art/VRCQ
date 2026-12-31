@@ -22,7 +22,7 @@
 
 ほかにも、チャット、シェイプキー、衣装や小物の表示、専用ギミック、VR の操作、ユーザープロフィールをまとめて操作できます。各ページは別ウィンドウにして並べられます。
 
-[vrcq.dev のデモ](https://vrcq.dev/#demo)では、VRChat を起動せずにサンプル画像で操作を試せます。上の画像は開発版の画面です。ダウンロードした版の操作は[配布版のガイド](https://vrcq.dev/guide/?lang=jpn)で確認できます。
+[vrcq.dev のデモ](https://vrcq.dev/#demo)では、VRChat を起動せずにサンプル画像で操作を試せます。ダウンロードした版の操作は[配布版のガイド](https://vrcq.dev/guide/?lang=jpn)で確認できます。
 
 ## 最初の 3 ステップ
 
@@ -37,7 +37,7 @@
 - **アバター** · [VRCQ for Unity](https://vrcq.dev/guide/?lang=jpn#/creators/unity) でビルドすると、[Expression Menu](https://vrcq.dev/guide/?lang=jpn#/use/expressions) を一覧で開いたり、シェイプキーを微調整したりできます。対応する小物は[専用ギミック](https://vrcq.dev/guide/?lang=jpn#/use/gimmicks)に割り当てたキーで操作できます。
 - **フレンド** · [アカウントを連携](https://vrcq.dev/guide/?lang=jpn#/account)すると、着替え、ステータスの変更、招待への返事、ワールドのインスタンス作成ができます。これらの機能は非公式 API を使います。
 - **制作** · [Prefab に操作を追加する](https://vrcq.dev/guide/?lang=jpn#/creators/Manifest) · [撮影計画を作る](https://vrcq.dev/guide/?lang=jpn#/use/shots) · [MCP で操作する](https://vrcq.dev/guide/?lang=jpn#/MCP)
-- **開発版** · ポーズを別ウィンドウでカメラの隣に並べ、**Object** で衣装を切り替えられます。作った動きは VRMA、FBX、BVH、Unity の `.anim` 形式で保存できます。
+- **0.0.19 の新機能** · ポーズを別ウィンドウでカメラの隣に並べ、**Object** で衣装を切り替えられます。作った動きは VRMA、FBX、BVH、Unity の `.anim` 形式で保存できます。
 
 [目的別の目次](https://github.com/geniro-art/VRCQ/blob/main/docs/locales/jpn/index.md) · [開発](https://github.com/geniro-art/VRCQ/blob/main/docs/locales/jpn/development.md) · [更新履歴](https://github.com/geniro-art/VRCQ/releases) · [不具合の報告](https://github.com/geniro-art/VRCQ/issues) · [プライバシー](https://vrcq.dev/guide/?lang=jpn#/privacy)
 

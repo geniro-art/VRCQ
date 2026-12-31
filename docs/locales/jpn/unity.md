@@ -21,9 +21,9 @@ Modular Avatar はなくても使えます。
 
 コンポーネントの追加は不要です。以前の `.unitypackage` 版を入れている場合は先に削除してください。
 
-<img src="images/site/unity-panel-ja.webp" width="640" alt="開発版の Unity 設定画面。ShapeKey、Pose、Object の Local と Global を選べる">
+<img src="images/site/unity-panel-ja.webp" width="640" alt="VRCQ for Unity 0.0.8 の設定画面。ShapeKey、Pose、Object の Local と Global を選べる">
 
-画像は開発版の画面です。0.0.7 では Runtime Pose の **見える相手** を一覧から選びます。Runtime Object タブはありません。画面が違うときは[パッケージのリリース一覧](https://github.com/geniro-art/vrcq-for-unity/releases)でバージョンを確認してください。
+VRCQ for Unity 0.0.8 の **Overview** タブでは、機能ごとに **Local** と **Global** を切り替えられます。機能名を押すと、操作する対象を選べます。画面が違うときは[パッケージのリリース一覧](https://github.com/geniro-art/vrcq-for-unity/releases)でバージョンを確認してください。
 
 ## 組み込まれるもの
 
@@ -58,7 +58,7 @@ Modular Avatar はなくても使えます。
 
 ## Runtime Object
 
-**Runtime Object** がある版では、切り替えたい服や小物を選んで再ビルドします。既存のアニメーションが表示を切り替えているものは選べません。**Global** では 1 個につき同期ビットを 1 ビット使います。[アバター → Object](expressions.md) で操作を試せます。
+**Runtime Object** で、切り替えたい服や小物を選んで再ビルドします。既存のアニメーションが表示を切り替えているものは選べません。**Global** では 1 個につき同期ビットを 1 ビット使います。[アバター → Object](expressions.md) で操作を試せます。
 
 ## Runtime Pose
 

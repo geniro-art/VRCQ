@@ -22,7 +22,7 @@
 
 Chat, ShapeKeys, clothing and props, gimmicks, VR controls and your profile are in the same app. Open any page in its own window and arrange them side by side.
 
-Try the [demo on vrcq.dev](https://vrcq.dev/en/#demo) with sample images, even without VRChat. The screenshots above show the development build. For your download, see the [release guide](https://vrcq.dev/guide/?lang=eng#/en).
+Try the [demo on vrcq.dev](https://vrcq.dev/en/#demo) with sample images, even without VRChat. For your download, see the [release guide](https://vrcq.dev/guide/?lang=eng#/en).
 
 ## Three steps to get going
 
@@ -37,7 +37,7 @@ Basic controls work without Unity or linking your account. [Installation](docs/i
 - **Avatar** · Build with [VRCQ for Unity](docs/unity.md) to click through your [Expression Menu](docs/expressions.md) or fine-tune individual ShapeKeys. Use assigned keys to control compatible [Gimmicks](docs/gimmicks.md).
 - **Friends** · [Link your account](docs/account.md) to switch avatars, edit your status, reply to invitations or open a world. These features use an unofficial API.
 - **Creators** · [Add controls to a prefab](docs/Manifest.md), [plan a shot](docs/shots.md) or [connect an MCP client](docs/MCP.md).
-- **In development** · Open Pose beside Camera in a separate window, show or hide clothing with **Object**, and [save animations](docs/motion.md) as VRMA, FBX, BVH or Unity `.anim`.
+- **New in 0.0.19** · Open Pose beside Camera in a separate window, show or hide clothing with **Object**, and [save animations](docs/motion.md) as VRMA, FBX, BVH or Unity `.anim`.
 
 [All topics](docs/index.md) · [Development](docs/development.md) · [Releases](https://github.com/geniro-art/VRCQ/releases) · [Report an issue](https://github.com/geniro-art/VRCQ/issues) · [Privacy](docs/privacy.md)
 

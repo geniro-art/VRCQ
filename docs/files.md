@@ -5,6 +5,7 @@ VRCQ keeps its data in `%LOCALAPPDATA%\VRCQ`, separately for each Windows user. 
 | Name | Contents | If you delete it |
 | --- | --- | --- |
 | `settings.json` | Settings and controls you registered | Everything returns to defaults |
+| `page-windows.json` | Open pages and their window positions and sizes | Page windows return to their defaults |
 | `mcp.token` | The MCP token | A new one is made when you next turn on MCP |
 | `cloud.sqlite3` | Your encrypted VRChat session | You are unlinked |
 | `Exports` | Animations, and exported `.vrcq.json` files | Those files are gone |
@@ -18,9 +19,9 @@ Only the `Manifests` folder is elsewhere, next to `VRCQ.exe`.
 
 Close VRCQ before copying any files.
 
-- Copy `settings.json` for your preferences, shortcuts and saved statuses.
+- Copy `settings.json` for your preferences, shortcuts and saved statuses. If present, copy `page-windows.json` alongside it to keep your window layout.
 - Copy `Exports` for [custom animations](motion.md) and exported controls. Keep the same file names so shortcuts still find them.
-- If you use extra [profile windows](profiles.md), copy their `settings.json` and `Exports` from `Windows\<number>` too.
+- For extra [profile windows](profiles.md), copy `settings.json`, `page-windows.json` and `Exports` from each `Windows\<number>` folder too.
 - Copy your own files in `Manifests` into the folder next to `VRCQ.exe` on the new PC.
 
 `cloud.sqlite3` cannot be read on another PC or by another Windows user. [Link](account.md) again after moving.
@@ -55,9 +56,9 @@ Change settings in the window when you can. If you edit the file, close VRCQ fir
 | `locale` | `""` | `ja` `en` `ko` `zh` `es` `pt`, or empty for Auto |
 | `appearance` | | `theme`, `palette`, `accent`, `style`, `effects` |
 | `sidebar` | `{"collapsed":false,"width":168}` | The page list. Width is 140–320. `widths` are those of the pose page's list and controls (`poseList`, `poseInspector`), `folded` the closed branches and panels |
-| `pageWindows` | `[]` | Pages open in their own windows, such as `expressions` |
-| `windowPlaces` | `{}` | The place and size of each of those windows. With `sized`, you chose the size |
 | `library` | `[]` | Manual registration. `mode` is `auto`, `always` or `off` |
+
+VRCQ 0.0.19 stores the pages open in separate windows (`pageWindows`) and their positions and sizes (`windowPlaces`) in `page-windows.json`. It also reads layouts saved in `settings.json` by earlier development builds.
 
 Settings for the active profile appear at the top level. When reading an older file, VRCQ uses the first number in `oscTargets` as `activeProfile`. It leaves `oscTargets` out the next time it saves.
 
@@ -80,7 +81,7 @@ VRCQ uses a few other options itself for automatic startup and extra windows.
 
 ## Installer options
 
-For a silent install, download `VRCQ-Setup.exe` for the version you need. The options below apply to that package. The development build also includes a separate online installer, `VRCQ-Installer.exe`. See [Install and update](install.md).
+For a silent install, download `VRCQ-Setup.exe` for the version you need. The options below apply to that package. `VRCQ-Installer.exe` requires interactive setup. See [Install and update](install.md).
 
 | Option | Behavior |
 | --- | --- |

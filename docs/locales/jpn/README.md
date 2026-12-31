@@ -27,6 +27,6 @@ VRCQ は、Windows のデスクトップから VRChat のポーズ、撮影、�
 
 [画面の見かた](use.md) · [アカウント連携](account.md) · [作品を作る人へ](creators.md) · [困ったとき](troubleshooting.md)
 
-このガイドは開発版に合わせています。0.0.18 では **コミュニケーション** は **アバター** の中にあり、複数のページは横に並びます。開発版では独立した [Object 画面](expressions.md)、別ウィンドウ、[モーションの読み込みと書き出し](motion.md)が加わりました。お使いの版の手順は、[リリース一覧](https://github.com/geniro-art/VRCQ/releases)から該当する版の `VRCQ-Guide.html` を開いてください。
+VRCQ 0.0.19 では、ページを別ウィンドウで開き、[Object 画面](expressions.md)で衣装を切り替え、[モーションの読み込みと書き出し](motion.md)ができます。お使いの版の手順は、[リリース一覧](https://github.com/geniro-art/VRCQ/releases)から該当する版の `VRCQ-Guide.html` を開いてください。
 
 VRCQ は非公式のソフトウェアです。VRChat Inc. とは関係がなく、承認も受けていません。[プライバシー](privacy.md) · [画像のクレジット](development.md)

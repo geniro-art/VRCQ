@@ -82,11 +82,11 @@ VRCQ picks the output: body and finger control if the avatar has it, or OSC trac
 ### Prepare body and finger control
 
 1. In Unity, select your Humanoid avatar and open **Geniro → VRCQ → Runtime Pose**.
-2. In VRCQ for Unity 0.0.7, choose **Visible to**, then select which parts to move. Local and Global use the same set of parts. The development panel has separate **Local** and **Global** checkboxes and part lists. Both are off by default.
+2. In VRCQ for Unity 0.0.8, enable **Local** or **Global** and choose the parts to move for each. Both are off by default.
 3. Save the scene and use the SDK to build for Windows. Try **Build & Test** before uploading.
 4. Wear the avatar in VRChat, enable OSC and turn on **Show in VRChat** in VRCQ.
 
-In the development panel, select **Both** or each side separately for arms, hands, legs and toes. For each finger, choose **All** or individual joints **1** to **3** starting at the base. Drag across cells to set several at once. Global shares one bend per finger for **All** or sends each selected joint separately. You see the Global parts too.
+Select **Both** or each side separately for arms, hands, legs and toes. For each finger, choose **All** or individual joints **1** to **3** starting at the base. Drag across cells to set several at once. Global shares one bend per finger for **All** or sends each selected joint separately. You see the Global parts too.
 
 #### Local, Global and synced size
 

@@ -22,7 +22,7 @@
 
 El chat, las shape keys, la ropa y los accesorios, los gimmicks, los controles de VR y tu perfil están en la misma aplicación. Abre cada página en su propia ventana y colócalas lado a lado.
 
-La [demo web](https://vrcq.dev/en/#demo) usa imágenes de ejemplo y funciona sin VRChat. Las capturas muestran la versión en desarrollo. Consulta la [guía de la versión publicada](https://vrcq.dev/guide/?lang=eng#/en) para usar la que descargaste.
+La [demo web](https://vrcq.dev/en/#demo) usa imágenes de ejemplo y funciona sin VRChat. Consulta la [guía de la versión publicada](https://vrcq.dev/guide/?lang=eng#/en) para usar la que descargaste.
 
 ## Empieza en tres pasos
 
@@ -37,7 +37,7 @@ Los controles básicos funcionan sin Unity ni vinculación de cuenta. [Instalaci
 - **Avatar** · Compila con [VRCQ for Unity](https://vrcq.dev/guide/?lang=eng#/en/creators/unity) para ver el [Expression Menu](https://vrcq.dev/guide/?lang=eng#/en/use/expressions) como lista y ajustar las ShapeKeys. Controla los accesorios compatibles con las teclas asignadas a los [Gimmicks](https://vrcq.dev/guide/?lang=eng#/en/use/gimmicks).
 - **Amigos** · [Vincula tu cuenta](https://vrcq.dev/guide/?lang=eng#/en/account) para cambiar de avatar, editar tu estado, responder a invitaciones y crear instancias de mundos. Estas funciones usan una API no oficial.
 - **Creación** · [Añadir controles a un prefab](https://vrcq.dev/guide/?lang=eng#/en/creators/Manifest) · [Planificar una toma](https://vrcq.dev/guide/?lang=eng#/en/use/shots) · [Conectar un cliente MCP](https://vrcq.dev/guide/?lang=eng#/en/MCP)
-- **En desarrollo** · Abre el editor de poses junto a la cámara en otra ventana, muestra u oculta la ropa con **Object** y guarda animaciones en VRMA, FBX, BVH o `.anim` de Unity.
+- **Novedades de la versión 0.0.19** · Abre el editor de poses junto a la cámara en otra ventana, muestra u oculta la ropa con **Object** y guarda animaciones en VRMA, FBX, BVH o `.anim` de Unity.
 
 [Índice](https://github.com/geniro-art/VRCQ/blob/main/docs/index.md) · [Desarrollo](https://github.com/geniro-art/VRCQ/blob/main/docs/development.md) · [Versiones](https://github.com/geniro-art/VRCQ/releases) · [Informar de un problema](https://github.com/geniro-art/VRCQ/issues) · [Privacidad](https://vrcq.dev/guide/?lang=eng#/en/privacy)
 

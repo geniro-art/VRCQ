@@ -33,7 +33,7 @@ Height in **Quick Actions** follows the world's rules.
 
 <img src="images/site/objects-en.webp" width="660" alt="The Object switches for Outfit and its child Bolero, with Sparkles under Global">
 
-This needs a desktop build with **Object** and a Unity package with **Runtime Object**. The 0.0.18 desktop and 0.0.7 Unity releases do not include these two pages.
+Use VRCQ 0.0.19 or later for the **Object** page and VRCQ for Unity 0.0.8 or later for **Runtime Object**.
 
 1. In Unity, open **Geniro → VRCQ** and choose the objects under **Runtime Object**. Only you see **Local** ones change. Others also see **Global** ones.
 2. Build the avatar again.

@@ -22,7 +22,7 @@
 
 채팅, 셰이프 키, 의상과 소품, 기믹, VR 조작, 프로필도 한곳에서 다룰 수 있습니다. 각 페이지를 별도 창으로 열어 나란히 배치할 수 있습니다.
 
-[웹 데모](https://vrcq.dev/en/#demo)는 예시 이미지로 작동하며 VRChat을 실행할 필요가 없습니다. 위 화면은 개발 버전입니다. 설치한 버전은 [배포판 가이드](https://vrcq.dev/guide/?lang=eng#/en)를 참고하세요.
+[웹 데모](https://vrcq.dev/en/#demo)는 예시 이미지로 작동하며 VRChat을 실행할 필요가 없습니다. 설치한 버전은 [배포판 가이드](https://vrcq.dev/guide/?lang=eng#/en)를 참고하세요.
 
 ## 세 단계로 시작하기
 
@@ -37,7 +37,7 @@
 - **아바타** · [VRCQ for Unity](https://vrcq.dev/guide/?lang=eng#/en/creators/unity)로 빌드하면 [Expression Menu](https://vrcq.dev/guide/?lang=eng#/en/use/expressions)를 목록으로 열고 셰이프 키를 조절할 수 있습니다. 지원되는 소품은 [기믹](https://vrcq.dev/guide/?lang=eng#/en/use/gimmicks)에 지정된 키로 조작할 수 있습니다.
 - **친구** · [계정을 연동](https://vrcq.dev/guide/?lang=eng#/en/account)하면 아바타와 상태를 변경하고 초대에 답하거나 월드 인스턴스를 열 수 있습니다. 이 기능은 비공식 API를 사용합니다.
 - **제작** · [프리팹에 조작 추가](https://vrcq.dev/guide/?lang=eng#/en/creators/Manifest) · [촬영 계획](https://vrcq.dev/guide/?lang=eng#/en/use/shots) · [MCP 연결](https://vrcq.dev/guide/?lang=eng#/en/MCP)
-- **개발 버전** · 카메라 옆에 포즈를 별도 창으로 열고 **Object**로 의상을 표시하거나 숨길 수 있습니다. 애니메이션을 VRMA, FBX, BVH 또는 Unity `.anim` 형식으로 저장할 수 있습니다.
+- **0.0.19의 새로운 기능** · 카메라 옆에 포즈를 별도 창으로 열고 **Object**로 의상을 표시하거나 숨길 수 있습니다. 애니메이션을 VRMA, FBX, BVH 또는 Unity `.anim` 형식으로 저장할 수 있습니다.
 
 [전체 목차](https://github.com/geniro-art/VRCQ/blob/main/docs/index.md) · [개발](https://github.com/geniro-art/VRCQ/blob/main/docs/development.md) · [릴리스](https://github.com/geniro-art/VRCQ/releases) · [문제 신고](https://github.com/geniro-art/VRCQ/issues) · [개인정보 보호](https://vrcq.dev/guide/?lang=eng#/en/privacy)
 

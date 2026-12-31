@@ -5,7 +5,7 @@
 | ファイル | 内容 |
 | --- | --- |
 | [VRCQ-Setup.exe](https://vrcq.dev/download/VRCQ-Setup.exe) | Windows 用セットアップ。アプリ内更新でも使います |
-| `VRCQ-Installer.exe` | オンラインで版を選べるインストーラー。付属する版での手順は[インストールと更新](install.md)を参照 |
+| [VRCQ-Installer.exe](https://vrcq.dev/download/VRCQ-Installer.exe) | オンラインで版を選べるインストーラー。手順は[インストールと更新](install.md)を参照 |
 | [VRCQ.zip](https://vrcq.dev/download/VRCQ.zip) | ZIP 版 |
 | `VRCQ-Windows.zip` | `VRCQ.zip` と同じ内容。以前の名前です |
 | [VRCQ-Guide.html](https://github.com/geniro-art/VRCQ/releases/latest/download/VRCQ-Guide.html) | そのバージョンのガイド。ダウンロードするとオフラインで読めます |
