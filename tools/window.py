@@ -1,4 +1,4 @@
-"""Build the setup window that VRCQ-Setup.exe embeds."""
+"""Build the window for the online installer and the uninstaller."""
 
 import base64
 import gzip

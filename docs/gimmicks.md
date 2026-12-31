@@ -31,7 +31,7 @@ You can also select **Import** under **Settings → Advanced → Manual registra
 | Press | Acts once |
 | Slider | Sends the value you choose. ↺ returns it to its value when the avatar loaded |
 
-The assigned key or mouse button is shown beside each control. To use it, you must first [allow keys](keys.md).
+The assigned key or mouse button is shown beside each control. You can [change the assignment](keys.md) in **Settings → General**.
 
 - Select a heading to fold that product's controls. Its keys keep working.
 - Select **ON** beside a heading to switch off only that product. It is back on the next time VRCQ starts.

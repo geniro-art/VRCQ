@@ -1,4 +1,4 @@
-This page is for people who make the images for the BOOTH shop page. There are seven, each 1280 × 1280.
+Build eight 1280 × 1280 images and a demonstration video for the BOOTH listing.
 
 ## Build the images
 
@@ -20,6 +20,22 @@ VRCQ's window is captured from the [simulator](development.md) every time. Photo
 The Runtime ShapeKey image uses a picture from the `vrcq-for-unity` repository in the neighboring folder. Set `SHAPEKEY_SHOT` to use a picture in another location. The gimmick image uses photographs from the `lastnote` repository in the neighboring folder, or from the folder in `LASTNOTE_SHOTS`.
 
 The VRCQ for Unity image shows ALCOM. Its screenshots are in `design/booth/alcom/`; take them again when ALCOM looks different.
+
+## Record the demo
+
+The left side shows a Unity re-creation and the right side shows the VRCQ simulator. All account details are fictional. The recording does not sign in to VRChat or send invitations.
+
+Prepare the photo project and stills as described below. Install FFmpeg with `libx264`. The gimmick scenes use the 28-second silent clip `local/promo/lastnote_Lapwing_silent.mp4` from the neighboring `lastnote` repository. Set `LASTNOTE_MOVIE` to use a different path.
+
+```sh
+mise run booth:scene /mnt/c/path/to/unity-project
+mise run booth:video
+```
+
+1. `booth:scene` copies `BoothFilm.cs` and `BoothShots.cs` into the photo project, renders the avatar and collects the frames in `build/work/film/world/`.
+2. `booth:video` records the app controls, adds captions and chapters, and writes `build/booth/VRCQ-demo.mp4`. This is a silent 1920 × 1080 video at 30 fps with Japanese captions.
+
+In `design/booth/`, change the order, duration and captions in `scenes.mjs`, the actions in `record.mjs` and the layout in `film-art.mjs`. After recording once, run `mise run booth:video --reuse-ui` to update the captions using the existing app footage.
 
 ## Photograph the avatar
 

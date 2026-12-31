@@ -15,7 +15,7 @@ Prefab と同じ場所に、同じ名前で `〜.vrcq.json` を作ります。`L
     {"label": "Glow", "kind": "float", "address": "/avatar/parameters/Lantern/Glow", "min": 0, "max": 1}
   ],
   "bindings": {
-    "Lantern/Light": "F8",
+    "Lantern/Light": "L",
     "Lantern/Lift": "MouseLeft"
   }
 }
@@ -25,7 +25,7 @@ Prefab と同じ場所に、同じ名前で `〜.vrcq.json` を作ります。`L
 
 | 操作 | 見え方 | 最初のキー |
 | --- | --- | --- |
-| Light | 押すたびに ON / OFF | `F8` |
+| Light | 押すたびに ON / OFF | `L` |
 | Lift | 押している間だけ ON | 左クリック |
 | Glow | 0〜1 のスライダー | なし |
 
@@ -80,4 +80,4 @@ Modular Avatar などの設定によっては、ビルドのときにパラメ�
 
 ## Unity の画面から作る
 
-VRCQ for Unity を入れていれば、JSON を手で書かずに済みます。Inspector の **VRCQ Manifest** で **Controls** を設定し、**Save controls beside prefab…** を押すと書き出せます。
+VRCQ for Unity を入れていれば、JSON を手で書かずに済みます。Inspector の **VRCQ Manifest** で **操作** を設定し、**プレハブの隣に操作を保存…** を押すと書き出せます。0.0.7 まではどちらも英語で、**Controls** と **Save controls beside prefab…** です。

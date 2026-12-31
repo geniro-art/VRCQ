@@ -4,6 +4,11 @@ system:
   files:
     default_layout: false
 document:
-  title: Overview
-  url: index.md
+  title: Guide
+  url: README.md
   icon: icons/use.svg
+  children:
+    - document:
+        title: Find a task
+        url: index.md
+        icon: icons/use.svg

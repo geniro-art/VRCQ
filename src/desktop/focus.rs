@@ -101,7 +101,7 @@ impl Switch {
         if active.is_null() {
             return None;
         }
-        if active == self.app {
+        if active == self.app || Focus::own() {
             // Verify the process again: Windows can recycle an HWND after exit.
             return (!self.game.is_null()
                 && Focus::is_game(self.game)

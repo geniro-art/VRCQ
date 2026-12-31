@@ -31,7 +31,7 @@ Turn a value into a button under [Gimmicks](gimmicks.md).
 | When this parameter exists | You wear any avatar with a parameter of that name |
 | Any avatar | Always |
 
-A control has no effect on a value that the avatar does not allow to change. Shortcuts work once you [allow keys](keys.md).
+A control has no effect on a value that the avatar does not allow to change. Shortcuts work while [Mouse & key bindings](keys.md) is on.
 
 ## Manage your controls
 

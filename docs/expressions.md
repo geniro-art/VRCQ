@@ -1,4 +1,4 @@
-Use VRChat's round Expression Menu as a list. Items buried several levels deep are one click away.
+Open **Avatar → Expression** to browse the avatar's menu as a list. Use **ShapeKey** for sliders and **Object** for on/off switches you selected separately in Unity.
 
 ![The Expression Menu page with expressions and outfits in a tree](images/ui/expressions.webp)
 
@@ -29,13 +29,29 @@ Icons come from your avatar's menu. When an item has no image, VRCQ picks one th
 
 Height in **Quick Actions** follows the world's rules.
 
+## Turn objects on and off
+
+<img src="images/site/objects-en.webp" width="660" alt="The Object switches for Outfit and its child Bolero, with Sparkles under Global">
+
+This needs a desktop build with **Object** and a Unity package with **Runtime Object**. The 0.0.18 desktop and 0.0.7 Unity releases do not include these two pages.
+
+1. In Unity, open **Geniro → VRCQ** and choose the objects under **Runtime Object**. Only you see **Local** ones change. Others also see **Global** ones.
+2. Build the avatar again.
+3. In VRCQ, open **Avatar → Object**.
+
+In the example, enable **Outfit** before switching on **Bolero**. A child stays hidden while its parent is off. **Find an object** keeps the parents of a match in view. Searching for a parent shows all its children.
+
+When a switch appears in both lists, **Local** controls what you see and **Global** marked **for others** controls what other players see.
+
 ## Move ShapeKeys
 
-With some preparation, VRCQ can also move ShapeKeys that are not in your menu. This is handy for small expression changes and photos.
+<img src="images/site/shapeKeys-en.webp" width="660" alt="Bangs length and pupil size sliders grouped by mesh">
+
+For a portrait, try adjusting the length of the bangs or the size of the pupils. The available keys depend on the avatar.
 
 1. In Unity, open **Geniro → VRCQ**.
-2. Choose the keys under **Runtime ShapeKey**. Only you see **Local** keys. Others also see **Global** ones.
+2. Choose the keys under **Runtime ShapeKey**. Only you see **Local** keys. Others also see **Global** ones. If your package lets you choose a key in both lists, the two sliders control your view and other players’ views independently.
 3. Build the avatar again.
-4. In VRCQ, open **Avatar → ShapeKey**. To keep **Expression** open too, tick the box beside **ShapeKey** while viewing **Expression**.
+4. In VRCQ, open **Avatar → ShapeKey**. To use it together with **Expression**, open either one [in its own window](use.md).
 
 The page groups sliders by **Local** and **Global**, then by mesh. Drag a slider from 0 to 100%. **Find a ShapeKey** searches both mesh names and key names. **Restore default** returns a key to its value at build time.

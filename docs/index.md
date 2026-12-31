@@ -1,35 +1,34 @@
-VRCQ is a Windows app for controlling VRChat from your desktop. Move your avatar, take photos, change outfits or answer a friend, all from one window outside the game.
+Start with the [quick start](README.md) or explore the [website preview](website.md). The [feature gallery](https://vrcq.dev/#features) shows the controls in action.
 
-![The Avatar page in VRCQ, with the page list on the left and movement buttons in the middle](images/ui/avatar.webp)
+## While playing
 
-## Three steps to get going
-
-1. [Install VRCQ](install.md) and open it from the Start menu.
-2. In VRChat's Action Menu, turn on **Options → OSC → Enabled**.
-3. When the chain at the bottom left of VRCQ closes, you are connected. If it does not, see [Connect to VRChat](connect.md).
-
-You need neither Unity nor a VRChat sign-in to start.
-
-## Find what you want to do
-
-| I want to | Read |
+| I want to… | Where to start |
 | --- | --- |
-| Move, jump, chat or change my height | [Avatar](avatar.md) |
-| Take photos or videos | [Camera](camera.md) |
-| Use a supported avatar's gimmicks with keys | [Gimmicks](gimmicks.md) and [Keys and mouse](keys.md) |
-| Use my Expression Menu with the mouse | [Expression Menu](expressions.md) |
-| Change avatars, invite friends or open worlds | [Link your VRChat account](account.md) |
-| See a newly uploaded avatar right away | [Hot reload](hot-reload.md) |
-| Let an AI client control VRChat | [MCP](MCP.md) |
-| Make my own work support VRCQ | [For creators](creators.md) |
-| Fix a problem | [Troubleshooting](troubleshooting.md) |
+| Set up the Windows app or update it | [Requirements](start.md) · [Install and update](install.md) |
+| Check the chain at the bottom left | [Connect to VRChat](connect.md) · [Troubleshooting](troubleshooting.md) |
+| Send a chat draft, walk or use VR hand controls | [Communication, Pose and VR](avatar.md) |
+| Use an accessory with a key or mouse button | [Gimmicks](gimmicks.md) · [Keys and mouse](keys.md) |
+| Switch avatars, check invites or meet friends | [Link an account](account.md) · [Wardrobe](wardrobe.md) · [Friends](friends.md) · [Worlds](worlds.md) |
+| Keep a page on top or switch between VRChat clients | [Windows](use.md) · [Launch profiles](profiles.md) |
+| Change the theme or launch automatically | [Settings](settings.md) · [Appearance](appearance.md) · [Automatic startup](autostart.md) |
 
-## Good to know
+## Photos and animation
 
-- VRCQ is unofficial. It is not affiliated with or endorsed by VRChat Inc.
-- Controls go only to the VRChat running on this PC. [Privacy and safety](privacy.md) has the details.
-- VRCQ is a general tool. It ships with no settings for any particular product.
+| I want to… | Where to start |
+| --- | --- |
+| Pose the hands, aim the eyes or save an animation | [Pose editor](avatar.md) · [Animations and motion files](motion.md) |
+| Switch expressions or change hair and accessories | [Expression, ShapeKey and Object](expressions.md) |
+| Preview a photo or set up a camera path | [Camera and Spout](camera.md) · [Shot plans](shots.md) · [Plan format](Studio.md) |
 
-```callouth What this guide covers
-This guide covers version 0.0.17 and later. Update older versions with **Check for updates**.
-```
+## Creation and automation
+
+| I want to… | Where to start |
+| --- | --- |
+| Prepare an avatar in Unity and test a new upload | [VRCQ for Unity](unity.md) · [Hot reload](hot-reload.md) |
+| See OSC values or add a button | [Parameters](parameters.md) · [OSC and OSCQuery](osc.md) |
+| Ship controls with a prefab | [For creators](creators.md) · [Write a manifest](Manifest.md) · [Specification](manifest-spec.md) · [Embedding](embed.md) |
+| Connect an AI client | [MCP setup](MCP.md) · [Tools](mcp-tools.md) · [State stream](mcp-stream.md) |
+| Back up settings or check downloads | [Files and storage](files.md) · [Limits](limits.md) · [Updates and signatures](updates.md) |
+| Run the simulator or build the app | [Development](development.md) · [Architecture](architecture.md) · [BOOTH images](booth.md) |
+
+[Privacy and safety](privacy.md) · [Reference](reference.md) · [Glossary](glossary.md)

@@ -296,6 +296,66 @@ fn shape_keys_are_independent_and_restore_only_the_exported_default() {
 }
 
 #[test]
+fn objects_are_a_tree_of_switches_outside_expression() {
+    let mut r = Rig::new();
+    r.menu_file(menu_fixture());
+    let [costume, hat, global] = [
+        "VRCQ_OB_L_0123456789abcdef",
+        "VRCQ_OB_L_1123456789abcdef",
+        "VRCQ_OB_G_2123456789abcdef",
+    ];
+    r.rt.engine.discovered_tree(
+        r.peer.local_addr().unwrap().port(),
+        Some(AV.into()),
+        [
+            (costume.into(), json!(true)),
+            (hat.into(), json!(false)),
+            (global.into(), json!(true)),
+        ]
+        .into(),
+        vrcq::query::Access {
+            writable: [costume.into(), hat.into()].into(),
+            ..Default::default()
+        },
+    );
+    let state = r.ok(json!({"op":"state","objects":true}));
+    assert!(r.state().get("objects").is_none());
+    assert_eq!(
+        state["objects"],
+        json!([
+            {"label":"Costume","depth":0,"global":false,"enabled":true,"on":true},
+            {"label":"Hat","depth":1,"global":false,"enabled":true,"on":false},
+            {"label":"Costume","depth":0,"global":true,"enabled":false,"on":true},
+        ])
+    );
+    assert_eq!(r.menu()["levels"][0].as_array().unwrap().len(), 5);
+    let generation = state["generation"].clone();
+    let switch = |index: usize, on: bool| json!({"op":"object","generation":generation,"index":index,"value":on});
+    r.rejected(switch(2, false));
+    r.rejected(switch(3, false));
+    r.ok(switch(1, true));
+    r.expect(&format!("/avatar/parameters/{hat}"), &[Bool(true)]);
+    r.ok(switch(0, false));
+    r.expect(&format!("/avatar/parameters/{costume}"), &[Bool(false)]);
+    let state = r.ok(json!({"op":"state","objects":true}));
+    assert_eq!(state["objects"][0]["on"], false);
+    r.ok(json!({"op":"pause","value":true}));
+    r.rejected(switch(1, false));
+    r.ok(json!({"op":"pause","value":false}));
+    r.menu_avatar(OTHER);
+    r.rejected(switch(1, false));
+    r.menu_avatar(AV);
+    // A folder with anything else in it is an ordinary menu.
+    let mut tree = menu_fixture();
+    tree["menus"][11][0]["parameter"] = json!("Outfit/Jacket");
+    r.menu_file(tree);
+    r.ok(json!({"op":"refresh"}));
+    let state = r.ok(json!({"op":"state","objects":true}));
+    assert_eq!(state["objects"].as_array().unwrap().len(), 1);
+    assert_eq!(r.menu()["levels"][0].as_array().unwrap().len(), 6);
+}
+
+#[test]
 fn shape_keys_do_not_release_an_active_expression_gate_or_open_a_gated_mesh() {
     let mut r = Rig::new();
     let mut tree = menu_fixture();

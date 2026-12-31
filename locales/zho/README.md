@@ -1,72 +1,46 @@
 <div align="center">
 
-<img src="https://raw.githubusercontent.com/geniro-art/VRCQ/main/docs/images/icon.svg" width="128" height="128" alt="">
+<a href="https://vrcq.dev/en/"><img src="docs/images/site/cover.jpg" width="960" alt="VRCQ — 在 vrcq.dev 体验虚拟形象控制"></a>
 
-# VRCQ
+**用 VRCQ 在 Windows 桌面上为 VRChat 虚拟形象摆姿势、拍照和聊天。**
 
-**扩展 VRChat 本体的软件**
+**[在线体验](https://vrcq.dev/en/#demo)** · **[下载 Windows 版](https://vrcq.dev/download/VRCQ-Setup.exe)** · [使用指南](https://vrcq.dev/guide/?lang=eng#/en) · [VRCQ for Unity](https://vrcq.dev/en/unity/)
 
-非官方工具，与 VRChat Inc. 无关。
-
-[English](https://github.com/geniro-art/VRCQ/blob/main/README.md) | [日本語](https://github.com/geniro-art/VRCQ/blob/main/locales/jpn/README.md) | [한국어](https://github.com/geniro-art/VRCQ/blob/main/locales/kor/README.md) | **简体中文** | [Español](https://github.com/geniro-art/VRCQ/blob/main/locales/spa/README.md) | [Português](https://github.com/geniro-art/VRCQ/blob/main/locales/por/README.md)
+[English](https://github.com/geniro-art/VRCQ/blob/main/README.md) · [日本語](https://github.com/geniro-art/VRCQ/blob/main/locales/jpn/README.md) · [한국어](https://github.com/geniro-art/VRCQ/blob/main/locales/kor/README.md) · **简体中文** · [Español](https://github.com/geniro-art/VRCQ/blob/main/locales/spa/README.md) · [Português](https://github.com/geniro-art/VRCQ/blob/main/locales/por/README.md)
 
 </div>
 
-## 安装
+## 虚拟形象、相机和好友，一个应用全搞定
 
-**[下载 VRCQ-Setup.exe](https://github.com/geniro-art/VRCQ/releases/latest/download/VRCQ-Setup.exe)**（Windows x64）
+| [姿势](https://vrcq.dev/guide/?lang=eng#/en/use/avatar) | [相机](https://vrcq.dev/guide/?lang=eng#/en/use/camera) | [Expression](https://vrcq.dev/guide/?lang=eng#/en/use/expressions) |
+| --- | --- | --- |
+| <a href="https://vrcq.dev/en/#features"><img src="docs/images/site/pose-en.webp" width="290" alt="在姿势编辑器中选中 3D 模型的手"></a> | <a href="https://vrcq.dev/en/#features"><img src="docs/images/site/camera-en.webp" width="290" alt="预览相机画面并调整缩放和曝光"></a> | <a href="https://vrcq.dev/en/#features"><img src="docs/images/site/expressions-en.webp" width="290" alt="以列表打开的 Expression Menu"></a> |
+| 拖动关节和手指，制作姿势和动作 | 看着实时画面调整缩放和曝光并拍照 | 在列表中一键切换表情和服装 |
+| [**虚拟形象**](https://vrcq.dev/guide/?lang=eng#/en/account/wardrobe) | [**好友**](https://vrcq.dev/guide/?lang=eng#/en/account/friends) | [**世界**](https://vrcq.dev/guide/?lang=eng#/en/account/worlds) |
+| <a href="https://vrcq.dev/en/#features"><img src="docs/images/site/wardrobe-en.webp" width="290" alt="虚拟形象列表"></a> | <a href="https://vrcq.dev/en/#features"><img src="docs/images/site/friends-en.webp" width="290" alt="好友列表"></a> | <a href="https://vrcq.dev/en/#features"><img src="docs/images/site/worlds-en.webp" width="290" alt="世界列表"></a> |
+| 换上收藏的虚拟形象 | 查看在线好友并回复邀请 | 查找世界并打开实例 |
 
-运行安装程序，然后从开始菜单打开 VRCQ。在 VRChat 的动作菜单中开启 **Options → OSC → Enabled**。
+聊天、形态键、服装与道具、机关、VR 操作和个人资料也都在同一个应用里。每个页面都可以用单独的窗口打开并排摆放。
 
-## 截图
+[网页演示](https://vrcq.dev/en/#demo)使用示例图片，无需启动 VRChat。上图展示的是开发版。已下载版本的操作请参阅[发行版指南](https://vrcq.dev/guide/?lang=eng#/en)。
 
-<p align="center">
-<img src="https://raw.githubusercontent.com/geniro-art/VRCQ/main/docs/themes/dark/images/ui/avatar.webp" width="400" alt="交流">
-<img src="https://raw.githubusercontent.com/geniro-art/VRCQ/main/docs/themes/dark/images/ui/camera.webp" width="400" alt="相机">
-</p>
+## 三步上手
 
-- **交流**：可以使用麦克风、菜单和 AFK，并发送聊天消息。
-- **相机**：在桌面上操作 VRChat 相机并拍摄。
+1. 在运行 VRChat 的 Windows 10 或 11（x64）电脑上运行 **VRCQ-Setup.exe**，然后从开始菜单打开 VRCQ。也可使用[免安装 ZIP 版](https://vrcq.dev/download/VRCQ.zip)。
+2. 在 VRChat 的动作菜单中开启 **Options → OSC → Enabled**。桌面模式下按 `R` 即可打开菜单。
+3. 左下角的链条连上后，在交流页面输入消息并发送草稿。你可以在 VRChat 中检查内容，再正式发送。
 
-<p align="center">
-<img src="https://raw.githubusercontent.com/geniro-art/VRCQ/main/docs/themes/dark/images/ui/expressions.webp" width="400" alt="Expression">
-<img src="https://raw.githubusercontent.com/geniro-art/VRCQ/main/docs/themes/dark/images/ui/deck.webp" width="400" alt="专用机关">
-</p>
+基本操作无需 Unity 或关联账号。 [安装](https://vrcq.dev/guide/?lang=eng#/en/start/install) · [连接](https://vrcq.dev/guide/?lang=eng#/en/start/connect) · [常见问题](https://vrcq.dev/guide/?lang=eng#/en/troubleshooting)
 
-- **Expression**：以列表形式打开 Expression Menu。需要 [VRCQ for Unity](https://geniro-art.github.io/vrcq-for-unity/)。
-- **专用机关**：用按钮、按键和鼠标操作受支持虚拟形象的机关。
+## 更多玩法
 
-<p align="center">
-<img src="https://raw.githubusercontent.com/geniro-art/VRCQ/main/docs/themes/dark/images/ui/wardrobe.webp" width="400" alt="换装">
-<img src="https://raw.githubusercontent.com/geniro-art/VRCQ/main/docs/themes/dark/images/ui/friends.webp" width="400" alt="好友">
-</p>
+- **虚拟形象** · 使用 [VRCQ for Unity](https://vrcq.dev/guide/?lang=eng#/en/creators/unity) 构建后，即可以列表形式打开 [Expression Menu](https://vrcq.dev/guide/?lang=eng#/en/use/expressions) 并微调形态键。可以用分配给[专用机关](https://vrcq.dev/guide/?lang=eng#/en/use/gimmicks)的按键控制兼容的小道具。
+- **好友** · [关联账号](https://vrcq.dev/guide/?lang=eng#/en/account)后即可更换虚拟形象、编辑状态、回复邀请或创建世界实例。这些功能使用非官方 API。
+- **创作** · [为预制件添加控件](https://vrcq.dev/guide/?lang=eng#/en/creators/Manifest) · [规划拍摄](https://vrcq.dev/guide/?lang=eng#/en/use/shots) · [连接 MCP 客户端](https://vrcq.dev/guide/?lang=eng#/en/MCP)
+- **开发版** · 在相机旁用独立窗口编辑姿势，用 **Object** 显示或隐藏服装，并将动画保存为 VRMA、FBX、BVH 或 Unity `.anim` 文件。
 
-- **换装**：换成自己的或收藏的虚拟形象。
-- **好友**：查看在线好友，回复邀请并加入。
+[全部主题](https://github.com/geniro-art/VRCQ/blob/main/docs/index.md) · [开发](https://github.com/geniro-art/VRCQ/blob/main/docs/development.md) · [发行记录](https://github.com/geniro-art/VRCQ/releases) · [反馈问题](https://github.com/geniro-art/VRCQ/issues) · [隐私](https://vrcq.dev/guide/?lang=eng#/en/privacy)
 
-## 功能
+VRCQ 是非官方工具，与 VRChat Inc. 无关联，亦未获其认可。
 
-| 页面 | 内容 |
-| --- | --- |
-| 专用机关 | 操作带有 VRCQ 清单的虚拟形象的机关 |
-| 交流 | 麦克风、菜单、AFK、安全模式和聊天 |
-| VR | 在 VR 模式下操作双手和追踪器 |
-| 姿势 | 编辑姿势、行走、身高和视线 |
-| 换装 \* | 换成自己的或收藏的虚拟形象 |
-| Expression | 在桌面上使用 Expression Menu。需要用 [VRCQ for Unity](https://geniro-art.github.io/vrcq-for-unity/) 构建的虚拟形象 |
-| 参数 | 查看和更改虚拟形象的 OSC 参数 |
-| 相机 | 预览、调整 VRChat 相机并拍摄 |
-| 用户 \* | 更改状态、状态消息和简介 |
-| 好友 \* | 查看在线好友、回复邀请、发送邀请 |
-| 世界 \* | 为最近或收藏的世界创建实例 |
-| 设置 | 更改语言、按键分配、外观和自动启动 |
-| 连接 | 连接游戏、登录 VRChat、重新加载更新后的虚拟形象 |
-| 配置 | 在左下角切换 VRChat 启动配置，各配置分别保存设置 |
-
-\* 需要在“连接”中登录 VRChat。
-
-## 指南
-
-**[阅读指南（英文）](https://github.com/geniro-art/VRCQ/blob/main/docs/index.md)**
-
-从入门到清单和 MCP 规范，都有说明。
+<sub>[MIT](https://github.com/geniro-art/VRCQ/blob/main/LICENSE) · [Lapwing](https://kujishift.booth.pm/) © kuji 的虚拟形象图片不适用 MIT 许可。 [图片来源](https://github.com/geniro-art/VRCQ/blob/main/docs/development.md)</sub>

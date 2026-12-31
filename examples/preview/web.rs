@@ -111,6 +111,9 @@ fn demo_avatar(app: &mut Runtime, port: u16) {
         "EyesMood",
         "VRCQ_SK_L_0123456789abcdef",
         "VRCQ_SK_G_fedcba9876543210",
+        "VRCQ_OB_L_0123456789abcdef",
+        "VRCQ_OB_L_1123456789abcdef",
+        "VRCQ_OB_G_2123456789abcdef",
         "FX/Sparkle",
         "FX/Intensity",
         "Face/X",
@@ -138,6 +141,9 @@ fn demo_avatar(app: &mut Runtime, port: u16) {
             ("EyesMood".into(), json!(0.25)),
             ("VRCQ_SK_L_0123456789abcdef".into(), json!(0.25)),
             ("VRCQ_SK_G_fedcba9876543210".into(), json!(0.0)),
+            ("VRCQ_OB_L_0123456789abcdef".into(), json!(true)),
+            ("VRCQ_OB_L_1123456789abcdef".into(), json!(false)),
+            ("VRCQ_OB_G_2123456789abcdef".into(), json!(true)),
             ("FX/Sparkle".into(), json!(false)),
             ("FX/Intensity".into(), json!(0.0)),
             ("Face/X".into(), json!(0.0)),
@@ -232,7 +238,9 @@ pub fn serve(app: &mut Runtime, port: u16) {
                 }
                 (Method::Post, "/ipc")
                     if header(&req, "Origin") == Some(&origin)
-                        && req.body_length().is_some_and(|n| n <= 1024 * 1024) =>
+                        && req
+                            .body_length()
+                            .is_some_and(|n| n <= vrcq::model::MAX_MESSAGE) =>
                 {
                     match serde_json::from_reader(req.as_reader()) {
                         Ok(msg) => {

@@ -105,18 +105,17 @@ impl Worker {
                                 }
                             }
                         }
-                        let appearance = (matches!(op, "appearance" | "settings") && done)
-                            .then(|| rt.engine.appearance());
                         let _ = proxy.send_event(UiEvent::Reply {
                             id,
                             result,
                             state: op == "state",
-                            appearance,
+                            appearance: rt.engine.appearance(),
+                            windows: rt.engine.page_windows(),
                             unity: rt.engine.unity_startup,
                             focus_key: rt.engine.focus_key(),
                         });
                         if leaving {
-                            let _ = proxy.send_event(UiEvent::Exit);
+                            let _ = proxy.send_event(UiEvent::Quit);
                             break;
                         }
                     }
@@ -126,7 +125,7 @@ impl Worker {
                             let _ = setup.kill();
                             let _ = proxy.send_event(UiEvent::Update(id, Err("shooting")));
                         } else {
-                            let _ = proxy.send_event(UiEvent::Exit);
+                            let _ = proxy.send_event(UiEvent::Quit);
                             break;
                         }
                     }

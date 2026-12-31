@@ -1,23 +1,27 @@
-Downloads are on the GitHub [release page](https://github.com/geniro-art/VRCQ/releases/latest). If you are unsure, pick the installer.
+Download VRCQ from [vrcq.dev](https://vrcq.dev/) or [GitHub Releases](https://github.com/geniro-art/VRCQ/releases/latest). Use the installer for a Start menu shortcut, or the ZIP to run from a folder.
 
-## Use the installer
+## Install on Windows
 
-1. Download and run [VRCQ-Setup.exe](https://github.com/geniro-art/VRCQ/releases/latest/download/VRCQ-Setup.exe).
-2. Check the language, version and install location. The defaults are fine for most people.
-3. Select **Install**.
-4. When it finishes, select **Open VRCQ**, or open VRCQ from the Start menu.
+1. Download [VRCQ-Setup.exe](https://vrcq.dev/download/VRCQ-Setup.exe) on the PC running VRChat.
+2. Run it, check the language, version and folder, then select **Install**.
+3. Select **Open VRCQ** or open it from Start. [Turn on OSC in VRChat](connect.md).
 
-VRCQ installs for the current Windows user only, in `%LOCALAPPDATA%\Programs\VRCQ` by default.
+VRCQ installs for the current Windows user only, in `%LOCALAPPDATA%\Programs\VRCQ` by default. An existing installation keeps its folder.
 
 ```callouth If Windows warns about the publisher
-VRCQ has no Windows Authenticode signature, so you may see "Windows protected your PC".
-
-Check that the file came from the geniro-art/VRCQ release page. Do not run it if you cannot tell. You can also compare its SHA-256 with SHA256SUMS on the release page.
+VRCQ has no Windows Authenticode signature. Check the download source before running the file. Compare its [SHA-256](updates.md) with [SHA256SUMS](https://vrcq.dev/download/SHA256SUMS) from the same site and version. If you cannot verify the source, stop.
 ```
+
+## Choose a version
+
+- **0.0.18** · `VRCQ-Setup.exe` includes this version. Even if GitHub is unavailable, you can install the bundled version. Choose a different version to download it from GitHub.
+- **Development build** · Opening `VRCQ-Installer.exe` or `VRCQ-Setup.exe` interactively starts the online picker. It downloads the version you select. Stay connected until installation finishes.
+
+If no versions appear, check your connection and reopen the version menu. You can also find setup files by version in [GitHub Releases](https://github.com/geniro-art/VRCQ/releases).
 
 ## Use the ZIP
 
-To run VRCQ without installing it, download `VRCQ.zip`, extract it to a folder you like and open `VRCQ.exe`. `VRCQ-Windows.zip` is the same file under another name.
+Extract [VRCQ.zip](https://vrcq.dev/download/VRCQ.zip) and open `VRCQ.exe` from the extracted folder. `VRCQ-Windows.zip` is the same archive under its older name.
 
 The ZIP edition also keeps its settings in `%LOCALAPPDATA%\VRCQ`.
 
@@ -41,7 +45,7 @@ In the ZIP edition the button says **Install and restart**. It moves you to the 
 
 ## Go back to an older version
 
-Choose the version in the installer. An older version may not be able to read newer settings, so copy `%LOCALAPPDATA%\VRCQ\settings.json` somewhere safe first.
+Choose the version in the picker or use the setup file from its release. An older version may not be able to read newer settings, so [back up your settings](files.md) first.
 
 ## Uninstall
 

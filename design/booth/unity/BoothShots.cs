@@ -11,7 +11,7 @@ using UnityEngine.Animations;
 using UnityEngine.Playables;
 using UnityEngine.Rendering;
 
-public static class BoothShots {
+public static partial class BoothShots {
   const string Avatars="Assets/Lapwing/Prefabs/",Faces="Assets/Lapwing/Animations/",Materials="Assets/Lapwing/Materials/";
   // Without the bolero, whose loose sleeves hide the arms.
   const string Outfit="LapwingWithoutBorello Variant";

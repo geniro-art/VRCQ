@@ -12,24 +12,26 @@ VRCQ for Unity は、アバターの情報を VRCQ に渡すための Unity パ�
 
 Modular Avatar はなくても使えます。
 
-## 入れる
+## プロジェクトに追加する
 
-1. [配布ページ](https://geniro-art.github.io/vrcq-for-unity/)から、VCC か ALCOM にリポジトリを追加します。
-2. アバターのプロジェクトに **VRCQ for Unity** を追加します。
-3. NDMF が見つからないときは、[nadena.dev のリポジトリ](https://vpm.nadena.dev/vpm.json)も追加します。
-4. いつものように、Windows 向けに Build & Test かアップロードをします。
+1. [公式サイトの VRCQ for Unity](https://vrcq.dev/unity/) で **VCC・ALCOM に追加** を押し、起動したアプリで登録を確定します。手動で登録するときは、リポジトリの URL 欄に `https://vrcq.dev/unity/index.json` を貼り付けます。
+2. VCC では **Projects → Manage Project**、ALCOM では **プロジェクト → 管理** からアバターのプロジェクトを開きます。**VRCQ for Unity** を検索して **＋** を押し、ALCOM では **適用** を押します。NDMF が見つからないときは [nadena.dev のリポジトリ](https://vpm.nadena.dev/vpm.json)も追加します。
+3. Unity で **Geniro → VRCQ** を開き、対象のアバターを選びます。Expression Menu は初期状態で含まれます。ほかに使いたい機能があれば、ビルド前に設定します。
+4. NDMF の **Apply on Build** はオンのまま、Windows 向けの **Build & Test** で確認してからアップロードします。
 
-コンポーネントを付ける必要はありません。以前の `.unitypackage` 版を使っていた場合は、先に削除してください。
+コンポーネントの追加は不要です。以前の `.unitypackage` 版を入れている場合は先に削除してください。
 
-NDMF の **Apply on Build** はオンのままにします。
+<img src="images/site/unity-panel-ja.webp" width="640" alt="開発版の Unity 設定画面。ShapeKey、Pose、Object の Local と Global を選べる">
+
+画像は開発版の画面です。0.0.7 では Runtime Pose の **見える相手** を一覧から選びます。Runtime Object タブはありません。画面が違うときは[パッケージのリリース一覧](https://github.com/geniro-art/vrcq-for-unity/releases)でバージョンを確認してください。
 
 ## 組み込まれるもの
 
 - Expression Menu の階層、項目の種類、アイコン
 - Prefab の隣にある `.vrcq.json` の内容
-- 選んだ Runtime ShapeKey
+- 選んだ Runtime ShapeKey と Runtime Object
 
-情報は、保存も同期もしない Bool パラメーターの名前として入ります。同期ビットは使いません。元のアセットは書き換えません。
+操作項目の情報は、保存も同期もしない Bool パラメーターの名前に入ります。この情報の同期コストは 0 ビットです。**Global** で操作した値の共有には同期ビットを使います。元のアセットは書き換えません。
 
 組み込んだ内容は、OSCQuery でほかのソフトからも読めます。公開できない情報は、パラメーター名やアイコンに含めないでください。
 
@@ -54,12 +56,16 @@ NDMF の **Apply on Build** はオンのままにします。
 
 まばたき、リップシンク、既存のアニメーションが使っているキーは、壊さないように自動で外します。同期ビットが足りないときは、選ぶ数を減らしてください。
 
+## Runtime Object
+
+**Runtime Object** がある版では、切り替えたい服や小物を選んで再ビルドします。既存のアニメーションが表示を切り替えているものは選べません。**Global** では 1 個につき同期ビットを 1 ビット使います。[アバター → Object](expressions.md) で操作を試せます。
+
 ## Runtime Pose
 
 VRCQ からアバターにポーズを取らせます。最初はオフです。準備の手順は[ポーズ](avatar.md)にあります。
 
 ## ギミックを作る人向け
 
-手で書いた操作を、アップロードし直さずに試せます。**VRCQ Manifest** のインスペクターにある **Sync to VRCQ on this PC** を押してください。アバターは一度アップロードしておく必要があります。
+手で書いた操作を、アップロードし直さずに試せます。**VRCQ Manifest** のインスペクターにある **この PC の VRCQ に反映**（0.0.7 までは **Sync to VRCQ on this PC**）を押してください。アバターは一度アップロードしておく必要があります。
 
 パッケージの仕様は、[VRCQ for Unity のリポジトリ](https://github.com/geniro-art/vrcq-for-unity)にあります。

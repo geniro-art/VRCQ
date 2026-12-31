@@ -16,9 +16,13 @@ Each number has its own sign-in, so a new one asks you to sign in to VRChat. You
 1. Select the name next to the VRC icon at the bottom left and choose a profile.
 2. If it is not running yet, select the VRC icon.
 
-Controls go only to the VRChat of the chosen profile. VRCQ also keeps its settings for each profile.
+Controls go only to the VRChat of the chosen profile. A new profile starts with your current settings. After that, each profile remembers its own key bindings, appearance, camera settings, saved statuses and hot reload preference.
+
+Language, sidebar layout, OSC port, MCP, automatic startup and the window shortcut are shared across profiles in the same window. See [Files and storage](files.md).
 
 ## Control them at the same time
+
+[Opening a page in its own window](use.md) keeps the same VRChat connection. To control a different VRChat independently, open another profile.
 
 The outward arrow on a profile's row opens another VRCQ window for that profile. Each window controls one VRChat.
 

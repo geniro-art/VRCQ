@@ -6,6 +6,8 @@ VRCQ talks to VRChat through OSC. Turn on OSC in VRChat and the two connect by t
 2. Go to **Options → OSC**.
 3. Turn on **Enabled**.
 
+![The three steps in the Action Menu, with Options, OSC and Enabled highlighted](images/site/osc.svg)
+
 If VRCQ is open, it connects within a few seconds. OSC is already on in VRCQ.
 
 ## Read the chain

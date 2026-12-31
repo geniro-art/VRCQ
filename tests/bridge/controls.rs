@@ -115,13 +115,11 @@ fn focus_key_is_independent_configurable_and_does_not_fire_the_avatar_binding() 
     r.expect(path, &[Bool(false)]);
 }
 #[test]
-fn foreground_hold_is_opt_in_and_does_not_grab_on_focus() {
+fn foreground_hold_works_by_default_and_does_not_grab_on_focus() {
     let mut r = Rig::new();
     r.ok(json!({"op":"import","value":value(BASIC)}));
     r.receive("/avatar/parameters/Basic/Hold", Bool(false));
     let path = "/avatar/parameters/Basic/Hold";
-    r.rt.engine.sample(true, |_| panic!("no input access"));
-    r.ok(json!({"op":"settings","input":true}));
     r.rt.engine.sample(false, |_| panic!("wrong foreground"));
     r.rt.engine.sample(true, |_| true);
     r.rt.engine.sample(true, |_| false);
@@ -131,6 +129,9 @@ fn foreground_hold_is_opt_in_and_does_not_grab_on_focus() {
     r.rt.engine.sample(true, |_| true);
     r.rt.engine.sample(false, |_| panic!("not focused"));
     r.expect(path, &[Bool(false)]);
+    r.ok(json!({"op":"settings","input":false}));
+    r.rt.engine.sample(true, |_| panic!("input disabled"));
+    r.ok(json!({"op":"settings","input":true}));
     r.rt.engine.sample(true, |_| true);
     r.rt.engine.sample(true, |_| false);
     r.rt.engine.sample(true, |_| true);

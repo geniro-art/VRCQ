@@ -15,9 +15,9 @@ pub struct Frame {
 }
 
 #[cfg(windows)]
-pub fn start(
-    reply: impl Fn(u64, Option<Frame>) + Send + 'static,
-) -> Result<std::sync::mpsc::Sender<(u64, Option<usize>)>, String> {
+pub fn start<T: Send + 'static>(
+    reply: impl Fn(T, Option<Frame>) + Send + 'static,
+) -> Result<std::sync::mpsc::Sender<(T, Option<usize>)>, String> {
     use std::{sync::mpsc, thread, time::Duration};
     let (tx, rx) = mpsc::channel();
     thread::Builder::new()
@@ -26,10 +26,10 @@ pub fn start(
             let mut source = None;
             loop {
                 match rx.recv_timeout(Duration::from_secs(2)) {
-                    Ok((id, Some(edge))) => reply(id, native::frame(&mut source, edge)),
-                    Ok((id, None)) => {
+                    Ok((to, Some(edge))) => reply(to, native::frame(&mut source, edge)),
+                    Ok((to, None)) => {
                         source = None;
-                        reply(id, None);
+                        reply(to, None);
                     }
                     Err(mpsc::RecvTimeoutError::Timeout) => source = None,
                     Err(mpsc::RecvTimeoutError::Disconnected) => break,

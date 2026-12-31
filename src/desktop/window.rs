@@ -64,18 +64,25 @@ pub(super) fn action(
         "maximize" => window.set_maximized(!window.is_maximized()),
         "close" => *flow = ControlFlow::Exit,
         "drag" => window.drag_window().map_err(|e| e.to_string())?,
-        // The WebView covers the top edge. Tao keeps the other resize borders.
-        "nw" | "n" | "ne" if !window.is_maximized() => {
+        // The WebView can cover the native borders on an undecorated window.
+        _ => {
             let direction = match name {
                 "nw" => ResizeDirection::NorthWest,
+                "n" => ResizeDirection::North,
                 "ne" => ResizeDirection::NorthEast,
-                _ => ResizeDirection::North,
+                "e" => ResizeDirection::East,
+                "se" => ResizeDirection::SouthEast,
+                "s" => ResizeDirection::South,
+                "sw" => ResizeDirection::SouthWest,
+                "w" => ResizeDirection::West,
+                _ => return Err("Unknown window action".into()),
             };
-            window
-                .drag_resize_window(direction)
-                .map_err(|e| e.to_string())?;
+            if !window.is_maximized() {
+                window
+                    .drag_resize_window(direction)
+                    .map_err(|e| e.to_string())?;
+            }
         }
-        _ => return Err("Unknown window action".into()),
     }
     Ok(())
 }

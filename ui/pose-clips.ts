@@ -11,7 +11,7 @@ namespace PoseClips {
  // The numbers of VRChat's standard emotes. An avatar can replace them.
  const emotes=()=>[t('手を振る','Wave'),t('拍手','Clap'),t('指さし','Point'),t('応援','Cheer'),t('ダンス','Dance'),t('バク転','Backflip'),t('悲しむ','Sadness'),t('倒れる','Die')]
  const savedName=(file:string)=>{
-   const name=file.replace(/\.pose\.json$/,''),stamp=name.match(/^VRCQ-(\d{13})$/)
+   const name=file.replace(/\.(pose\.json|vrma|fbx|bvh|anim|glb)$/i,''),stamp=name.match(/^VRCQ-(\d{13})$/)
    return stamp?new Date(+stamp[1]).toLocaleString(lang,{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}):name
  }
  /** The standard emote closest to an entry, for an avatar without a body

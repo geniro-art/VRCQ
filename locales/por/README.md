@@ -1,72 +1,46 @@
 <div align="center">
 
-<img src="https://raw.githubusercontent.com/geniro-art/VRCQ/main/docs/images/icon.svg" width="128" height="128" alt="">
+<a href="https://vrcq.dev/en/"><img src="docs/images/site/cover.jpg" width="960" alt="VRCQ — experimente os controles do avatar em vrcq.dev"></a>
 
-# VRCQ
+**Com o VRCQ, ajuste a pose do seu avatar do VRChat, tire fotos e converse pela área de trabalho do Windows.**
 
-**Software que expande o próprio VRChat**
+**[Testar no navegador](https://vrcq.dev/en/#demo)** · **[Baixar para Windows](https://vrcq.dev/download/VRCQ-Setup.exe)** · [Guia](https://vrcq.dev/guide/?lang=eng#/en) · [VRCQ for Unity](https://vrcq.dev/en/unity/)
 
-Ferramenta não oficial, sem vínculo com a VRChat Inc. nem endosso dela.
-
-[English](https://github.com/geniro-art/VRCQ/blob/main/README.md) | [日本語](https://github.com/geniro-art/VRCQ/blob/main/locales/jpn/README.md) | [한국어](https://github.com/geniro-art/VRCQ/blob/main/locales/kor/README.md) | [简体中文](https://github.com/geniro-art/VRCQ/blob/main/locales/zho/README.md) | [Español](https://github.com/geniro-art/VRCQ/blob/main/locales/spa/README.md) | **Português**
+[English](https://github.com/geniro-art/VRCQ/blob/main/README.md) · [日本語](https://github.com/geniro-art/VRCQ/blob/main/locales/jpn/README.md) · [한국어](https://github.com/geniro-art/VRCQ/blob/main/locales/kor/README.md) · [简体中文](https://github.com/geniro-art/VRCQ/blob/main/locales/zho/README.md) · [Español](https://github.com/geniro-art/VRCQ/blob/main/locales/spa/README.md) · **Português**
 
 </div>
 
-## Instalação
+## Seu avatar, a câmera e seus amigos em um só aplicativo
 
-**[Baixar VRCQ-Setup.exe](https://github.com/geniro-art/VRCQ/releases/latest/download/VRCQ-Setup.exe)** (Windows x64)
+| [Pose](https://vrcq.dev/guide/?lang=eng#/en/use/avatar) | [Câmera](https://vrcq.dev/guide/?lang=eng#/en/use/camera) | [Expression](https://vrcq.dev/guide/?lang=eng#/en/use/expressions) |
+| --- | --- | --- |
+| <a href="https://vrcq.dev/en/#features"><img src="docs/images/site/pose-en.webp" width="290" alt="Mão selecionada no modelo 3D do editor de poses"></a> | <a href="https://vrcq.dev/en/#features"><img src="docs/images/site/camera-en.webp" width="290" alt="Prévia da câmera com controles de zoom e exposição"></a> | <a href="https://vrcq.dev/en/#features"><img src="docs/images/site/expressions-en.webp" width="290" alt="O Expression Menu aberto como lista"></a> |
+| Arraste articulações e dedos para criar poses e animações | Ajuste o zoom e a exposição enquanto vê a imagem | Troque expressões e roupas com um clique |
+| [**Avatares**](https://vrcq.dev/guide/?lang=eng#/en/account/wardrobe) | [**Amigos**](https://vrcq.dev/guide/?lang=eng#/en/account/friends) | [**Mundos**](https://vrcq.dev/guide/?lang=eng#/en/account/worlds) |
+| <a href="https://vrcq.dev/en/#features"><img src="docs/images/site/wardrobe-en.webp" width="290" alt="Lista de avatares"></a> | <a href="https://vrcq.dev/en/#features"><img src="docs/images/site/friends-en.webp" width="290" alt="Lista de amigos"></a> | <a href="https://vrcq.dev/en/#features"><img src="docs/images/site/worlds-en.webp" width="290" alt="Lista de mundos"></a> |
+| Vista um dos seus avatares favoritos | Veja quem está online e responda a convites | Encontre um mundo e abra uma instância |
 
-Execute o instalador e abra o VRCQ pelo menu Iniciar. No VRChat, ative **Options → OSC → Enabled** no menu de ações.
+Chat, shape keys, roupas e acessórios, gimmicks, controles de VR e seu perfil ficam no mesmo aplicativo. Abra cada página em sua própria janela e organize-as lado a lado.
 
-## Capturas de tela
+A [demonstração no navegador](https://vrcq.dev/en/#demo) usa imagens de exemplo e funciona sem o VRChat. As capturas mostram a versão em desenvolvimento. Para usar a versão que você baixou, consulte o [guia da versão publicada](https://vrcq.dev/guide/?lang=eng#/en).
 
-<p align="center">
-<img src="https://raw.githubusercontent.com/geniro-art/VRCQ/main/docs/themes/dark/images/ui/avatar.webp" width="400" alt="Comunicação">
-<img src="https://raw.githubusercontent.com/geniro-art/VRCQ/main/docs/themes/dark/images/ui/camera.webp" width="400" alt="Câmera">
-</p>
+## Comece em três passos
 
-- **Comunicação**: Use o microfone, os menus e o AFK, e envie mensagens no chat.
-- **Câmera**: Ajuste a câmera do VRChat e fotografe pelo computador.
+1. Execute o **VRCQ-Setup.exe** no PC com Windows 10 ou 11 (x64) em que usa o VRChat. Abra o VRCQ pelo menu Iniciar. Há também uma [versão portátil em ZIP](https://vrcq.dev/download/VRCQ.zip).
+2. Ative **Options → OSC → Enabled** no menu de ações do VRChat. No modo desktop, abra o menu com `R`.
+3. Quando os elos da corrente no canto inferior esquerdo se unirem, escreva uma mensagem em Comunicação e envie como rascunho. Você pode conferir o texto no VRChat antes de enviá-lo.
 
-<p align="center">
-<img src="https://raw.githubusercontent.com/geniro-art/VRCQ/main/docs/themes/dark/images/ui/expressions.webp" width="400" alt="Expression">
-<img src="https://raw.githubusercontent.com/geniro-art/VRCQ/main/docs/themes/dark/images/ui/deck.webp" width="400" alt="Gimmicks">
-</p>
+Os controles básicos funcionam sem Unity e sem vincular a conta. [Instalação](https://vrcq.dev/guide/?lang=eng#/en/start/install) · [Conexão](https://vrcq.dev/guide/?lang=eng#/en/start/connect) · [Solução de problemas](https://vrcq.dev/guide/?lang=eng#/en/troubleshooting)
 
-- **Expression**: Abra o Expression Menu como uma lista. Precisa do [VRCQ for Unity](https://geniro-art.github.io/vrcq-for-unity/).
-- **Gimmicks**: Use os gimmicks de avatares compatíveis com botões, teclas e mouse.
+## Outros recursos
 
-<p align="center">
-<img src="https://raw.githubusercontent.com/geniro-art/VRCQ/main/docs/themes/dark/images/ui/wardrobe.webp" width="400" alt="Guarda-roupa">
-<img src="https://raw.githubusercontent.com/geniro-art/VRCQ/main/docs/themes/dark/images/ui/friends.webp" width="400" alt="Amigos">
-</p>
+- **Avatar** · Compile com o [VRCQ for Unity](https://vrcq.dev/guide/?lang=eng#/en/creators/unity) para abrir o [Expression Menu](https://vrcq.dev/guide/?lang=eng#/en/use/expressions) em lista e ajustar as ShapeKeys. Controle os acessórios compatíveis com as teclas atribuídas aos [Gimmicks](https://vrcq.dev/guide/?lang=eng#/en/use/gimmicks).
+- **Amigos** · [Vincule sua conta](https://vrcq.dev/guide/?lang=eng#/en/account) para trocar de avatar, editar seu status, responder a convites e criar instâncias de mundos. Esses recursos usam uma API não oficial.
+- **Criação** · [Adicionar controles a um prefab](https://vrcq.dev/guide/?lang=eng#/en/creators/Manifest) · [Planejar uma tomada](https://vrcq.dev/guide/?lang=eng#/en/use/shots) · [Conectar um cliente MCP](https://vrcq.dev/guide/?lang=eng#/en/MCP)
+- **Em desenvolvimento** · Abra o editor de poses em outra janela ao lado da câmera, mostre ou oculte roupas com **Object** e salve animações em VRMA, FBX, BVH ou `.anim` do Unity.
 
-- **Guarda-roupa**: Troque para os seus avatares ou favoritos.
-- **Amigos**: Veja quem está online, responda a convites e entre.
+[Índice](https://github.com/geniro-art/VRCQ/blob/main/docs/index.md) · [Desenvolvimento](https://github.com/geniro-art/VRCQ/blob/main/docs/development.md) · [Versões](https://github.com/geniro-art/VRCQ/releases) · [Relatar um problema](https://github.com/geniro-art/VRCQ/issues) · [Privacidade](https://vrcq.dev/guide/?lang=eng#/en/privacy)
 
-## Recursos
+O VRCQ é uma ferramenta não oficial, sem vínculo nem aprovação da VRChat Inc.
 
-| Página | O que faz |
-| --- | --- |
-| Gimmicks | Usa os gimmicks de avatares que incluem um manifesto do VRCQ |
-| Comunicação | Microfone, menus, AFK, modo seguro e chat |
-| VR | Usa as mãos e os trackers no modo VR |
-| Pose | Edita a pose, anda e ajusta a altura e os olhos |
-| Guarda-roupa \* | Troca para os seus avatares ou favoritos |
-| Expression | Usa o Expression Menu pelo computador. Requer um avatar compilado com o [VRCQ for Unity](https://geniro-art.github.io/vrcq-for-unity/) |
-| Parâmetros | Mostra e altera os parâmetros OSC do avatar |
-| Câmera | Visualiza, ajusta e fotografa com a câmera do VRChat |
-| Usuário \* | Altera seu status, mensagem de status e biografia |
-| Amigos \* | Mostra amigos online, responde a convites e convida |
-| Mundos \* | Abre uma instância de um mundo recente ou favorito |
-| Ajustes | Altera idioma, teclas, aparência e início automático |
-| Conectar | Conecta ao jogo, entra no VRChat e recarrega avatares atualizados |
-| Perfis | Troca o perfil de inicialização do VRChat no canto inferior esquerdo. Cada um guarda suas configurações |
-
-\* Requer entrar no VRChat na página Conectar.
-
-## Guia
-
-**[Ler o guia (em inglês)](https://github.com/geniro-art/VRCQ/blob/main/docs/index.md)**
-
-Dos primeiros passos às especificações do manifesto e do MCP.
+<sub>[MIT](https://github.com/geniro-art/VRCQ/blob/main/LICENSE) · As imagens de [Lapwing](https://kujishift.booth.pm/) © kuji não estão cobertas pela licença MIT. [Créditos](https://github.com/geniro-art/VRCQ/blob/main/docs/development.md)</sub>

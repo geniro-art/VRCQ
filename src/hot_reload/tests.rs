@@ -1,4 +1,8 @@
-use super::*;
+use super::{
+    api::Build,
+    watch::{ECHO_WAIT, MIN_GAP, POLL, RECONCILE, SETTLE},
+    *,
+};
 use crate::wire::{self, LOCAL};
 use rosc::OscType;
 use std::{fs, net::UdpSocket};
@@ -46,6 +50,17 @@ fn expect_reload(peer: &UdpSocket) {
     let m = wire::decode(&bytes[..n]).unwrap().remove(0);
     assert_eq!(m.addr, "/avatar/change");
     assert_eq!(m.args, vec![OscType::String(A.into())]);
+}
+
+fn echo(e: &mut Engine, peer: &UdpSocket) {
+    wire::transmit(
+        peer,
+        e.receive_port(),
+        "/avatar/change",
+        vec![OscType::String(A.into())],
+    )
+    .unwrap();
+    e.tick();
 }
 
 #[test]
@@ -233,14 +248,7 @@ fn windows_build_diff_requires_current_tree_and_is_sent_once() {
     hot.advance(&mut e, at);
     expect_reload(&peer);
     // A same-ID OSC echo must not turn a second upload into a new baseline.
-    wire::transmit(
-        &peer,
-        e.receive_port(),
-        "/avatar/change",
-        vec![OscType::String(A.into())],
-    )
-    .unwrap();
-    e.tick();
+    echo(&mut e, &peer);
     hot.advance(&mut e, at);
     assert_eq!(hot.state(&e)["version"], 12);
     e.refresh = false;
@@ -285,6 +293,139 @@ fn ignores_stale_requests_and_stops_on_pause_or_disconnect() {
     assert!(hot.advance(&mut e, now + POLL).is_none());
     assert!(e.reload_avatar(A).is_err());
     assert!(peer.recv(&mut [0; 100]).is_err());
+}
+
+// The game answered OSCQuery before sending, but has not reported a change yet.
+fn requested_reload() -> (Engine, UdpSocket, HotReload, Instant) {
+    let (mut e, peer, mut hot) = rig();
+    let start = Instant::now();
+    let since = e.avatar_since();
+    hot.advance(&mut e, start);
+    deliver(&mut hot, build(1, 1));
+    hot.advance(&mut e, start);
+    let at = start + POLL;
+    assert!(hot.advance(&mut e, at).is_some());
+    deliver(&mut hot, build(2, 2));
+    hot.advance(&mut e, at);
+    assert!(std::mem::take(&mut e.refresh));
+    e.discovered(
+        peer.local_addr().unwrap().port(),
+        Some(A.into()),
+        Default::default(),
+    );
+    hot.advance(&mut e, at);
+    expect_reload(&peer);
+    assert!(std::mem::take(&mut e.refresh));
+    assert_eq!(e.avatar_since(), since);
+    assert_eq!(hot.watch.as_ref().unwrap().status(false), "sent");
+    assert_eq!(hot.state(&e)["version"], 1);
+    (e, peer, hot, at)
+}
+
+#[test]
+fn missing_echo_retries_once_with_fresh_id_then_keeps_listening() {
+    let (mut e, peer, mut hot, at) = requested_reload();
+    let port = peer.local_addr().unwrap().port();
+    // The normal post-send refresh alone says nothing about the loaded build.
+    e.discovered(port, Some(A.into()), Default::default());
+    let retry = at + ECHO_WAIT;
+    hot.advance(&mut e, retry - Duration::from_millis(1));
+    assert!(!e.refresh);
+    hot.advance(&mut e, retry);
+    assert!(std::mem::take(&mut e.refresh));
+    e.discovered(port, None, Default::default());
+    hot.advance(&mut e, retry);
+    assert!(peer.recv(&mut [0; 100]).is_err());
+    e.discovered(port, Some(A.into()), Default::default());
+    hot.advance(&mut e, retry);
+    expect_reload(&peer);
+    e.refresh = false;
+    let timeout = retry + ECHO_WAIT;
+    for i in 0..3 {
+        let now = timeout + POLL * i;
+        assert!(hot.advance(&mut e, now).is_some());
+        deliver(&mut hot, build(2, 2));
+        hot.advance(&mut e, now);
+        assert_eq!(hot.watch.as_ref().unwrap().status(false), "noEcho");
+        assert_eq!(hot.state(&e)["version"], 1);
+        assert!(!e.refresh);
+    }
+    assert!(peer.recv(&mut [0; 100]).is_err());
+    let next = timeout + POLL * 3;
+    assert!(hot.advance(&mut e, next).is_some());
+    deliver(&mut hot, build(3, 3));
+    hot.advance(&mut e, next);
+    assert!(std::mem::take(&mut e.refresh));
+    e.discovered(port, Some(A.into()), Default::default());
+    hot.advance(&mut e, next);
+    expect_reload(&peer);
+}
+
+#[test]
+fn echo_during_retry_check_cancels_resend_and_keeps_the_next_upload() {
+    let (mut e, peer, mut hot, at) = requested_reload();
+    let mut ws = hot.pipeline.local();
+    push(&mut ws, &[upload(A)]);
+    hot.advance(&mut e, at + SETTLE);
+    let retry = at + ECHO_WAIT;
+    assert!(hot.advance(&mut e, retry).is_none());
+    assert!(std::mem::take(&mut e.refresh));
+    echo(&mut e, &peer);
+    assert!(matches!(hot.advance(&mut e, retry), Some(Request::Avatar { id, .. }) if id == A));
+    assert_eq!(hot.state(&e)["version"], 2);
+    e.discovered(
+        peer.local_addr().unwrap().port(),
+        Some(A.into()),
+        Default::default(),
+    );
+    deliver(&mut hot, build(2, 2));
+    hot.advance(&mut e, retry);
+    assert_eq!(hot.watch.as_ref().unwrap().status(true), "watching");
+    assert!(peer.recv(&mut [0; 100]).is_err());
+}
+
+#[test]
+fn late_echo_after_a_long_stall_updates_the_version_without_resending() {
+    let (mut e, peer, mut hot, at) = requested_reload();
+    let later = at + RECONCILE;
+    assert!(hot.advance(&mut e, later).is_some());
+    assert_eq!(hot.watch.as_ref().unwrap().status(false), "noEcho");
+    assert!(!e.refresh);
+    // The delayed echo and the result of the periodic check arrive together.
+    deliver(&mut hot, build(2, 2));
+    echo(&mut e, &peer);
+    hot.advance(&mut e, later);
+    assert_eq!(hot.state(&e)["version"], 2);
+    assert_eq!(hot.watch.as_ref().unwrap().status(false), "polling");
+    assert!(peer.recv(&mut [0; 100]).is_err());
+}
+
+#[test]
+fn a_retry_cannot_switch_avatars_or_outlive_the_watch() {
+    for change in ["switch", "pause", "off", "disconnect", "unknown"] {
+        let (mut e, peer, mut hot, at) = requested_reload();
+        let retry = at + ECHO_WAIT;
+        hot.advance(&mut e, retry);
+        assert!(std::mem::take(&mut e.refresh));
+        let port = peer.local_addr().unwrap().port();
+        match change {
+            "switch" => e.discovered(port, Some(B.into()), Default::default()),
+            "pause" => {
+                e.dispatch(&json!({"op":"pause","value":true})).unwrap();
+            }
+            "off" => {
+                e.dispatch(&json!({"op":"settings","hotReload":false}))
+                    .unwrap();
+            }
+            "disconnect" => e.disconnected(),
+            _ => e.discovered(port, None, Default::default()),
+        }
+        hot.advance(&mut e, retry);
+        hot.advance(&mut e, retry + Duration::from_secs(9));
+        e.discovered(port, Some(A.into()), Default::default());
+        hot.advance(&mut e, retry + Duration::from_secs(10));
+        assert!(peer.recv(&mut [0; 100]).is_err(), "{change}");
+    }
 }
 
 #[test]
@@ -341,6 +482,108 @@ fn upload(id: &str) -> Value {
 }
 
 #[test]
+fn delayed_windows_upload_is_found_without_another_notification() {
+    let (mut e, peer, mut hot) = rig();
+    let mut ws = hot.pipeline.local();
+    push(&mut ws, &[]);
+    let start = Instant::now();
+    assert!(hot.advance(&mut e, start).is_some());
+    deliver(&mut hot, build(1, 1));
+    hot.advance(&mut e, start);
+
+    let alert = start + POLL;
+    push(&mut ws, &[upload(A)]);
+    hot.advance(&mut e, alert);
+    let first = alert + SETTLE;
+    assert!(hot.advance(&mut e, first).is_some());
+    // The old snapshot is still cached, then the new package is being scanned.
+    deliver(&mut hot, build(1, 1));
+    assert!(hot.advance(&mut e, first).is_none());
+    assert!(!e.refresh);
+    assert!(
+        hot.advance(&mut e, first + Duration::from_secs(4))
+            .is_none()
+    );
+    let second = first + Duration::from_secs(5);
+    assert!(hot.advance(&mut e, second).is_some());
+    hot.accept(Err(Error::NoWindows), &mut e, second);
+    let third = second + Duration::from_secs(15);
+    assert!(hot.advance(&mut e, third).is_some());
+    deliver(&mut hot, build(2, 2));
+    hot.advance(&mut e, third);
+    assert!(std::mem::take(&mut e.refresh));
+    e.discovered(
+        peer.local_addr().unwrap().port(),
+        Some(A.into()),
+        Default::default(),
+    );
+    hot.advance(&mut e, third);
+    expect_reload(&peer);
+    echo(&mut e, &peer);
+    hot.advance(&mut e, third);
+    assert_eq!(hot.state(&e)["version"], 2);
+    assert!(hot.advance(&mut e, third + POLL).is_none());
+    assert!(peer.recv(&mut [0; 100]).is_err());
+}
+
+#[test]
+fn unchanged_windows_asset_stops_rechecking_after_a_bounded_burst() {
+    let (mut e, peer, mut hot) = rig();
+    let mut ws = hot.pipeline.local();
+    push(&mut ws, &[]);
+    let start = Instant::now();
+    hot.advance(&mut e, start);
+    deliver(&mut hot, build(1, 1));
+    hot.advance(&mut e, start);
+    let alert = start + POLL;
+    push(&mut ws, &[upload(A), upload(A)]);
+    let mut checks = vec![];
+    for second in 0..600 {
+        let now = alert + Duration::from_secs(second);
+        if hot.advance(&mut e, now).is_some() {
+            checks.push(second);
+            deliver(&mut hot, build(2, 1));
+        }
+    }
+    assert_eq!(checks, [2, 7, 22, 62]);
+    assert!(!e.refresh);
+    assert!(peer.recv(&mut [0; 100]).is_err());
+}
+
+#[test]
+fn notification_rechecks_obey_account_limits_without_catching_up_in_a_burst() {
+    let (mut e, _peer, mut hot) = rig();
+    let mut ws = hot.pipeline.local();
+    push(&mut ws, &[]);
+    let now = Instant::now();
+    hot.advance(&mut e, now);
+    deliver(&mut hot, build(1, 1));
+    hot.advance(&mut e, now);
+    let alert = now + POLL;
+    push(&mut ws, &[upload(A)]);
+    hot.advance(&mut e, alert);
+    let first = alert + SETTLE;
+    assert!(hot.advance(&mut e, first).is_some());
+    deliver(&mut hot, build(1, 1));
+    let until = first + POLL * 3;
+    hot.hold(until);
+    hot.advance(&mut e, first);
+    assert!(hot.advance(&mut e, first + MIN_GAP).is_none());
+    assert!(
+        hot.advance(&mut e, until - Duration::from_secs(1))
+            .is_none()
+    );
+    assert!(hot.advance(&mut e, until).is_some());
+    hot.accept(Err(Error::Limited(120)), &mut e, until);
+    assert!(hot.advance(&mut e, until + POLL).is_none());
+    let resumed = until + POLL * 2;
+    assert!(hot.advance(&mut e, resumed).is_some());
+    deliver(&mut hot, build(1, 1));
+    assert!(hot.advance(&mut e, resumed).is_none());
+    assert!(hot.advance(&mut e, resumed + POLL).is_none());
+}
+
+#[test]
 fn pipeline_wakes_only_a_metadata_check_and_coalesces_bursts() {
     let (mut e, peer, mut hot) = rig();
     let now = Instant::now();
@@ -391,6 +634,8 @@ fn pipeline_wakes_only_a_metadata_check_and_coalesces_bursts() {
     );
     hot.advance(&mut e, at);
     expect_reload(&peer);
+    echo(&mut e, &peer);
+    hot.advance(&mut e, at);
     assert!(
         hot.advance(&mut e, at + RECONCILE - Duration::from_secs(1))
             .is_none()

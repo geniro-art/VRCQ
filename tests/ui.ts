@@ -6,6 +6,7 @@ import udp from 'node:dgram'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {collapseWhenNarrow} from './sidebar.ts'
+import {checkWindowEdges} from './window-edges.ts'
 const screenshots='build/work/screenshots/app'
 const [bin,dir=process.env.VRCQ_SCREENSHOTS==='1'?screenshots:'']=process.argv.slice(2)
 const html=execFileSync(bin,['html'],{encoding:'utf8'})
@@ -89,7 +90,7 @@ async function main(){
    }
    const reply=await call(v)
    if(v.op==='state')Object.assign(reply.data,{window:frame},clients)
-   if(v.op==='state'&&cloud)reply.data.hotReload=cloud.linked&&reply.data.config.hotReload
+   if(v.op==='state'&&cloud)reply.data.hotReload=cloud.status==='linked'&&reply.data.config.hotReload
      ? {...cloud,status:'watching',version:42}:cloud
    if(v.op==='state'&&account)reply.data.cloud=v.cloud?{...account,page:v.cloud}:{count:account.count,revision:account.revision}
    return reply
@@ -120,12 +121,12 @@ async function main(){
  // Pages that need VRChat show only the connection view, under the same navigation.
  const checkOffline=async()=>{
    const tabs=await topPages()
-   assert.equal(tabs.length,18)
+   assert.equal(tabs.length,19)
    await click('go:pose')
    await p.locator('[data-joint="rightHand"]').waitFor()
    assert.equal(await p.locator('#welcome').count(),0)
    await checkWidth('offline pose')
-   for(const page of ['avatar','vr','expressions','shapeKeys','camera','parameters','deck']){
+   for(const page of ['avatar','vr','expressions','shapeKeys','objects','camera','parameters','deck']){
      await click('go:'+page)
      assert.equal(await b('go:'+page).getAttribute('aria-current'),'page')
      assert.deepEqual(await p.locator('#content > *').evaluateAll(nodes=>nodes.map(el=>el.id)),['welcome'],page)
@@ -206,7 +207,7 @@ async function main(){
    }
    await p.setViewportSize(size)
    await click('go:avatars')
-   assert.deepEqual(await p.locator('nav [aria-current]').allTextContents(),['アバター','コミュニケーション'])
+   assert.deepEqual(await p.locator('nav [aria-current]').allTextContents(),['アバター','Expression'])
    await click('go:deck')
  }
  // The desktop answers these from VRChat. Here they are fixed lists.
@@ -346,60 +347,28 @@ async function main(){
    await p.setViewportSize({width:1988,height:900})
    await checkWidth('wide')
    assert.ok(await p.evaluate(()=>$('main').getBoundingClientRect().right===innerWidth&&$('#pages').lastElementChild===$('main')))
-   // Ticked pages stand beside it, in order, until they are closed.
-   const beside=()=>p.locator('#pages>.side:not([data-leaving])').evaluateAll(all=>all.map(el=>(el as HTMLElement).dataset.page))
-   const tick=(page:string)=>p.locator(`nav [data-beside="${page}"]`)
-   const everyPage=['camera','vr','pose','wardrobe','expressions','shapeKeys','deck','parameters','user','friends','worlds','general','appearance','advanced']
-   for(const page of everyPage)await tick(page).check()
-   await p.waitForFunction(n=>snapshot.config.sidebar.beside.length===n,everyPage.length)
-   assert.deepEqual(await beside(),everyPage)
-   await p.locator('.side #wardrobe .tile').first().waitFor()
-   await p.locator('.side #friends .person').first().waitFor()
-   assert.deepEqual(await p.evaluate(()=>{const ids=[...document.querySelectorAll('[id]')].map(el=>el.id);return ids.filter((id,i)=>ids.indexOf(id)!==i)}),[])
-   await p.waitForFunction(()=>!document.querySelector('#pages')!.getAnimations({subtree:true}).some(a=>(a as CSSAnimation).animationName==='side-open'))
-   assert.deepEqual(await p.locator('#pages>main').evaluateAll(all=>all.filter(el=>el.clientWidth<390||el.scrollWidth>el.clientWidth+1).map(el=>[(el as HTMLElement).dataset.page,el.clientWidth,el.scrollWidth])),[],'Every column fits its page')
-   // Searching survives new data. The name of an open column does not move it.
-   await p.locator('[data-filter=wardrobe]').fill('Avatar 2')
-   account={...account!,revision:4}
-   await p.waitForFunction(()=>state.cloud?.revision===4)
-   assert.equal(await p.evaluate(()=>(document.activeElement as HTMLElement).dataset.filter),'wardrobe')
-   assert.equal(await p.locator('#wardrobe .tile').count(),1)
-   await p.locator('[data-filter=wardrobe]').fill('')
-   await click('go:advanced')
+   // Beside each page is a button for a window of its own. The main one never shows the same page.
+   const pop=(page:string)=>b('popOut:'+page)
+   const everyPage=['camera','vr','pose','wardrobe','expressions','shapeKeys','objects','deck','parameters','user','friends','worlds','general','appearance','advanced','avatar']
+   assert.deepEqual((await p.locator('nav .nav-window').evaluateAll(all=>all.map(el=>(el as HTMLElement).dataset.action!.split(':')[1]))).sort(),[...everyPage].sort())
+   await pop('friends').click()
+   await p.waitForFunction(()=>snapshot.config.pageWindows.join()==='friends')
+   assert.equal(await pop('friends').getAttribute('aria-pressed'),'true')
    assert.equal(await b('go:avatar').getAttribute('aria-current'),'page')
-   await p.locator('.side[data-page=advanced]').evaluate(el=>new Promise<void>(done=>{const wait=()=>el.getBoundingClientRect().right<=innerWidth+1?done():requestAnimationFrame(wait);wait()}))
-   for(const page of everyPage.slice(2))await tick(page).uncheck()
-   assert.deepEqual(await beside(),['camera','vr'])
-   await p.waitForFunction(()=>!document.querySelector('[data-leaving]'))
-   assert.ok(await p.evaluate(()=>{const row=$('#pages');row.scrollLeft=99;return !row.scrollLeft&&row.lastElementChild!.getBoundingClientRect().right<=innerWidth+1}),'Columns share the window')
-   assert.ok(await p.evaluate(()=>[...document.querySelectorAll<HTMLElement>('#pages>main')].every(el=>Math.abs(el.getBoundingClientRect().width-el.offsetWidth)<1)),'Columns are not scaled')
-   assert.equal(await p.locator('.side-title button').count(),0)
-   // The line between two columns moves space from one to the other and is saved.
-   const line=p.locator('.column-edge').last()
-   const spans=()=>p.locator('#pages>main:not([data-leaving])').evaluateAll(all=>all.map(el=>Math.round(el.getBoundingClientRect().width)))
-   await p.waitForFunction(()=>!document.querySelector('[data-leaving]'))
-   await line.scrollIntoViewIfNeeded()
-   const spanned=await spans(),grip=(await line.boundingBox())!
-   await p.mouse.move(grip.x+4,300)
-   await p.mouse.down()
-   await p.mouse.move(grip.x-56,300,{steps:4})
-   await p.mouse.up()
-   await p.waitForFunction(()=>snapshot.config.sidebar.widths.vr)
-   const near=(a:number[],b:number[])=>assert.ok(a.length===b.length&&a.every((n,i)=>Math.abs(n-b[i]!)<=1),a+' near '+b)
-   near(await spans(),[spanned[0]!,spanned[1]!-60,spanned[2]!+60])
-   await line.press('ArrowRight')
-   await p.waitForFunction(n=>Math.abs(snapshot.config.sidebar.widths.vr!-n)<=1,spanned[2]!+36)
-   await line.dblclick()
-   await p.waitForFunction(()=>!Object.keys(snapshot.config.sidebar.widths).length)
-   assert.deepEqual(await spans(),spanned)
-   await tick('camera').uncheck()
-   assert.ok(!(await tick('camera').isChecked()))
-   // The open page keeps its own place when it is ticked, and moves aside for another.
-   await click('go:vr')
-   await tick('vr').uncheck()
-   assert.deepEqual(await beside(),[])
-   assert.equal(await p.locator('main .avatar-chat').count(),1)
-   await p.waitForFunction(()=>!snapshot.config.sidebar.beside.length&&!document.querySelector('#pages>.side'))
+   // Its name brings that window forward.
+   const before=commands.length
+   await click('go:friends')
+   await p.waitForFunction(()=>true)
+   for(let i=0;commands.length===before&&i<50;i++)await p.waitForTimeout(20)
+   assert.deepEqual(commands.splice(before),['show:friends'])
+   assert.equal(await b('go:avatar').getAttribute('aria-current'),'page')
+   // The open page leaves the main window for its own.
+   await pop('avatar').click()
+   await p.waitForFunction(()=>snapshot.config.pageWindows.length===2&&tab!=='avatar')
+   assert.equal(await b('go:avatar').getAttribute('aria-current'),null)
+   for(const page of ['avatar','friends'])await pop(page).click()
+   await p.waitForFunction(()=>!snapshot.config.pageWindows.length)
+   assert.equal(await pop('friends').getAttribute('aria-pressed'),'false')
    await p.setViewportSize(size)
    await click('go:avatar')
    cloud={status:'unlinked'}
@@ -515,7 +484,7 @@ async function main(){
  await click('go:deck')
  await p.waitForFunction(()=>!document.querySelector('.client-icon i svg'))
  assert.equal(await p.locator('#stage > header > nav').count(),1)
- assert.deepEqual(await topPages(),['アバター','コミュニケーション','VR','ポーズ','着替え','Expression','ShapeKey','専用ギミック','パラメータ','カメラ','ユーザー','フレンド','ワールド','設定','一般','外観','詳細設定','接続'])
+ assert.deepEqual(await topPages(),['アバター','Expression','ポーズ','ShapeKey','Object','専用ギミック','着替え','VR','パラメータ','コミュニケーション','カメラ','ユーザー','フレンド','ワールド','設定','一般','外観','詳細設定','接続'])
  assert.ok(await p.locator('.nav-label').evaluateAll(all=>all.every(el=>el.scrollWidth<=el.clientWidth)),'Page names fit the sidebar')
  await checkSidebar()
  assert.ok(!(await p.locator('header').textContent()??"").includes('VRCQ'))
@@ -552,9 +521,10 @@ async function main(){
  await click('window:maximize')
  await p.waitForFunction(()=>state.window!.maximized)
  assert.equal(await b('window:maximize').getAttribute('aria-label'),'元に戻す')
- assert.ok(await p.locator('#top-edge').isHidden())
+ assert.ok(await p.locator('#window-edges').isHidden())
  await click('window:maximize')
  await p.waitForFunction(()=>!state.window!.maximized)
+ await checkWindowEdges(p,commands)
  await click('window:minimize')
  assert.equal((await getState()).receive,receive)
  assert.deepEqual((await getState()).presets,[{name:'Basic',active:false},{name:'Sample',active:false}])
@@ -873,7 +843,9 @@ async function main(){
    }))
  await snap('LanguagePicker')
  await p.keyboard.press('Escape')
- assert.equal(await b('keys').getAttribute('aria-checked'),'false')
+ for(const key of ['keys','presets','pauseGimmicksWithCamera','streamOutput']){
+   assert.equal(await b(key).getAttribute('aria-checked'),'true',key)
+ }
  assert.equal(await p.locator('.general p,.general small').count(),0)
  assert.equal(await p.locator('#port,#log,[data-action="osc"]').count(),0)
  const checkStartup=async(unity:StartupMode,vrchat:StartupMode)=>{
@@ -969,13 +941,13 @@ async function main(){
  assert.equal(await b('keys').count(),0)
  await click('go:settings')
  await click('keys')
- await p.waitForFunction(()=>state.config.input)
+ await p.waitForFunction(()=>!state.config.input)
  await click('go:deck')
  assert.equal(await b('keys').count(),0)
  await click('go:settings')
- assert.equal(await b('keys').getAttribute('aria-checked'),'true')
+ assert.equal(await b('keys').getAttribute('aria-checked'),'false')
  await click('keys')
- await p.waitForFunction(()=>!state.config.input)
+ await p.waitForFunction(()=>state.config.input)
  await click('go:deck')
  const captionLayout=()=>p.evaluate(()=>['#caption','#connection .chain','#connection img','[data-action="window:pin"]'].map(selector=>{
    const {x,y,width,height}=$(selector).getBoundingClientRect()
@@ -1029,6 +1001,8 @@ async function main(){
  await click('go:shapeKeys')
  assert.match(await p.locator('.empty h1').textContent()??'',/Runtime ShapeKey/)
  assert.equal(await p.locator('input[data-shape]').count(),0)
+ await click('go:objects')
+ assert.match(await p.locator('.empty h1').textContent()??'',/Runtime Object/)
  await click('go:deck')
  // Actual OSC, no VRChat or personal data.
  send('/avatar/change',',s','avtr_00000000-0000-4000-8000-000000000001')
@@ -1144,11 +1118,19 @@ async function main(){
  assert.ok((await linkSection.textContent())?.includes('通知待ち · v42'))
  assert.deepEqual(await linkRows(),still)
  await snap('CloudWatching')
+ cloud={linked:true,status:'noEcho',version:42}
+ await p.waitForFunction(()=>state.hotReload.status==='noEcho')
+ assert.ok((await linkSection.textContent())?.includes('再読み込みを確認できません'))
+ assert.ok(await b('reloadAvatar').isEnabled())
+ assert.deepEqual(await linkRows(),still)
+ cloud={linked:true,status:'linked',transient:true}
  await click('hotReload')
  await p.waitForFunction(()=>!state.config.hotReload&&state.hotReload.status==='linked')
  assert.ok(await b('unlinkCloud').isEnabled())
  await click('unlinkCloud')
  await b('linkCloud').waitFor()
+ // The connection panel covers the lower pages.
+ await p.keyboard.press('Escape')
  await cloudPages()
  cloud=undefined
  account=undefined
@@ -1817,6 +1799,8 @@ async function main(){
  await click('go:settings')
  await snap('SettingsDark')
  // Remap an integer pulse and a normal hold without arming keyboard input.
+ await click('keys')
+ await p.waitForFunction(()=>!state.config.input)
  await click('shortcuts')
  const profile=p.locator('#keyProfile')
  await profile.selectOption('Sample')
@@ -1839,6 +1823,7 @@ async function main(){
  assert.ok(await p.locator('dialog').evaluate(el=>el.scrollWidth<=el.clientWidth+1&&el.scrollHeight<=el.clientHeight+1))
  await p.locator('#saveKeys').click()
  await p.locator('dialog').waitFor({state:'hidden'})
+ assert.equal((await getState()).config.input,false)
  await click('go:deck')
  assert.equal(await rows.nth(1).locator('kbd text').textContent(),'F7')
  assert.equal(await rows.nth(labels.indexOf('Zoom')).locator('kbd').count(),0)
@@ -1880,7 +1865,7 @@ async function main(){
  await click('startup:unity:ui')
  await checkStartup('ui','off')
  await snap('SettingsEnglish')
- assert.deepEqual(await topPages(),['Avatar','Communication','VR','Pose','Wardrobe','Expression','ShapeKey','Gimmicks','Parameters','Camera','User','Friends','Worlds','Settings','General','Appearance','Advanced','Connect'])
+ assert.deepEqual(await topPages(),['Avatar','Expression','Pose','ShapeKey','Object','Gimmicks','Wardrobe','VR','Parameters','Communication','Camera','User','Friends','Worlds','Settings','General','Appearance','Advanced','Connect'])
  assert.equal(await link.getAttribute('aria-label'),'Connect to VRChat')
  assert.equal(await b('keys').getAttribute('aria-label'),'Mouse & key bindings')
  await checkWidth('English settings')

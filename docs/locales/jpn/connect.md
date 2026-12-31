@@ -6,6 +6,8 @@ VRCQ は、OSC という仕組みで VRChat とやり取りします。VRChat �
 2. **オプション → OSC** を開きます。
 3. **Enabled** をオンにします。
 
+![アクションメニューのオプション、OSC、Enabled の位置を順番に示した図](images/site/osc.svg)
+
 VRCQ が起動していれば、数秒でつながります。VRCQ の OSC 通信は最初からオンです。
 
 ## 左下の鎖を見る

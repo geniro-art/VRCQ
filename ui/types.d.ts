@@ -18,6 +18,8 @@ interface Reply<T = unknown> {
 }
 interface Window {
   ipc?: Bridge
+  /** The only page of this window. The main window has none. */
+  vrcqPage?: string
   vrcqPreview?: Bridge
   receive(id: number, result: Reply): void
 }
@@ -63,7 +65,9 @@ interface Preferences {
   poseFigure: PoseFigure
   poseHidden: string[]
   poseKeys: {clip:string;key:string;taps:number;times?:number}[]
-  sidebar: {collapsed:boolean;width:number;folded:string[];beside:string[];widths:Record<string,number>}
+  sidebar: {collapsed:boolean;width:number;folded:string[];widths:Record<string,number>}
+  /** Pages open in windows of their own. */
+  pageWindows: string[]
   mcp: boolean
   hotReload: boolean
   appearance: Appearance
@@ -118,6 +122,14 @@ interface ShapeKey {
   enabled:boolean
   initial:number
   value:number|null
+}
+/** An object of the avatar to turn on and off. Parents come before their children. */
+interface AvatarObject {
+  label:string
+  depth:number
+  global:boolean
+  enabled:boolean
+  on:boolean
 }
 interface ExpressionMenu {
   revision:number
@@ -213,6 +225,7 @@ interface UiState {
   hasExpressions: boolean
   expressionMenu?: ExpressionMenu
   shapeKeys?: {mesh:string;keys:ShapeKey[]}[]
+  objects?: AvatarObject[]
   axes: string[]
   buttons: string[]
   trackers: string[]
@@ -280,6 +293,8 @@ interface PoseOutput {
   maxShift:number
   /** What the avatar was built to receive: body, head, arms, legs, toes, fingers. */
   parts:string[]
+  /** The parts of these that only the wearer sees, on an avatar that shares others. */
+  hidden:string[]
   /** Whether others see every finger joint, and not only the curl. */
   joints:boolean
   view:boolean

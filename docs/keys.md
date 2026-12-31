@@ -1,10 +1,8 @@
-Gimmicks also work with the keyboard and mouse. This is off at first, so you need to allow it.
+**Settings → General → Mouse & key bindings** controls both gimmicks and [animation shortcuts](motion.md). The default is **Off** in 0.0.18 and **On** in the development build. Updating keeps your saved choice.
 
-## Turn on keys
+## When gimmick keys work
 
-Turn on **Mouse & key bindings** in **Settings → General**.
-
-VRCQ reads a key only when both of these are true:
+Both conditions must be met.
 
 - VRChat is the front window
 - VRCQ has confirmed that your current avatar has that control

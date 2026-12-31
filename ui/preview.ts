@@ -14,7 +14,7 @@
           tab = restore.tab
           filter = restore.filter
           sessionStorage.removeItem('preview')
-        } else if (['deck','expressions','shapeKeys','avatar','vr','pose','parameters','input','chat','updates','reload','camera','capture','lens','timeline','user','friends','worlds','general','appearance','advanced'].includes(initial)) {
+        } else if (['deck','expressions','shapeKeys','objects','avatar','vr','pose','parameters','input','chat','updates','reload','camera','capture','lens','timeline','user','friends','worlds','general','appearance','advanced'].includes(initial)) {
           tab = ['capture','lens','timeline'].includes(initial) ? 'camera' : initial
         }
         if (['input','chat'].includes(tab)) tab = 'avatar'

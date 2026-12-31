@@ -6,14 +6,18 @@ let sidebarDrag:number|null=null, navSignature=''
 const sidebarClosed=()=>state.config.sidebar.collapsed
 const sidebarWidth=()=>sidebarDrag??state.config.sidebar.width
 
+const AVATAR_ICONS:Record<string,SymbolName>={
+ expressions:'smile',pose:'pose',shapeKeys:'shapeKey',objects:'layers',
+ deck:'bolt',wardrobe:'shirt',vr:'headset',parameters:'sliders'
+}
+const AVATAR_PAGES=Object.keys(AVATAR_ICONS)
 function navItems():Record<string,NavItem>{
  const names=pageNames()
  return {
-   avatars:{label:names.avatars,icon:'avatar',pages:{
-     avatar:{label:names.avatar,icon:'chat'},vr:{label:names.vr,icon:'headset'},pose:{label:names.pose,icon:'pose'},wardrobe:{label:names.wardrobe,icon:'shirt'},
-     expressions:{label:names.expressions,icon:'smile'},shapeKeys:{label:names.shapeKeys,icon:'box'},deck:{label:names.deck,icon:'bolt'},
-     parameters:{label:names.parameters,icon:'sliders'}
-   }},
+   avatars:{label:names.avatars,icon:'avatar',pages:Object.fromEntries(
+     AVATAR_PAGES.map(page=>[page,{label:names[page],icon:AVATAR_ICONS[page]}])
+   )},
+   avatar:{label:names.avatar,icon:'chat'},
    camera:{label:names.camera,icon:'camera'},
    user:{label:names.user,icon:'user'},
    friends:{label:names.friends,icon:'heart'},
@@ -24,16 +28,15 @@ function navItems():Record<string,NavItem>{
    }}
  }
 }
-const AVATAR_PAGES=['avatar','vr','pose','wardrobe','expressions','shapeKeys','deck','parameters']
 const parentPage=(page:string)=>isSettings(page)?'settings':AVATAR_PAGES.includes(page)?'avatars':page
 function navRow(page:string,label:string,symbol:SymbolName,on:boolean,extra=''){
  return btn('go:'+page,icon(symbol,16)+`<span class="nav-label"><span>${label}</span></span>`+(page==='friends'?'<span class="count" hidden></span>':''),
    '',`title="${label}" `+(on?'aria-current="page"':'')+extra)
 }
-/** The page itself is a button, so its tick box sits beside it. */
-function besideBox(page:string,label:string){
- const name=t('{0} を横に並べる','Show {0} beside',label)
- return `<input type="checkbox" data-beside="${page}" aria-label="${name}" title="${name}">`
+/** The page itself is a button, so the one for its window sits beside it. */
+function windowButton(page:string,label:string){
+ const name=t('{0} を別ウィンドウで開く','Open {0} in its own window',label)
+ return btn('popOut:'+page,icon('popOut',14),'nav-window',`aria-pressed="false" aria-label="${name}" title="${name}"`)
 }
 const pageTitle=(page:string)=>{
  const items=navItems()
@@ -53,13 +56,13 @@ function paintFolds(){
 function navigation(){
  const current=parentPage(tab)
  const rows=Object.entries(navItems()).map(([key,{label,icon:symbol,pages}])=>{
-   if(!pages)return `<div class="nav-row">${navRow(key,label,symbol,key===current)}${besideBox(key,label)}</div>`
+   if(!pages)return `<div class="nav-row">${navRow(key,label,symbol,key===current)}${windowButton(key,label)}</div>`
    // Only the arrow opens and closes a branch. Changing pages never does.
    const open=!isFolded(key),name=open?t('{0}を閉じる','Collapse {0}',label):t('{0}を開く','Expand {0}',label)
    return `<div class="nav-row">${navRow(key,label,symbol,key===current,open?' data-open':'')}${
      btn('branch:'+key,icon(open?'down':'chevron',14),'nav-fold',`aria-expanded="${open}" aria-label="${name}" title="${name}"`)}</div>`+
      (open?`<div class="nav-pages" role="group" aria-label="${label}">${
-       Object.entries(pages).map(([page,item])=>navRow(page,item.label,item.icon,page===tab)+besideBox(page,item.label)).join('')}</div>`:'')
+       Object.entries(pages).map(([page,item])=>navRow(page,item.label,item.icon,page===tab)+windowButton(page,item.label)).join('')}</div>`:'')
  })
  return rows.join('')
 }
@@ -72,7 +75,7 @@ function renderSidebar(){
  edge.setAttribute('aria-valuenow',String(width))
  const key=JSON.stringify([tab,lang,closed,state.config.sidebar.folded])
  if(key!==navSignature)buildNavigation(key,closed)
- for(const box of bar.querySelectorAll<HTMLInputElement>('[data-beside]'))box.checked=state.config.sidebar.beside.includes(box.dataset.beside!)
+ for(const b of bar.querySelectorAll<HTMLElement>('.nav-window'))b.setAttribute('aria-pressed',String(state.config.pageWindows.includes(b.dataset.action!.split(':')[1]!)))
 }
 /** A name too long for the list gets narrower letters instead of an ellipsis. */
 function fitLabels(){
@@ -88,8 +91,8 @@ new ResizeObserver(()=>{if(snapshot)fitLabels()}).observe($('nav'))
 function buildNavigation(key:string,closed:boolean){
  navSignature=key
  const edge=$('#sidebar-edge')
- const active=document.activeElement?.closest<HTMLElement>('nav [data-action],nav [data-beside]')?.dataset
- const focused=active&&(active.beside?`[data-beside="${active.beside}"]`:`[data-action="${active.action}"]`)
+ const active=document.activeElement?.closest<HTMLElement>('nav [data-action]')?.dataset
+ const focused=active&&`[data-action="${active.action}"]`
  const nav=$('nav')
  nav.innerHTML=navigation()
  nav.style.setProperty('--parents',String(nav.querySelectorAll('.nav-row').length))
@@ -146,43 +149,7 @@ sidebarEdge.onkeydown=e=>{
  saveSidebar({...state.config.sidebar,collapsed:false,width:clampSidebar(sidebarWidth()+step)}).catch(fail)
 }
 
-// Dragging the line between two columns moves space from one to the other.
-// Together they fill the window, which cannot get narrower than they need.
-/** The narrowest width a page is laid out for. */
-const leastWidth=(page:string)=>({camera:500,pose:540} as Record<string,number>)[page]??400
-// The window starts with the least for a single page beside the initial sidebar.
-const SINGLE=400
-let leastWindow=SIDEBAR.initial+SINGLE
-const columnEdges=new WeakMap<Element,HTMLElement>()
-let columnDrag:Record<string,number>|null=null
-const columns=()=>[...document.querySelectorAll<HTMLElement>('#pages>main:not([data-leaving])')]
-const columnPage=(el:HTMLElement)=>el.dataset.page??tab
-function sizeColumns(){
- const all=columns(),widths=columnDrag??state.config.sidebar.widths
- const shares=all.map(el=>widths[columnPage(el)]??(['camera','pose'].includes(columnPage(el))?640:400))
- const total=shares.reduce((sum,n)=>sum+n,0)
- all.forEach((el,i)=>{
-   const flex=all.length>1?`${shares[i]} 1 ${(shares[i]!/total*100).toFixed(4)}%`:''
-   if(el.dataset.flex===flex)return
-   el.style.flex=el.dataset.flex=flex
-   el.style.minWidth=flex&&leastWidth(columnPage(el))+'px'
- })
- if(!state.window)return
- // The sidebar keeps its room while it is collapsed, so it can always open again.
- const least=state.config.sidebar.width+(all.length<2&&tab!=='pose'?SINGLE:all.reduce((sum,el)=>sum+leastWidth(columnPage(el)),0))
- if(least===leastWindow)return
- leastWindow=least
- rpc('window',{action:'least:'+least}).catch(fail)
-}
-new ResizeObserver(()=>{if(snapshot)sizeColumns()}).observe($('#pages'))
-/** Every width as it is now, so only the two beside the line change. */
-const measureColumns=()=>Object.fromEntries(columns().map(el=>[columnPage(el),Math.max(40,Math.round(el.getBoundingClientRect().width))]))
-function moveEdge(right:HTMLElement,from:Record<string,number>,by:number){
- const all=columns(),b=columnPage(right),a=columnPage(all[all.indexOf(right)-1])
- const both=from[a]+from[b]
- const left=Math.min(both-leastWidth(b),Math.max(leastWidth(a),from[a]+Math.round(by)))
- return {...from,[a]:left,[b]:both-left}
-}
+// The columns inside a page can be dragged. Their widths are kept with the sidebar.
 const saveColumns=(widths:Record<string,number>)=>saveSidebar({...state.config.sidebar,widths:{...state.config.sidebar.widths,...widths}})
 function resetColumns(ids:string[]){
  const widths={...state.config.sidebar.widths}
@@ -229,11 +196,3 @@ function dragEdge({measure,move,show,save,reset}:{
  }
  return edge
 }
-const columnEdge=(right:HTMLElement)=>dragEdge({
- measure:measureColumns,
- move:(from,by)=>right.isConnected?moveEdge(right,from,by):from,
- show:widths=>{columnDrag=widths??null;sizeColumns()},
- save:saveColumns,
- // Every column goes back to an even share.
- reset:()=>resetColumns(columns().map(columnPage))
-})

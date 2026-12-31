@@ -103,6 +103,11 @@ hide = true
 depends = ["build:preview"]
 run = "node tests/pose.ts {{vars.preview}}"
 
+[tasks."test:ui:windows"]
+hide = true
+depends = ["build:preview"]
+run = "node tests/windows.ts {{vars.preview}}"
+
 [tasks."test:ui:installer"]
 hide = true
 depends = ["build:preview"]
@@ -137,6 +142,17 @@ depends = ["build:preview"]
 raw_args = true
 run = "node design/booth/pages.mjs"
 
+[tasks."booth:scene"]
+description = "Render the Unity footage: mise run booth:scene <photo project>"
+raw_args = true
+run = "bash design/booth/unity/movie.sh"
+
+[tasks."booth:video"]
+description = "Record the BOOTH demo in build/booth/VRCQ-demo.mp4 with FFmpeg"
+depends = ["build:preview"]
+raw_args = true
+run = "node design/booth/video.mjs"
+
 [tasks."booth:photos"]
 description = "Take the BOOTH photographs: mise run booth:photos <Unity project>"
 raw_args = true
@@ -164,7 +180,7 @@ depends = ["docs:build"]
 run = "bash tools/windows.sh --archives"
 
 [tasks."windows:installer"]
-description = "Build an unsigned installer"
+description = "Build the unsigned online installer and update package"
 extends = "windows"
 tools = { "conda:nsis" = "3.12" }
 run = "bash tools/windows.sh --setup"

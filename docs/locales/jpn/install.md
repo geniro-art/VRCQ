@@ -1,23 +1,27 @@
-VRCQ の配布ファイルは GitHub の[リリースページ](https://github.com/geniro-art/VRCQ/releases/latest)にあります。迷ったらインストーラーを選んでください。
+[VRCQ 公式サイト](https://vrcq.dev/)または [GitHub のリリースページ](https://github.com/geniro-art/VRCQ/releases/latest)から入手できます。スタートメニューから開くならインストーラーを、フォルダーから直接使うなら ZIP 版を選んでください。
 
-## インストーラーを使う
+## Windows にインストールする
 
-1. [VRCQ-Setup.exe](https://github.com/geniro-art/VRCQ/releases/latest/download/VRCQ-Setup.exe) をダウンロードして実行します。
-2. 表示言語、バージョン、インストール先を確かめます。普段はそのままで構いません。
-3. **インストール** を押します。
-4. 終わったら **VRCQ を開く** を押すか、スタートメニューから VRCQ を開きます。
+1. VRChat と同じ PC で [VRCQ-Setup.exe](https://vrcq.dev/download/VRCQ-Setup.exe) をダウンロードします。
+2. 実行して、表示言語、バージョン、インストール先を確認し、**インストール** を押します。
+3. **VRCQ を開く** を押すか、スタートメニューから開き、[VRChat の OSC をオン](connect.md)にします。
 
-現在の Windows ユーザーだけに入ります。インストール先は初期設定で `%LOCALAPPDATA%\Programs\VRCQ` です。
+今の Windows ユーザーだけに入ります。初期設定の保存先は `%LOCALAPPDATA%\Programs\VRCQ` です。すでに入っている場合は、同じ場所に更新します。
 
 ```callouth 発行元の警告が出たら
-VRCQ には Windows の Authenticode 署名がありません。そのため、実行時に「WindowsによってPCが保護されました」と表示されることがあります。
-
-ダウンロード元が geniro-art/VRCQ のリリースページであることを確かめてください。確かめられないファイルは実行しないでください。リリースページの SHA256SUMS と、手元のファイルの SHA-256 を照合することもできます。
+VRCQ には Windows の Authenticode 署名がありません。実行前に配布元を確認し、ファイルの [SHA-256](updates.md) を同じ配布元・同じ版の [SHA256SUMS](https://vrcq.dev/download/SHA256SUMS) と照合してください。配布元を確認できなければ実行を中止してください。
 ```
+
+## バージョンを選ぶ
+
+- **0.0.18** · `VRCQ-Setup.exe` にこの版が含まれているので、GitHub に接続できなくても 0.0.18 をインストールできます。ほかの版を選ぶと GitHub から取得します。
+- **開発版** · `VRCQ-Installer.exe` と `VRCQ-Setup.exe` のどちらをダブルクリックしても、オンラインのバージョン選択画面が開きます。選んだ版を取得するため、完了までインターネットに接続しておきます。
+
+一覧が空のときは接続を確かめ、バージョン欄をもう一度開きます。[GitHub のリリース一覧](https://github.com/geniro-art/VRCQ/releases)でも版ごとにセットアップファイルを入手できます。
 
 ## ZIP 版を使う
 
-インストールせずに使いたい場合は、`VRCQ.zip` をダウンロードします。好きなフォルダーに展開し、中の `VRCQ.exe` を開いてください。`VRCQ-Windows.zip` は名前が違うだけで、中身は同じです。
+[VRCQ.zip](https://vrcq.dev/download/VRCQ.zip) を展開し、中の `VRCQ.exe` を開きます。`VRCQ-Windows.zip` は名前が違うだけで、中身は同じです。
 
 ZIP 版でも、設定の保存先は `%LOCALAPPDATA%\VRCQ` です。
 
@@ -41,7 +45,7 @@ ZIP 版では、ボタンの名前が **インストールして再起動** に�
 
 ## 前の版に戻す
 
-インストーラーのバージョン欄で、戻したい版を選びます。古い版は新しい設定ファイルを読めないことがあります。先に `%LOCALAPPDATA%\VRCQ\settings.json` をコピーしておくと安心です。
+バージョン欄で戻したい版を選ぶか、その版のセットアップファイルを使います。古い版は新しい設定ファイルを読めないことがあります。先に[設定をバックアップ](files.md)してください。
 
 ## アンインストール
 

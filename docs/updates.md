@@ -1,17 +1,18 @@
-This page covers VRCQ's release files and the checks made during an update.
+[vrcq.dev](https://vrcq.dev/) offers the current downloads. [GitHub Releases](https://github.com/geniro-art/VRCQ/releases) lists files by version. Match the version and source when verifying a download.
 
 ## Release files
 
 | File | Contents |
 | --- | --- |
-| `VRCQ-Setup.exe` | Installer |
-| `VRCQ.zip` | ZIP edition |
+| [VRCQ-Setup.exe](https://vrcq.dev/download/VRCQ-Setup.exe) | Windows setup package. The in-app updater uses this file |
+| `VRCQ-Installer.exe` | Online version picker, when included in a release. See [Install and update](install.md) |
+| [VRCQ.zip](https://vrcq.dev/download/VRCQ.zip) | ZIP edition |
 | `VRCQ-Windows.zip` | The same as `VRCQ.zip`, under its older name |
-| `VRCQ-Guide.html` | This guide. Download it to read offline |
+| [VRCQ-Guide.html](https://github.com/geniro-art/VRCQ/releases/latest/download/VRCQ-Guide.html) | Offline guide for that release |
 | `VRCQ-Emotes.unitypackage` | A small sample for Unity |
 | `latest.json` | Update information for the app |
 | `*.sig` | minisign signatures |
-| `SHA256SUMS` | SHA-256 of each file |
+| [SHA256SUMS](https://vrcq.dev/download/SHA256SUMS) | SHA-256 of each file |
 
 ## Updating from the app
 

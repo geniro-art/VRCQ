@@ -257,6 +257,8 @@ impl Engine {
             "avatar":self.pose_writable(Output::Avatar),
             "shared":self.access.writable.contains(SHARED),
             "parts":self.pose_groups().into_iter().map(|(name, _)| name).collect::<Vec<_>>(),
+            "hidden":GROUPS.iter().map(|(name, _)| *name)
+                .filter(|name| self.access.writable.contains(&format!("{HIDDEN}{name}"))).collect::<Vec<_>>(),
             "joints":!self.access.writable.contains(SHARED) || self.access.writable.contains(JOINTS),
             "trackers":self.pose_writable(Output::Trackers),
             "emote":self.pose_writable(Output::Emote),

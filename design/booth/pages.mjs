@@ -3,6 +3,7 @@
 import fs from 'node:fs'
 import {withPreview} from '../../tools/preview.ts'
 import {C,text,symbols,icon,frame,tag,arrow,keycap} from './art.mjs'
+import {preview,openApp,greeting,seek,requirement,gimmick} from './demo.mjs'
 
 const logo=(x,y,s)=>`<g transform="translate(${x} ${y}) scale(${s/64})">${fs.readFileSync('docs/images/icon.svg','utf8').replace(/<\/?svg[^>]*>/g,'')}</g>`
 const heading=(name,title,sub,size=38)=>`${icon(name,122,132,128,C.ink,2.4)}${text(214,144,92,title)}${text(216,212,size,sub,{weight:size>38?900:700})}${logo(1112,64,112)}`
@@ -12,6 +13,7 @@ const needs=(title,line,content)=>`<rect x="56" y="250" width="1168" height="112
  ${text(204,307,50,title)}${text(206,346,28,line,{weight:700})}<g transform="translate(0 124)">${content}</g>`
 const needsUnity=content=>needs('VRCQ for Unity が必要です','Unity で入れて、ビルドしたアバターで使えます',content)
 const image=(src,x,y,w,h)=>`<image href="${src}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMin slice"/>`
+const panel=(x,y,w,h,src,extra='')=>frame([[x,y],[x+w,y],[x+w,y+h],[x,y+h]],'#16191d',image(src,x,y,w,h)+extra)
 const cache={},photo=name=>cache[name]??='data:image/png;base64,'+fs.readFileSync(`build/booth/unity/${name}.png`,'base64')
 // A photograph in a comic frame, with its name in the corner.
 const shot=(x,y,w,h,name,label,symbol,extra='',[left,up]=[18,h-78])=>frame([[x,y],[x+w,y],[x+w,y+h],[x,y+h]],C.sky,
@@ -21,15 +23,14 @@ const tile=(x,y,w,h,name,label,{fill=C.white,color=C.ink,size=Math.min(w,h)*.46,
  icon(name,x+w/2,y+h/2-font*.62,size,color,2.2)+text(x+w/2,y+h-font*.62,font,label,{anchor:'middle',fill:color}))
 const dark={fill:'#000',color:C.orange}
 
-// The tiles at the bottom follow the app's sidebar.
 function thumbnail(shots){
  return `${logo(56,44,226)}${text(306,232,236,'VRCQ',{extra:'letter-spacing="-8"'})}
   ${frame([[56,300],[1224,300],[1224,446],[56,446]],C.sky,text(640,407,94,'VRChatに便利機能を追加',{anchor:'middle'}))}
   ${frame([[56,470],[660,470],[660,756],[56,756]],C.sky,`<image href="${photo('hero')}" x="56" y="470" width="604" height="286" preserveAspectRatio="xMidYMin slice"/>`)}
-  ${frame([[660,470],[1224,470],[1224,756],[660,756]],'#16191d',image(shots.hero,660,470,564,286))}
+  ${panel(660,470,564,286,shots.hero,tag(680,680,'3D ポーズ','pose',32))}
   ${frame([[56,756],[660,756],[660,1014],[56,1014]],'#1c1d20',flower(56,756,302,258,'bloom','F8','xMinYMid')+flower(358,756,302,258,'garden','F9')+'<path d="M358 756v258" stroke="#000" stroke-width="10"/>')}
   ${frame([[660,756],[1224,756],[1224,1014],[660,1014]],'#16191d',image(shots.gimmick,660,756,564,258))}
-  ${[[56,222,'bolt','専用ギミック'],[296,166,'shirt','着替え',dark],[480,206,'smile','Expression'],[704,152,'camera','カメラ',dark],[874,172,'heart','フレンド'],[1064,160,'globe','ワールド',dark]].map(([x,w,n,l,o])=>tile(x,1038,w,186,n,l,{...o,font:32,size:84})).join('')}`
+  ${[[56,158,'pose','ポーズ'],[232,218,'bolt','専用ギミック',dark],[468,202,'smile','Expression'],[688,158,'camera','カメラ',dark],[864,164,'shirt','着替え'],[1046,178,'heart','フレンド',dark]].map(([x,w,n,l,o])=>tile(x,1038,w,186,n,l,{...o,font:32,size:84})).join('')}`
 }
 
 function connect(shots){
@@ -37,16 +38,28 @@ function connect(shots){
  const wear=(x,name)=>`<image href="${photo(name)}" x="${x}" y="810" width="186" height="256" preserveAspectRatio="xMidYMin slice"/>`
  return heading('link','VRChat とつながる','いつもの VRChat の横で開く、Windows ソフトです')+
  frame([[56,270],[1224,270],[1224,786],[56,786]],C.sky,
-  frame([[92,306],[512,306],[512,750],[92,750]],'#16191d',image(shots.window,92,306,420,444)+tag(110,672,'VRCQ','sliders',34))+
+  panel(92,306,420,216,shots.chat)+panel(92,522,420,228,shots.vr)+
   shot(768,306,420,444,'hero-tall','VRChat','globe')+
   icon('link',640,500,150,C.white,3)+text(640,640,38,'自動で接続',{anchor:'middle'}))+
  card(56,373,'PC でも VR でも','どちらの遊び方でも使える',icon('desktop',162,944,130,C.ink,2)+
   `<g fill="none" stroke="${C.orange}" stroke-width="11" stroke-linejoin="round" stroke-linecap="round"><path d="M262 906h118q14 0 14 14v52q0 14-14 14h-30l-14-18h-30l-14 18h-30q-14 0-14-14v-52q0-14 14-14ZM274 906q0-34 47-34t47 34"/></g>`)+
  card(453,374,'着替えても OK','今のアバターに自動で対応',wear(453,'wear-1')+wear(641,'wear-3')+'<path d="M640 810v256M453 1066h374" stroke="#000" stroke-width="10"/>'+arrow(604,1010,676,1010,C.orange,16))+
- card(851,373,'いろいろできる','VRChat をもっと便利に',
-  [['heart','フレンド'],['globe','ワールド'],['shirt','着替え'],['camera','カメラ'],['chat','チャット'],['height','身長']].map(([name,label],i)=>{
+ card(851,373,'画面を並べて','撮影しながらポーズを調整',
+  [['heart','フレンド'],['globe','ワールド'],['shirt','着替え'],['camera','カメラ'],['pose','ポーズ'],['eye','目線']].map(([name,label],i)=>{
    const x=918+i%3*120,y=876+(i>2)*118
    return icon(name,x,y,62,i%2?C.orange:C.ink,2.2)+text(x,y+60,25,label,{anchor:'middle',weight:700})}).join(''))
+}
+
+function pose(shots){
+ return heading('pose','3D ポーズ編集','手足をドラッグして、指先や目線まで調整',42)+
+  panel(56,264,572,808,shots.pose)+
+  panel(652,264,572,454,photo('photo-square'),tag(810,638,'反映イメージ','avatar',32))+
+  arrow(584,482,692,482,C.orange,20)+
+  panel(652,742,572,330,shots.hand,tag(672,996,'指の関節','hand',32))+
+  frame([[56,1096],[1224,1096],[1224,1224],[56,1224]],C.white,
+   icon('box',126,1160,78,C.ink,2.4)+
+   text(200,1154,40,requirement)+
+   text(202,1200,30,'Runtime Pose で、動かす部位と見える相手を選んでビルドします',{weight:700}))
 }
 
 function camera(shots){
@@ -101,20 +114,25 @@ function unity(){
  const ring=(x,y,w,h,line)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${line*2.500}" fill="none" stroke="${C.orange}" stroke-width="${line}"/>`
  const side=(y,n,[a,b],note,fill,art)=>frame([[56,y],[1224,y],[1224,y+300],[56,y+300]],fill,step(116,y+62,n)+text(82,y+168,46,a)+text(82,y+224,46,b)+text(84,y+268,28,note,{weight:700})+
   art+`<path d="M464 ${y}v300" stroke="#000" stroke-width="10"/>`)
- return heading('box','VRCQ for Unity','Expression とシェイプキーを使うための無料パッケージ')+
+ return heading('box','VRCQ for Unity','ポーズ・Expression・シェイプキーに対応する無料パッケージ',34)+
  side(262,1,['配布ページから','ALCOM に追加'],'VCC でも使えます',C.white,crop(alcom('add'),[469,268,749,288],[0,0,1340,515],ring(946,323,372,104,11)))+
  frame([[56,586],[1224,586],[1224,886],[56,886]],C.white,step(116,628,2,.8)+text(166,644,42,'プロジェクトの「管理」で検索して ＋ を押す')+'<path d="M56 670H1224" stroke="#000" stroke-width="10"/>'+
   crop(alcom('package'),[62,675,1156,205],[0,0,1768,314],ring(1542,218,84,84,11)))+
- side(910,3,['いつものように','アップロード'],'Windows 向けのアバター',C.sky,crop(photo('editor'),[469,916,749,288],[8,31,882,339],
+ side(910,3,['Geniro → VRCQ','で機能を選択'],'Windows 向けにビルド',C.sky,crop(photo('editor'),[469,916,749,288],[8,31,882,339],
   // The signed-in Unity account.
   '<rect x="14" y="55" width="92" height="22" fill="#191919"/>'+ring(459,33,76,17,3)))+
  text(640,1256,28,'リンクは商品紹介文にあります',{anchor:'middle',weight:700})
 }
 
 // Every page on one sheet, with the images inlined so the file works anywhere.
-function gallery(names){
- const titles=['サムネイル','つながる','カメラと Expression Menu','Runtime ShapeKey','専用ギミック','はじめかた','VRCQ for Unity の導入']
- const items=names.map((name,i)=>[name,titles[i]]).filter(([name])=>fs.existsSync(`build/booth-images/${name}.png`)).map(([name,title])=>
+const pages=[
+ ['thumbnail','サムネイル',thumbnail],['connect','つながる',connect],['pose','3D ポーズ編集',pose],
+ ['camera','カメラと Expression Menu',camera],['shapekey','Runtime ShapeKey',shapes],
+ ['gimmicks','専用ギミック',gimmicks],['start','はじめかた',start],['unity','VRCQ for Unity の導入',unity]
+].map(([name,title,draw],i)=>[`${i+1}-${name}`,title,draw])
+
+function gallery(){
+ const items=pages.filter(([name])=>fs.existsSync(`build/booth-images/${name}.png`)).map(([name,title])=>
   `<li><button><img src="data:image/png;base64,${fs.readFileSync(`build/booth-images/${name}.png`,'base64')}" alt="${title}" width="1280" height="1280"></button><p>${name.split('-')[0]}. ${title}</p></li>`)
  fs.writeFileSync('build/booth/index.html',`<!DOCTYPE html>
 <html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
@@ -144,99 +162,105 @@ box.onkeydown=e=>{const step={ArrowLeft:-1,ArrowRight:1}[e.key];if(step)show(at+
 `)
 }
 
-// The look of the app in every screenshot, and the controls of lastnote as a gimmick.
-const appearance={theme:'dark',palette:'vrcq',accent:'#ff9826',style:'default',effects:'liquid-glass'}
-const gimmick={params:{'Geniro/LastNote/HandBloom':true,LastnoteBloomMouseDown:false,'Geniro/LastNote/Garden':true,'Geniro/LastNote/PetalRain':false},controls:[
- {label:'一輪',kind:'toggle',key:'F8',name:'Geniro/LastNote/HandBloom'},{label:'花をつかむ',kind:'hold',key:'MouseLeft',name:'LastnoteBloomMouseDown'},
- {label:'花園',kind:'toggle',key:'F9',name:'Geniro/LastNote/Garden'},{label:'花の雨',kind:'toggle',key:'F10',name:'Geniro/LastNote/PetalRain'}
-].map(({name,...control})=>({...control,address:'/avatar/parameters/'+name}))}
+async function poseShots(app,shots){
+ await greeting(app)
+ const capture=async clip=>'data:image/png;base64,'+(await app.screenshot({clip})).toString('base64')
+ const stage=await app.locator('#poseStage').boundingBox()
+ await seek(app,1950)
+ shots.pose=await capture(stage)
+ // Keep the raised hand in view and the compass outside the tight crops.
+ const zoom=await app.locator('#poseZoom').textContent()
+ await app.mouse.move(stage.x+stage.width/2,stage.y+stage.height/2)
+ await app.mouse.wheel(0,100)
+ await app.waitForFunction(old=>document.querySelector('#poseZoom').textContent!==old,zoom)
+ await app.mouse.move(0,0)
+ const width=stage.width-110
+ const upper=(ratio,top)=>capture({x:stage.x+12,y:stage.y+top,width,height:width*ratio})
+ await seek(app,700)
+ shots.hero=await upper(286/564,62)
+ await seek(app,1950)
+ await app.click('#poseShow')
+ await app.click('[data-action="pose:focus"]')
+ const height=stage.width*330/572
+ await app.mouse.move(0,0)
+ shots.hand=await capture({...stage,y:stage.y+(stage.height-height)/2-38,height})
+}
 
-await withPreview('build/work/cargo/debug/examples/preview',async(browser,url)=>{
- const app=await browser.newPage({viewport:{width:504,height:1000},deviceScaleFactor:3,colorScheme:'dark',locale:'ja-JP'})
- // Edits to the interface must not reload the page halfway through.
- await app.context().route('**/watch/**',route=>route.fulfill({status:204}))
- await app.goto(url)
- // The Windows UI font is narrower than the fallback here.
- await app.addStyleTag({content:'*{font-family:"Noto Sans JP","Noto Sans CJK JP",sans-serif!important;font-feature-settings:"palt"!important}'})
+await withPreview(preview,async(browser,url)=>{
+ const app=await openApp(browser,url,1380,838,2)
  Object.assign(symbols,await app.evaluate(own=>Object.fromEntries(Object.entries(paths).filter(([name])=>!own.includes(name))),Object.keys(symbols)))
- await app.evaluate(async({appearance,controls})=>{
-  for(const [key,value] of Object.entries(appearance))await rpc('appearance',{key,value})
-  await rpc('import',{value:{version:1,name:'lastnote',avatar:state.avatar,controls}})
-  await poll()
- },{appearance,controls:gimmick.controls})
+ const only=process.argv[2]?.split(',')
+ const selected=pages.filter(([name])=>!only||only.includes(name.split('-')[0]))
+ const needsShot=draw=>selected.some(row=>row[2]===draw)
+ const shots={}
+ if([thumbnail,pose].some(needsShot))await poseShots(app,shots)
  // The page beside the sidebar, whose width is added to every window.
  const side=await app.locator('header').evaluate(el=>el.getBoundingClientRect().width)
- // Screenshot the page, or from an element, at the ratio of the frame it fills.
- // The window ends with the picture so that the whole background is in it,
- // except for the camera, whose video shrinks with the window.
- const snap=async(width,ratio,from='main',above=0,fit=true)=>{
-  const top=()=>app.locator(from).first().evaluate((el,above)=>el.getBoundingClientRect().top-above,above)
-  await app.setViewportSize({width:width+side,height:1000});await app.mouse.move(0,0);await app.waitForTimeout(400)
-  if(fit)await app.setViewportSize({width:width+side,height:Math.ceil(await top()+width*ratio)});await app.waitForTimeout(400)
-  const y=await top()
-  return 'data:image/png;base64,'+(await app.screenshot({clip:{x:side,y,width,height:width*ratio}})).toString('base64')
+ // Render each page at its natural width, then take just the part that fits the panel.
+ const snap=async(width,ratio,from='main',above=0)=>{
+  await app.setViewportSize({width:width+side,height:800})
+  await app.mouse.move(0,0)
+  await app.waitForTimeout(400)
+  const box=await app.locator(from).first().boundingBox()
+  return 'data:image/png;base64,'+(await app.screenshot({clip:{x:side,y:box.y-above,width,height:width*ratio}})).toString('base64')
  }
- const shots={}
- await app.locator('[data-action="go:expressions"]').click()
- await app.locator('.menu-tools[aria-label="表情"] [data-action="menuExpand:level"]').click()
- shots.menu=await snap(340,591/412)
- // Name the preview's example ShapeKeys after the ones in the photographs.
- await app.route('**/ipc',async route=>{
-  const response=await route.fetch().catch(()=>null)
-  if(!response)return route.abort().catch(()=>{})
-  const rename=value=>{
-   if(Array.isArray(value)){
-    const at=value.findIndex(item=>item?.label==='前髪の長さ')
-    if(at>=0){const key=(label,amount)=>({...value[at],label,axes:[{...value[at].axes[0],value:amount}]});value.splice(at,1,key('length',.6),key('ribbon_hide',1))}
-    value.forEach(rename)
-   }else if(value&&typeof value==='object'){if(value.label==='耳の角度')value.label='browShort';Object.values(value).forEach(rename)}
-   return value
-  }
-  const body=await response.text();let changed=body
-  try{changed=JSON.stringify(rename(JSON.parse(body)))}catch{}
-  await route.fulfill({response,body:changed}).catch(()=>{})
- })
- for(const name of ['Runtime ShapeKey for Local','Hair','Runtime ShapeKey for Global','Body'])await app.locator(`.menu-tools[aria-label="${name}"] [data-action="menuExpand:level"]`).click()
- await app.setViewportSize({width:440+side,height:1000});await app.mouse.move(0,0);await app.waitForTimeout(600)
- const top=await app.locator('.menu-tools[aria-label="Runtime ShapeKey for Local"]').evaluate(el=>el.closest('li').getBoundingClientRect().top)
- shots.shapes='data:image/png;base64,'+(await app.screenshot({clip:{x:side,y:top-8,width:440,height:440*346/572}})).toString('base64')
- // The key picker of VRCQ for Unity, from its own repository.
- shots.unity='data:image/png;base64,'+fs.readFileSync(process.env.SHAPEKEY_SHOT??'../vrcq-for-unity/docs/images/shapekey-ja.png','base64')
- await app.unrouteAll({behavior:'ignoreErrors'})
- await app.locator('[data-action="go:avatar"]').click()
- shots.hero=await snap(504,286/564)
- shots.window=await snap(504,428/348)
- // The preview avatar has no lastnote and its camera is open, which pauses gimmicks.
- // Report its parameters and shortcuts, and only its profile.
- await app.route('**/ipc',async route=>{
-  const response=await route.fetch().catch(()=>null)
-  if(!response)return route.abort().catch(()=>{})
-  const body=await response.json()
-  if(body.data?.active){
-   Object.assign(body.data.params,gimmick.params)
-   body.data.gimmicksPausedByCamera=false
-   body.data.config.input=true
-   body.data.active=body.data.active.filter(a=>a.profile==='lastnote')
-   for(const {control} of body.data.active)control.key=gimmick.controls.find(c=>c.address===control.address).key??''
-  }
-  await route.fulfill({response,json:body}).catch(()=>{})
- })
- await app.waitForFunction(()=>state.active.length===4)
- await app.locator('[data-action="go:deck"]').click()
- shots.gimmick=await snap(400,258/564,'.profile',8)
- shots.gimmicks=await snap(340,403/572,'.profile',10)
- await app.unrouteAll({behavior:'ignoreErrors'})
+ const go=name=>app.locator(`[data-action="go:${name}"]`).click()
+ if(needsShot(connect)){
+  await go('avatar')
+  await app.fill('#text','こんにちは！ 一緒に写真を撮りませんか？')
+  await app.locator('#text').blur()
+  shots.chat=await snap(440,216/420)
+  await go('vr')
+  shots.vr=await snap(456,228/420)
+ }
+ if(needsShot(camera)){
+  await go('expressions')
+  for(const name of ['表情','衣装・アクセサリー','アクセサリー'])
+   await app.locator(`.menu-tools[aria-label="${name}"] [data-action="menuExpand:level"]`).click()
+  shots.menu=await snap(350,591/412)
+ }
+ if(needsShot(shapes)){
+  await go('shapeKeys')
+  await app.getByRole('slider',{name:'前髪の長さ'}).fill('0.65')
+  await app.getByRole('slider',{name:'耳の角度'}).fill('0.4')
+  shots.shapes=await snap(550,346/572)
+  shots.unity='data:image/png;base64,'+fs.readFileSync(process.env.SHAPEKEY_SHOT??'../vrcq-for-unity/docs/images/shapekey-ja.png','base64')
+ }
+ if(needsShot(thumbnail)||needsShot(gimmicks)){
+  await app.evaluate(async controls=>{
+   await rpc('import',{value:{version:1,name:'lastnote',avatar:state.avatar,controls}})
+   await poll()
+  },gimmick.controls)
+  // The preview avatar has no lastnote and its camera is open, which pauses gimmicks.
+  // Report its parameters and shortcuts, and only its profile.
+  await app.route('**/ipc',async route=>{
+   const response=await route.fetch().catch(()=>null)
+   if(!response)return route.abort().catch(()=>{})
+   const body=await response.json()
+   if(body.data?.active){
+    Object.assign(body.data.params,gimmick.params)
+    body.data.gimmicksPausedByCamera=false
+    body.data.active=body.data.active.filter(a=>a.profile==='lastnote')
+    for(const {control} of body.data.active)control.key=gimmick.controls.find(c=>c.address===control.address).key??''
+   }
+   await route.fulfill({response,json:body}).catch(()=>{})
+  })
+  await app.waitForFunction(()=>state.active.length===4)
+  await go('deck')
+  shots.gimmick=await snap(400,258/564,'.profile',8)
+  shots.gimmicks=await snap(340,403/572,'.profile',10)
+ }
  const page=await browser.newPage({viewport:{width:1280,height:1280}})
- const pages=[['thumbnail',thumbnail],['connect',connect],['camera',camera],['shapekey',shapes],['gimmicks',gimmicks],['start',start],['unity',unity]]
- const only=process.argv[2]?.split(',')
  fs.mkdirSync('build/booth-images',{recursive:true})
- // Pages that were renumbered or removed must not stay beside the new ones.
- for(const file of fs.readdirSync('build/booth-images'))if(!pages.some(([name],i)=>file===`${i+1}-${name}.png`))fs.rmSync(`build/booth-images/${file}`)
- for(const [i,[name,draw]] of pages.entries()){
-  if(only&&!only.includes(String(i+1)))continue
+ fs.mkdirSync('build/booth',{recursive:true})
+ for(const [name,,draw] of selected){
   await page.setContent(`<style>body{margin:0;background:${C.orange}}svg{display:block}</style><svg xmlns="http://www.w3.org/2000/svg" width="1280" height="1280" viewBox="0 0 1280 1280">${draw(shots)}</svg>`)
   await page.evaluate(()=>document.fonts.ready)
-  await page.screenshot({path:`build/booth-images/${i+1}-${name}.png`})
+  await page.screenshot({path:`build/booth-images/${name}.png`})
  }
- gallery(pages.map(([name],i)=>`${i+1}-${name}`))
+ // Only retire old numbered pages after a successful full render.
+ if(!only)for(const file of fs.readdirSync('build/booth-images')){
+  if(/^\d+-[a-z]+\.png$/.test(file)&&!pages.some(([name])=>file===name+'.png'))fs.rmSync(`build/booth-images/${file}`)
+ }
+ gallery()
 })

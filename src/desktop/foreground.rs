@@ -30,6 +30,12 @@ impl Focus {
     pub fn current() -> HWND {
         unsafe { GetForegroundWindow() }
     }
+    /// Whether one of this program's own windows is in front.
+    pub fn own() -> bool {
+        let mut pid = 0;
+        unsafe { GetWindowThreadProcessId(GetForegroundWindow(), &mut pid) };
+        pid == std::process::id()
+    }
     pub fn activate(window: HWND) {
         unsafe {
             SetForegroundWindow(window);

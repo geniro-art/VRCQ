@@ -30,7 +30,6 @@ const installerPhrases={
  'This replaces a newer version. Back up your settings first.':['이전 버전으로 되돌립니다. 먼저 설정을 백업하세요.','将替换为旧版本，请先备份设置。','Reemplaza una versión más reciente. Haz antes una copia de tus ajustes.','Substitui uma versão mais nova. Faça antes um backup dos ajustes.'],
  'Check your connection and reopen the version menu.':['연결을 확인하고 버전 메뉴를 다시 여세요.','请检查网络连接，然后重新打开版本菜单。','Comprueba la conexión y vuelve a abrir el menú de versiones.','Verifique a conexão e abra o menu de versões novamente.'],
  'No stable releases are available.':['설치할 수 있는 정식 버전이 없습니다.','没有可安装的正式版本。','No hay versiones estables disponibles.','Não há versões estáveis disponíveis.'],
- 'You are offline. The version in this file is available.':['오프라인입니다. 이 파일에 포함된 버전을 설치할 수 있습니다.','当前离线。可以安装此文件中包含的版本。','Sin conexión. Puedes instalar la versión incluida en este archivo.','Você está offline. A versão incluída neste arquivo está disponível.'],
  'Please select a version again.':['버전을 다시 선택하세요.','请重新选择版本。','Vuelve a elegir una versión.','Selecione uma versão novamente.'],
  'Unofficial tool. No affiliation with VRChat Inc.':['VRChat Inc.와 관계없는 비공식 도구입니다.','非官方工具，与 VRChat Inc. 无关。','Herramienta no oficial, sin relación con VRChat Inc.','Ferramenta não oficial, sem vínculo com a VRChat Inc.'],
  'License:':['라이선스:','许可证：','Licencia:','Licença:'],

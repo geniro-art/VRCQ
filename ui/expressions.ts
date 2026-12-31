@@ -64,7 +64,7 @@ const menuAliases:[SymbolName,string[]][]=[
  ['palette',['カラー','色','color','colors','colour','colours']],
  ['sun',['明るさ','brightness']],['heart',['ハート','heart','love']],
  ['hand',['手','ハンドサイン','ジェスチャー','hand','hands','gestures']],
- ['box',['シェイプキー','shapekeys','shape keys','runtime shapekey for local','runtime shapekey for global']],
+ ['shapeKey',['シェイプキー','shapekeys','shape keys','runtime shapekey for local','runtime shapekey for global']],
  ['camera',['カメラ','camera']],['avatar',['体','身体','body','アバター','avatar']]
 ]
 const menuSymbols=new Map(menuAliases.flatMap(([symbol,labels])=>labels.map(label=>[label,symbol] as const)))
@@ -81,13 +81,13 @@ function menuPicture(item:ExpressionItem,label:string){
 function shapeValue(value:number|null){
  return value==null?'—':Number((100*value).toFixed(1))+'%'
 }
-function shapeRow(item:ExpressionItem|ShapeKey,attr:string){
+function shapeRow(item:ExpressionItem|ShapeKey,attr:string,note=''){
  const label=esc(item.label)
  const disabled=state.paused||!item.enabled?'disabled':''
  const reset=t('初期値に戻す','Restore default')
  return `<li class="shape-row">
    ${'icon' in item&&item.icon!=null?menuPicture(item,label):''}
-   <label><span title="${label}">${label}</span>
+   <label><span title="${label}">${label}${note?` <small>${note}</small>`:''}</span>
      <input type="range" ${attr} data-shape data-axis-index="0" min="0" max="1" step="0.001" aria-label="${label}" ${disabled}>
      <output></output>
    </label>

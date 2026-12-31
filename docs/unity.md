@@ -14,22 +14,24 @@ Modular Avatar is optional.
 
 ## Install
 
-1. From the [package page](https://geniro-art.github.io/vrcq-for-unity/), add the repository to VCC or ALCOM.
-2. Add **VRCQ for Unity** to your avatar project.
-3. If NDMF cannot be found, also add the [nadena.dev repository](https://vpm.nadena.dev/vpm.json).
-4. Build & Test or upload for Windows as usual.
+1. Open [VRCQ for Unity on vrcq.dev](https://vrcq.dev/unity/) and choose **Add to VCC / ALCOM**. Confirm the repository in your package manager. To add it manually, paste `https://vrcq.dev/unity/index.json` in the repository field.
+2. Open the avatar project under **Projects → Manage Project** in VCC or **Projects → Manage** in ALCOM. Find **VRCQ for Unity**, press **+** and, in ALCOM, select **Apply**. If NDMF is missing, add the [nadena.dev repository](https://vpm.nadena.dev/vpm.json).
+3. Open **Geniro → VRCQ** in Unity and select the avatar. The Expression Menu is included by default. Choose any additional controls before you build.
+4. Leave **Apply on Build** enabled in NDMF. Use **Build & Test** for Windows to try the result, then upload.
 
-There is no component to add. If you used the old `.unitypackage`, delete it first.
+There is no component to add. If you installed the older `.unitypackage`, remove it first.
 
-Leave **Apply on Build** on in NDMF.
+<img src="images/site/unity-panel-en.webp" width="640" alt="Unity development panel with Local and Global controls for ShapeKey, Pose and Object">
+
+The image shows the development panel. Version 0.0.7 has a **Visible to** selector for Runtime Pose and no Runtime Object tab. Check the [package releases](https://github.com/geniro-art/vrcq-for-unity/releases) if your panel looks different.
 
 ## What gets embedded
 
 - The structure, item types and icons of your Expression Menu
 - The contents of `.vrcq.json` files beside your prefabs
-- The Runtime ShapeKeys you chose
+- The Runtime ShapeKeys and Runtime Objects you chose
 
-They are carried in the names of Bool parameters that are neither saved nor synced, so they use no sync bits. Your original assets are not modified.
+The descriptions travel in the names of unsaved, unsynced Bool parameters. These names cost no sync bits. Controls set to **Global** use sync bits for their values. The build leaves your original assets intact.
 
 Other software can read them through OSCQuery. Keep private information out of parameter names and icons.
 
@@ -53,6 +55,10 @@ Lets VRCQ move ShapeKeys that are not in your menu. It is off at first.
 | Global | Everyone | Used |
 
 Keys used by blinking, lip sync or existing animations are left out automatically so that nothing breaks. If you run out of sync bits, choose fewer keys.
+
+## Runtime Object
+
+In builds that include **Runtime Object**, choose the clothes or props you want to switch and rebuild. An existing animation that already switches an object can prevent you from selecting it. Each **Global** object uses one synced bit. Open [Avatar → Object](expressions.md) to try the switches.
 
 ## Runtime Pose
 

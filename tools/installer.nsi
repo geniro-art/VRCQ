@@ -9,8 +9,6 @@ ManifestDPIAware true
 
 Name "VRCQ"
 OutFile "${OUTPUT}"
-; The folder picker keeps the last component. /D=path replaces the default.
-InstallDir "$LOCALAPPDATA\Programs\VRCQ"
 VIProductVersion "${VERSION}.0"
 VIAddVersionKey "ProductName" "VRCQ"
 VIAddVersionKey "ProductVersion" "${VERSION}"
@@ -18,14 +16,16 @@ VIAddVersionKey "FileVersion" "${VERSION}"
 VIAddVersionKey "FileDescription" "VRCQ Setup"
 VIAddVersionKey "LegalCopyright" "VRCQ contributors"
 Icon "${ICON}"
+!ifndef ONLINE
+; The signed package keeps the /S and /D=path contract used by older clients.
+InstallDir "$LOCALAPPDATA\Programs\VRCQ"
 UninstallIcon "${ICON}"
-; Opening setup or the uninstaller shows VRCQ's own window. That window and
-; the in-app updater run this file again with /S, so NSIS pages never appear.
 
 !define UNINSTALL "Software\Microsoft\Windows\CurrentVersion\Uninstall\VRCQ"
 !define RUN "Software\Microsoft\Windows\CurrentVersion\Run"
 !define LINK "$SMPROGRAMS\VRCQ.lnk"
 Var Update
+!endif
 
 Function .onInit
   ${IfNot} ${RunningX64}
@@ -34,14 +34,34 @@ Function .onInit
   ${EndIf}
   ${IfNot} ${Silent}
     InitPluginsDir
+!ifdef ONLINE
     File "/oname=$PLUGINSDIR\VRCQ-Installer.exe" "${WINDOW}"
     ClearErrors
-    ExecWait '"$PLUGINSDIR\VRCQ-Installer.exe" "--setup=$EXEPATH"'
+    ExecWait '"$PLUGINSDIR\VRCQ-Installer.exe"'
+!else
+    ; Old links open the full package directly. Reuse the window already
+    ; packed for removal, in picker mode, without storing it a second time.
+    ClearErrors
+    WriteUninstaller "$PLUGINSDIR\Picker.exe"
+    ${IfNot} ${Errors}
+      ; A user closing the picker can return a nonzero status. Only report
+      ; a launch error here, as the window handles its own errors.
+      ExecWait '"$PLUGINSDIR\Picker.exe" /PICKVERSION _?=$PLUGINSDIR' $0
+    ${EndIf}
+!endif
     ${If} ${Errors}
       MessageBox MB_OK|MB_ICONSTOP "Could not open VRCQ Setup."
     ${EndIf}
     Quit
   ${EndIf}
+!ifdef ONLINE
+  ; Only VRCQ-Setup.exe can install silently.
+  Abort
+FunctionEnd
+
+Section
+SectionEnd
+!else
   SetShellVarContext current
   SetRegView 64
   ; Update in place. Startup entries and MCP clients refer to this folder.
@@ -138,20 +158,24 @@ FunctionEnd
 
 Function un.onInit
   ${IfNot} ${Silent}
-    ; Settings in VRCQ asks before it starts the uninstaller.
     ${GetParameters} $0
+    StrCpy $1 ""
     ClearErrors
-    ${GetOptions} $0 "/CONFIRMED" $1
+    ${GetOptions} $0 "/PICKVERSION" $2
     ${If} ${Errors}
-      StrCpy $1 ""
-    ${Else}
-      StrCpy $1 "--confirmed"
+      StrCpy $1 '"--uninstall=$INSTDIR"'
+      ; Settings in VRCQ asks before it starts the uninstaller.
+      ClearErrors
+      ${GetOptions} $0 "/CONFIRMED" $2
+      ${IfNot} ${Errors}
+        StrCpy $1 '$1 --confirmed'
+      ${EndIf}
     ${EndIf}
     InitPluginsDir
     File "/oname=$PLUGINSDIR\VRCQ-Installer.exe" "${WINDOW}"
     SetOutPath $TEMP
     ClearErrors
-    ExecWait '"$PLUGINSDIR\VRCQ-Installer.exe" "--uninstall=$INSTDIR" $1'
+    ExecWait '"$PLUGINSDIR\VRCQ-Installer.exe" $1'
     ${If} ${Errors}
       MessageBox MB_OK|MB_ICONSTOP "Could not open VRCQ Setup."
     ${EndIf}
@@ -197,3 +221,4 @@ Section "Uninstall"
   RMDir "$INSTDIR\Manifests"
   RMDir "$INSTDIR"
 SectionEnd
+!endif

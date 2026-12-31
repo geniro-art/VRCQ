@@ -145,6 +145,36 @@ impl Engine {
         }).collect()
     }
 
+    pub(super) fn object_state(&self) -> Vec<Value> {
+        let Some(tree) = self.viewer.tree.as_ref().filter(|_| self.has_menu()) else {
+            return Vec::new();
+        };
+        tree.objects
+            .iter()
+            .map(|object| {
+                let key = object.item.parameter.as_deref().unwrap_or_default();
+                json!({"label":object.item.label, "depth":object.depth, "global":key.starts_with("VRCQ_OB_G_"),
+                    "enabled":self.menu_enabled(&object.item), "on":self.params.get(key) == Some(&json!(true))})
+            })
+            .collect()
+    }
+
+    // Like ShapeKeys, objects never activate or release a submenu parameter.
+    pub(super) fn object(&mut self, v: &Value, index: usize, on: bool) -> Res<()> {
+        if !self.has_menu() || self.paused || v["generation"].as_u64() != Some(self.generation) {
+            return Err("Object unavailable or changed".into());
+        }
+        let key = self
+            .viewer
+            .tree
+            .as_ref()
+            .and_then(|tree| tree.objects.get(index))
+            .filter(|object| self.menu_enabled(&object.item))
+            .and_then(|object| object.item.parameter.clone())
+            .ok_or("Object unavailable")?;
+        self.menu_send(&key, Arg::Bool(on))
+    }
+
     // ShapeKeys never activate or release an Expression submenu parameter.
     pub(super) fn shape_key(&mut self, v: &Value, index: usize) -> Res<()> {
         if !self.has_menu() || self.paused || v["generation"].as_u64() != Some(self.generation) {

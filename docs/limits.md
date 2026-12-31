@@ -33,6 +33,19 @@ VRCQ has limits that keep mistakes and damaged data from breaking it.
 | Integer pulse | About 0.1 seconds |
 | Photo timer | 0–10 seconds |
 
+## Animations
+
+See [Animations and motion files](motion.md) for compatible formats.
+
+| Item | Limit |
+| --- | --- |
+| One file | 32 MiB |
+| Duration | 0.1–60 seconds |
+| Keyframes | 500 per animation |
+| Custom list | 100 most recently modified motion files |
+| Animation shortcuts | 64 per profile, 1–3 presses |
+| Playback by shortcut | 1–99 times or until pressed again. Built-in emotes always use the latter. |
+
 ## Shot plans
 
 | Item | Limit |
@@ -66,5 +79,9 @@ VRCQ has limits that keep mistakes and damaged data from breaking it.
 | Avatars and favorites are kept for | 30 minutes |
 | Friends, notifications and recent worlds are kept for | 10 minutes |
 | Between manual refreshes | 10 seconds, or 60 for friends |
-| Hot reload checks | Every 60 seconds, or 10 minutes when notifications work |
-| Status message | 32 characters |
+| Routine hot reload checks | Every 60 seconds, or 10 minutes when notifications work |
+| After an avatar notification | Check after 2 seconds, then again after gaps of 5, 15 and 40 seconds if needed |
+| Automatic reload requests | Retry once after 30 seconds without a matching OSC reply |
+| Status message and pronouns | 32 characters each |
+| Bio | 512 characters |
+| Saved statuses | 24 per launch profile |

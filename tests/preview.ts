@@ -25,7 +25,7 @@ async function main(){
    })
    await page.goto(url+'#parameters')
    await page.locator('#params .entry').first().waitFor()
-   assert.deepEqual(await page.locator('nav [data-action^="go:"]').allTextContents(),['アバター','コミュニケーション','VR','ポーズ','着替え','Expression','ShapeKey','専用ギミック','パラメータ','カメラ','ユーザー','フレンド','ワールド','設定','一般','外観','詳細設定','接続'])
+   assert.deepEqual(await page.locator('nav [data-action^="go:"]').allTextContents(),['アバター','Expression','ポーズ','ShapeKey','Object','専用ギミック','着替え','VR','パラメータ','コミュニケーション','カメラ','ユーザー','フレンド','ワールド','設定','一般','外観','詳細設定','接続'])
    assert.equal(await page.locator('header .nav-pages [aria-current]').textContent(),'パラメータ')
    for(const width of [568,638,759,760,1008]){
      await page.setViewportSize({width,height:512})
@@ -33,7 +33,7 @@ async function main(){
    }
    await page.setViewportSize({width:1240,height:720})
    assert.ok(await page.locator('#titlebar').isHidden())
-   assert.equal(await page.locator('#params .entry').count(),19)
+   assert.equal(await page.locator('#params .entry').count(),22)
    await page.locator('[data-action="go:deck"]').click()
    assert.deepEqual(await page.locator('.profile h2').allTextContents(),['Basic','Sample'])
    assert.equal(await page.locator('.profile :is(svg,img):not(kbd svg,.camera-pause svg)').count(),0)
@@ -186,8 +186,7 @@ async function main(){
    await axis.locator('.reset:disabled').waitFor()
    assert.equal(await menu.locator('.shape-row').count(),0)
    assert.doesNotMatch(await menu.innerText(),/Runtime ShapeKey/)
-   const sideKeys=page.locator('nav [data-beside="shapeKeys"]')
-   await sideKeys.check()
+   await page.locator('[data-action="go:shapeKeys"]').click()
    const shapes=page.locator('#shapeKeys')
    const hair=shapes.getByRole('slider',{name:'前髪の長さ'})
    await hair.waitFor()
@@ -206,6 +205,14 @@ async function main(){
    await page.waitForFunction(()=>snapshot.params.VRCQ_SK_G_fedcba9876543210===1)
    await shapes.locator('summary',{hasText:'Body'}).click()
    assert.ok(await ears.isHidden())
+   // A key with a slider for each side says which one others see.
+   assert.equal(await page.evaluate(()=>{
+     const key=(label:string,global:boolean)=>({label,global,enabled:true,initial:0,value:0}),before=state.shapeKeys
+     state.shapeKeys=[{mesh:'Hair',keys:[key('A',false)]},{mesh:'Hair',keys:[key('A',true),key('B',true)]},{mesh:'Body',keys:[key('A',true)]}]
+     const html=shapeKeyView()
+     state.shapeKeys=before
+     return html.match(/他の人向け/g)?.length
+   }),1)
    const search=shapes.getByRole('searchbox')
    await search.fill('耳')
    assert.ok(await ears.isVisible()&&await hair.isHidden())
@@ -216,9 +223,11 @@ async function main(){
    await search.fill('')
    assert.ok(await hair.isVisible()&&await ears.isHidden())
    assert.equal(await page.evaluate(()=>snapshot.expressionMenu?.revision),revision)
-   assert.ok(await row('笑顔').isVisible())
-   await sideKeys.uncheck()
+   await page.locator('[data-action="go:expressions"]').click()
    await shapes.waitFor({state:'detached'})
+   // The menu folds when its page closes.
+   await tool(rootName,'all').click()
+   await row('笑顔').waitFor()
    await menu.locator('#heightBar').fill('1.73')
    await page.waitForFunction(()=>snapshot.eyeHeight.metres===Math.fround(1.73))
    await page.evaluate(()=>{
@@ -334,6 +343,28 @@ async function main(){
    if(process.env.VRCQ_SCREENSHOTS==='1'){
      await page.screenshot({path:'build/work/screenshots/app/ShapeKeys.png'})
    }
+   await click('go:objects')
+   const objects=page.locator('#objects'),costume=objects.getByRole('switch',{name:'Costume'}).first(),hat=objects.getByRole('switch',{name:'Hat'})
+   await costume.waitFor()
+   assert.deepEqual(await objects.getByRole('switch').evaluateAll(all=>all.map(el=>el.getAttribute('aria-checked'))),['true','false','true'])
+   assert.equal(await objects.locator('section').count(),2)
+   assert.equal(await objects.locator('.tree-item .tree-item').count(),1)
+   // The Costume has a switch for each side.
+   assert.deepEqual(await objects.locator('small').allTextContents(),['自分だけに見える','全員に見える','他の人向け'])
+   await hat.click()
+   await page.waitForFunction(()=>snapshot.params.VRCQ_OB_L_1123456789abcdef===true)
+   await costume.click()
+   await page.waitForFunction(()=>snapshot.params.VRCQ_OB_L_0123456789abcdef===false)
+   await page.waitForFunction(()=>document.querySelector('#objects [role=switch]')!.getAttribute('aria-checked')==='false')
+   assert.equal(await hat.getAttribute('aria-checked'),'true')
+   const find=objects.getByRole('searchbox')
+   await find.fill('hat')
+   assert.ok(await hat.isVisible()&&await costume.isVisible()&&await objects.locator('section').nth(1).isHidden())
+   await find.fill('nothing like this')
+   assert.ok(await hat.isHidden()&&await objects.locator('p').isVisible())
+   await find.fill('')
+   assert.equal(await objects.getByRole('switch').count(),3)
+   if(process.env.VRCQ_SCREENSHOTS==='1')await page.screenshot({path:'build/work/screenshots/app/Objects.png'})
    // The pose page has the same reset beside its height slider.
    await click('go:pose')
    await page.locator('.pose-size').waitFor()

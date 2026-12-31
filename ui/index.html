@@ -32,6 +32,7 @@
 </header>
 <div id="view">
 <div id="titlebar" hidden>
+  <h1 id="pageTitle"></h1>
   <button type="button" data-action="window:pin" aria-pressed="false">
     <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
       <path d="M7 3h10l-1 2v5l3 4v1H5v-1l3-4V5Z"/><path d="M12 15v7"/>
@@ -56,7 +57,11 @@
 </div>
 </div>
 </div>
-<div id="top-edge"><div data-resize="nw"></div><div data-resize="n"></div><div data-resize="ne"></div></div>
+<div id="window-edges" aria-hidden="true">
+  <div data-resize="nw"></div><div data-resize="n"></div><div data-resize="ne"></div>
+  <div data-resize="w"></div><div data-resize="e"></div>
+  <div data-resize="sw"></div><div data-resize="s"></div><div data-resize="se"></div>
+</div>
 <div id="linkMenu" popover></div>
 <div id="linkPanel" popover></div>
 <input type="file" id="file" accept=".json,.vrcq" hidden>

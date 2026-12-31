@@ -95,6 +95,72 @@ impl Q {
         Self::axis(V::Y, y) * Self::axis(V::X, x) * Self::axis(V::Z, z)
     }
 
+    /// The angles of three turns about perpendicular axes, the last one first.
+    /// The middle one stays within a quarter turn.
+    pub fn split(self, [a, b, c]: [V; 3]) -> [f32; 3] {
+        let hand = a.cross(b).dot(c);
+        let v = self * c;
+        let u = self.inverse() * a;
+        let flat = v.dot(b).hypot(v.dot(c));
+        let middle = (hand * v.dot(a)).atan2(flat);
+        let (first, last) = if flat > 1e-4 {
+            (
+                (-hand * v.dot(b)).atan2(v.dot(c)),
+                (-hand * u.dot(b)).atan2(u.dot(a)),
+            )
+        } else {
+            let w = self * b;
+            ((hand * w.dot(c)).atan2(w.dot(b)), 0.)
+        };
+        [first, middle, last].map(f32::to_degrees)
+    }
+
+    pub fn normalized(self) -> Self {
+        let Self(x, y, z, w) = self;
+        let length = (x * x + y * y + z * z + w * w).sqrt();
+        if length < 1e-6 {
+            return Self::ID;
+        }
+        Self(x / length, y / length, z / length, w / length)
+    }
+
+    /// The turn that takes X, Y and Z to three perpendicular directions.
+    pub fn from_axes(x: V, y: V, z: V) -> Self {
+        let first = Self::between(V::X, x);
+        let up = first * V::Y;
+        let angle = x.dot(up.cross(y)).atan2(up.dot(y));
+        debug_assert!(x.cross(y).dot(z) > 0.);
+        (Self::axis(x.normalized(), angle.to_degrees()) * first).normalized()
+    }
+
+    pub fn slerp(self, b: Self, t: f32) -> Self {
+        let dot = self.vector().dot(b.vector()) + self.3 * b.3;
+        let angle = dot.abs().min(1.).acos();
+        let (i, k) = if angle < 1e-3 {
+            (1. - t, t)
+        } else {
+            (
+                ((1. - t) * angle).sin() / angle.sin(),
+                (t * angle).sin() / angle.sin(),
+            )
+        };
+        let k = k.copysign(dot);
+        let v = self.vector() * i + b.vector() * k;
+        Self(v.0, v.1, v.2, self.3 * i + b.3 * k).normalized()
+    }
+
+    /// The shortest turn from one direction to another.
+    pub fn between(from: V, to: V) -> Self {
+        let (from, to) = (from.normalized(), to.normalized());
+        let v = from.cross(to);
+        let w = 1. + from.dot(to);
+        if w < 1e-6 {
+            let side = if from.0.abs() < 0.9 { V::X } else { V::Y };
+            return Self::axis(side.reject(from).normalized(), 180.);
+        }
+        Self(v.0, v.1, v.2, w).normalized()
+    }
+
     pub fn euler(self) -> V {
         let x = self * V::X;
         let y = self * V::Y;
@@ -134,6 +200,38 @@ impl Mul<V> for Q {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn split_reverses_three_turns_in_any_order() {
+        let (x, y, z) = (V::X, V::Y, V::Z);
+        for axes in [
+            [z, y, x],
+            [y, x, z],
+            [x, z, y],
+            [y, z, x],
+            [z, x, y],
+            [x, y, z],
+        ] {
+            let make = |[a, b, c]: [f32; 3]| {
+                Q::axis(axes[0], a) * Q::axis(axes[1], b) * Q::axis(axes[2], c)
+            };
+            for angles in [
+                [20., 35., -70.],
+                [-130., -80., 10.],
+                [40., 90., 15.],
+                [5., -90., 0.],
+            ] {
+                let q = make(angles);
+                let again = make(q.split(axes));
+                for axis in [x, y, z] {
+                    assert!(
+                        (q * axis - again * axis).length() < 1e-3,
+                        "{axes:?} {angles:?}"
+                    );
+                }
+            }
+        }
+    }
 
     #[test]
     fn unity_zxy_roundtrip_including_vertical() {

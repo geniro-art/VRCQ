@@ -1,11 +1,17 @@
 //! The editor, MCP and shot player use the same articulated body. Angles are
 //! in degrees. Positions in a frame are centimetres, tracking space is metres.
+mod anim;
+mod bvh;
 mod calibration;
 pub(crate) mod clip;
+mod fbx;
 mod ik;
 pub(crate) mod library;
 mod math;
+mod motion;
+mod names;
 pub(crate) mod output;
+mod vrma;
 
 use crate::model::Res;
 use serde::{Deserialize, Serialize};

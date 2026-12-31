@@ -1,7 +1,7 @@
 # Every document in this repository. docs/dooc.yaml is the guide that ships with VRCQ.
 system:
   default_lang: eng
-  languages: [eng, jpn, kor, zho, spa, por]
+  # Discover README translations in locales/. Only the guide requires English and Japanese.
   accent_color: "#BA5B00"
   licence: LICENSE
   files:
@@ -12,7 +12,11 @@ document:
   icon: docs/images/icon.svg
   children:
     - document:
-        title: Overview
+        title: vrcq.dev
+        url: website.md
+        icon: docs/icons/worlds.svg
+    - document:
+        title: Guide
         url: docs/index.dooc.yaml
         icon: docs/icons/use.svg
     - document:
@@ -59,6 +63,15 @@ document:
         title: Glossary
         url: docs/glossary.dooc.yaml
         icon: docs/icons/glossary.svg
+    - document:
+        title: Project notes
+        url: NOTES.md
+        icon: docs/icons/development.svg
+        children:
+          - document:
+              title: VRChat avatar tools on BOOTH
+              url: booth-avatar-tools.md
+              icon: docs/icons/avatar.svg
     - document:
         title: AGENTS.md
         url: AGENTS.md

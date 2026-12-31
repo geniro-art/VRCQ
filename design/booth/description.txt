@@ -19,7 +19,7 @@ VRCQ はVRChat に便利機能を追加するソフトです。
 Mac、Linux、Quest 単体では動きません。
 
 ■ はじめかた
-1. VRCQ-Setup.exe を実行します
+1. インターネットに接続し、VRCQ-Installer.exe を実行してインストールします
 2. VRChat のアクションメニューで「オプション → OSC → Enabled」をオンにします
 3. VRCQ の左下にある鎖がつながれば準備完了です
 

@@ -6,13 +6,9 @@
 const linked=()=>state.config.osc&&state.connected
 const isSettings=(page:string)=>['general','appearance','advanced'].includes(page)
 
-// Ticked pages stay open to the right of the current one.
-const sidePages=()=>state?state.config.sidebar.beside.filter(page=>page!==tab):[]
-const shownPages=()=>[tab,...sidePages()]
-const isShown=(page:string)=>shownPages().includes(page)
+const isShown=(page:string)=>page===tab
 
-function paint(){shownPages().forEach(paintPage)}
-function paintPage(tab:string){
+function paint(){
  if(tab==='appearance')return paintAppearance()
  if(tab==='general'||tab==='advanced')paintSettings()
  if(tab==='general')return paintGeneral()
@@ -29,6 +25,7 @@ function paintPage(tab:string){
  if(isCamera(tab))return paintCamera()
  if(tab==='expressions')return paintExpressions()
  if(tab==='shapeKeys')return paintShapeKeys()
+ if(tab==='objects')return paintObjects()
  if(tab==='deck')return paintControls()
  if(tab==='avatar'){
    paintMicrophone()
@@ -42,12 +39,12 @@ function paintPage(tab:string){
 }
 
 const pageNames=():Record<string,string>=>({
- avatars:t('アバター','Avatar'),deck:t('専用ギミック','Gimmicks'),avatar:t('コミュニケーション','Communication'),vr:'VR',pose:t('ポーズ','Pose'),wardrobe:t('着替え','Wardrobe'),expressions:'Expression',shapeKeys:'ShapeKey',camera:t('カメラ','Camera'),
+ avatars:t('アバター','Avatar'),deck:t('専用ギミック','Gimmicks'),avatar:t('コミュニケーション','Communication'),vr:'VR',pose:t('ポーズ','Pose'),wardrobe:t('着替え','Wardrobe'),expressions:'Expression',shapeKeys:'ShapeKey',objects:'Object',camera:t('カメラ','Camera'),
  parameters:t('パラメータ','Parameters'),user:t('ユーザー','User'),friends:t('フレンド','Friends'),worlds:t('ワールド','Worlds'),settings:t('設定','Settings')
 })
 
 const views:Record<string,()=>string>={
- deck,vr:vrView,friends:friendsView,user:userView,worlds:worldsView,wardrobe:wardrobeView,parameters:parametersView,expressions:expressionView,shapeKeys:shapeKeyView
+ deck,vr:vrView,friends:friendsView,user:userView,worlds:worldsView,wardrobe:wardrobeView,parameters:parametersView,expressions:expressionView,shapeKeys:shapeKeyView,objects:objectView
 }
 function view(tab:string){
  const page=isSettings(tab)?'settings':tab
@@ -68,10 +65,11 @@ function pageLayout(page:string):unknown[]{
  if(isCloud(page))return [c.osc]
  if(page==='expressions')return [c.osc,c.port,s.avatar]
  if(page==='shapeKeys')return [c.osc,c.port,s.generation,s.shapeKeys?.length]
+ if(page==='objects')return [c.osc,c.port,s.generation,s.objects?.length]
  if(page==='appearance')return [c.locale]
  if(page==='general')return [c.locale,c.osc,shotBusy(),s.installed,s.packaged]
  if(page==='advanced')return [c.osc,c.port,c.mcpPort,c.library,s.receive,s.remote]
- return [accountLinked(),{...c,sidebar:0},s.generation,s.unity,s.presets,s.avatar,s.receive,s.remote,isCamera(page)&&cameraSignature()]
+ return [accountLinked(),{...c,sidebar:0,pageWindows:0,windowPlaces:0},s.generation,s.unity,s.presets,s.avatar,s.receive,s.remote,isCamera(page)&&cameraSignature()]
 }
 /** Fills one page's place. The camera keeps its picture while its controls change. */
 function fillPage(root:HTMLElement,page:string){
@@ -81,54 +79,9 @@ function fillPage(root:HTMLElement,page:string){
  root.innerHTML=view(page)
 }
 const pageKey=(page:string)=>JSON.stringify([page,lang,pageLayout(page),isCloud(page)&&accountLinked(),state.connected,state.paused,state.hasExpressions])
-/** Rebuilds only the side pages that changed, so scrolling and typing in the others survive. */
-function renderSides(){
- const root=$('#pages'),pages=sidePages()
- const panes=new Map([...root.querySelectorAll<HTMLElement>(':scope>.side:not([data-leaving])')].map(el=>[el.dataset.page!,el]))
- for(const [page,el] of panes)if(!pages.includes(page)){
-   if(pressed&&el.contains(pressed.b))endPress()
-   if(el.querySelector('#poseEditor'))PoseEditor.closeScene()
-   // Nothing in a closing column may answer to its ids any more.
-   columnEdges.get(el)?.remove()
-   el.replaceChildren()
-   el.setAttribute('data-leaving','')
-   Promise.allSettled(el.getAnimations().map(a=>a.finished)).then(()=>el.remove())
- }
- let place:Element=root.firstElementChild!
- for(const page of pages){
-   let el=panes.get(page)
-   if(!el){
-     el=document.createElement('main')
-     el.className='side'
-     el.dataset.page=page
-     el.setAttribute('role','region')
-     el.innerHTML='<div class="side-title"></div><div class="content"></div>'
-     columnEdges.set(el,columnEdge(el))
-   }
-   // Moving a column would reset its scrolling, so leave it if it follows already.
-   let next=place.nextElementSibling
-   while(next?.hasAttribute('data-leaving'))next=next.nextElementSibling
-   const edge=columnEdges.get(el)!
-   if(next!==edge)place.after(edge,el)
-   place=el
-   const key=pageKey(page)
-   const editing=!['expressions','shapeKeys','camera'].includes(page)&&el.querySelector(':is(input:not([data-slider],[type=range],[type=checkbox]),select,textarea):focus')
-   if(el.dataset.key===key||(el.dataset.key&&(pressed||dialog().open||editing)))continue
-   el.dataset.key=key
-   const name=pageTitle(page)
-   el.setAttribute('aria-label',name)
-   edge.setAttribute('aria-label',t('{0} の幅','Width of {0}',name))
-   el.firstElementChild!.innerHTML=`<h2>${name}</h2>`
-   if(['avatar','vr','pose'].includes(page))releaseCompass()
-   fillPage(el.lastElementChild as HTMLElement,page)
-   // The page in the middle owns the id.
-   el.querySelectorAll('#welcome').forEach(mark=>{mark.removeAttribute('id');mark.classList.add('welcome')})
- }
- paintFolds()
- sizeColumns()
-}
-let lastPages=''
+let lastPage=''
 function render(force=false){
+ leaveWindowedPage()
  const s=state, c=s.config
  lang=c.locale||systemLocale()
  applyAppearance()
@@ -144,12 +97,12 @@ function render(force=false){
  const alert=$('#alert'), message=errs.join(' ')
  alert.hidden=!message
  if(alert.textContent!==message)alert.textContent=message
- const key=pageKey(tab),pages=shownPages().join()
- if(pages!==lastPages){
-   if(lastPages.split(',').includes('expressions')&&!isShown('expressions'))rpc('closeExpressions').catch(fail)
+ const key=pageKey(tab)
+ if(tab!==lastPage){
+   if(lastPage==='expressions')rpc('closeExpressions').catch(fail)
    // The new page may need lists or camera values that were not requested yet.
-   if(lastPages)poll()
-   lastPages=pages
+   if(lastPage)poll()
+   lastPage=tab
  }
  if(textBox())chatDraft={text:textBox().value,sound:input('sound').checked}
  else if(!isShown('avatar'))chatDraft={text:'',sound:false}
@@ -157,23 +110,17 @@ function render(force=false){
  if(force||key!==signature){
    // A focused form field must never hide a recording started from MCP.
    // Without a connection there is nothing left to edit outside Settings.
-   const editing=(linked()||isSettings(tab)||isCloud(tab))&&!['expressions','shapeKeys'].includes(tab)&&!isCamera(tab)&&$('#content :is(input:not([data-slider]),select,textarea):focus-within')
-   if(!force&&(pressed||dialog().open||editing)){renderSides();return}
+   const editing=(linked()||isSettings(tab)||isCloud(tab))&&!['expressions','shapeKeys','objects'].includes(tab)&&!isCamera(tab)&&$('#content :is(input:not([data-slider]),select,textarea):focus-within')
+   if(!force&&(pressed||dialog().open||editing))return
    releaseCompass()
    stopTyping()
    signature=key
    document.documentElement.lang=lang
-   // A page never exists twice: one moving here first leaves the side.
-   const pane=$(`#pages>.side[data-page="${tab}"]:not([data-leaving])`)
-   if(pane){
-     columnEdges.get(pane)?.remove()
-     pane.remove()
-   }
-   if(!$('#poseEditor'))PoseEditor.closeScene()
    fillPage($('#content'),tab)
  }
  const draft=textBox()
- renderSides()
+ paintFolds()
+ sizeWindow()
  if(textBox()&&(force||textBox()!==draft||!textBox().value)){textBox().value=chatDraft.text;input('sound').checked=chatDraft.sound}
  document.querySelectorAll<HTMLElement>(':is(#welcome,.welcome)').forEach(paintLinks)
  if(s.paused){
@@ -183,7 +130,7 @@ function render(force=false){
  paint()
  document.querySelectorAll<HTMLInputElement>('input[type=range]').forEach(paintRange)
 }
-const stateParts=()=>({monitor:isShown('advanced'),camera:shownPages().some(needsCameraState),expressions:isShown('expressions'),shapeKeys:isShown('shapeKeys')})
+const stateParts=()=>({monitor:isShown('advanced'),camera:needsCameraState(tab),expressions:isShown('expressions'),shapeKeys:isShown('shapeKeys'),objects:isShown('objects')})
 async function poll(){
  if(busy){refreshQueued=true;return}
  busy=true
@@ -210,31 +157,36 @@ function go(name:string){
  const page=name==='settings'?'general':name==='avatars'?AVATAR_PAGES[0]!:name
  $('#toast').hidden=true
  endPress()
- if(sidePages().includes(page)){
-   const column=$(`#pages>.side[data-page="${page}"]`)
-   column?.scrollTo({top:0,behavior:'smooth'})
-   // More columns than the screen can hold scroll sideways.
-   column?.scrollIntoView({block:'nearest',inline:'nearest',behavior:'smooth'})
+ // Another page belongs to the main window, and one with its own window opens there.
+ if(ownPage){
+   if(page!==ownPage)rpc('window',{action:'go:'+page}).catch(fail)
+   return
+ }
+ // Asked for by such a window. Here it is a panel.
+ if(page==='vrchat'){
+   placeLinkPanel()
+   $('#linkPanel').showPopover()
+   return
+ }
+ if(state.config.pageWindows.includes(page)){
+   rpc('window',{action:'show:'+page}).catch(fail)
    return
  }
  tab=page
  frozen=false
  render(true)
- if(needsCameraState(tab)||['expressions','shapeKeys'].includes(tab)||isCloud(tab))poll()
+ if(needsCameraState(tab)||['expressions','shapeKeys','objects'].includes(tab)||isCloud(tab))poll()
  $('main').scrollTop=0
-}
-/** Keeps a page open beside the others, or closes it again. */
-async function toggleBeside(page:string){
- const {sidebar}=state.config,on=!sidebar.beside.includes(page)
- const saved=saveSidebar({...sidebar,beside:on?[...sidebar.beside,page]:sidebar.beside.filter(name=>name!==page)})
- await saved
 }
 async function act(b:HTMLButtonElement){
  const [a,i,mode]=b.dataset.action!.split(':'),index=Number(i)
  const c=state.config
  switch(a){
- case 'window':return send(a,{action:i})
- case 'go':if(i==='vrchat')placeLinkPanel();else go(i);return
+ case 'window':
+   if(i==='close'&&ownPage==='pose')await PoseEditor.handOver()
+   return send(a,{action:i})
+ case 'popOut':return togglePageWindow(i!)
+ case 'go':if(i==='vrchat'&&!ownPage)placeLinkPanel();else go(i);return
  case 'pose':return PoseEditor.action(i,mode)
  case 'sidebar':return toggleSidebar()
  case 'branch':case 'fold':return toggleBranch(i)
@@ -300,6 +252,7 @@ async function act(b:HTMLButtonElement){
    return optimistic('params',key,value,'toggle',{index,generation:state.generation,value})
  }
  case 'expression':return menuAction(b)
+ case 'object':return switchObject(b)
  case 'shapeReset':return b.dataset.node?menuAction(b,'reset'):resetShapeKey(b)
  case 'menuExpand':return menuExpand(b,i)
  case 'controlReset':return resetControl(index)
@@ -338,7 +291,6 @@ document.addEventListener('click',e=>{
 document.addEventListener('change',e=>{
  const b=e.target
  if(!(b instanceof HTMLInputElement||b instanceof HTMLSelectElement))return
- if(b.dataset.beside){toggleBeside(b.dataset.beside).catch(fail);return}
  if(b instanceof HTMLInputElement&&b.id==='rememberCloud'){rememberCloud=b.checked;return}
  if(b instanceof HTMLInputElement&&(b.id==='accentPicker'||b.id==='accentHex')){
    commitAccent(b)?.catch(fail)
@@ -363,6 +315,7 @@ document.addEventListener('input',e=>{
  if(b instanceof HTMLTextAreaElement&&b.id==='text')return chatInput(b)
  if(!(b instanceof HTMLInputElement))return
  if(b.type==='range')paintRange(b)
+ if(b.id==='objectSearch')return filterObjects(b)
  if(b.id==='shapeSearch')return filterShapeKeys(b)
  if(b.dataset.shapeIndex)return moveShapeKey(b)
  if(b.hasAttribute('data-shape-filter'))return filterShapes(b)

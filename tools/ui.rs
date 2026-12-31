@@ -25,6 +25,7 @@ pub const SCRIPTS: &[&str] = &[
     "pose",
     "expressions",
     "shapes",
+    "objects",
     "flight",
     "viewpoint",
     "camera",
@@ -43,6 +44,7 @@ pub const SCRIPTS: &[&str] = &[
     "worlds",
     "settings",
     "sidebar",
+    "windows",
     "app",
 ];
 

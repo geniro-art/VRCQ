@@ -189,12 +189,19 @@ try {
   assert.deepEqual(await last(),{action:'open'})
   assert.deepEqual(errors, [])
 
-  // The bundled version stays available without a connection.
+  // A fresh launch requires a published version. Retry without restarting setup.
   const offline = await open('ja-JP')
-  await offline.evaluate(data => window.catalog(data), {...fresh,versions:['0.0.5'],movable:['0.0.5'],online:false})
+  await offline.evaluate(data => window.catalog(data), {...fresh,versions:[],movable:[],online:false})
+  assert.ok(await offline.locator('#install').isDisabled())
+  assert.match(await offline.locator('#status').innerText(), /接続を確認/)
+  assert.ok(await offline.locator('#status').evaluate(el => el.classList.contains('warn')))
+  await offline.locator('#versions').click()
+  assert.equal(await offline.locator('#versions').getAttribute('aria-busy'),'true')
+  await offline.evaluate(data => window.catalog(data), next)
+  await offline.keyboard.press('Escape')
+  assert.equal(await offline.locator('#versions').inputValue(),'0.0.4')
   assert.ok(await offline.locator('#install').isEnabled())
-  assert.match(await offline.locator('#status').innerText(), /オフライン/)
-  assert.ok(!await offline.locator('#status').evaluate(el => el.classList.contains('warn')))
+  assert.equal(await offline.locator('#status').innerText(),'')
   await offline.close()
 
   const existing = await open('ja-JP')

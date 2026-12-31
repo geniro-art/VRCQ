@@ -17,11 +17,15 @@ document:
         url: keys.md
         icon: icons/keys.svg
     - document:
-        title: Avatar
+        title: Pose, VR and chat
         url: avatar.md
         icon: icons/avatar.svg
     - document:
-        title: Expression Menu
+        title: Animations and motion files
+        url: motion.md
+        icon: icons/motion.svg
+    - document:
+        title: Expression, ShapeKey and Object
         url: expressions.md
         icon: icons/expressions.svg
     - document:

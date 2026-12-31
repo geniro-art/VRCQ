@@ -18,6 +18,8 @@ OSC and MCP stay inside this PC (`127.0.0.1`). Other devices at home or on the i
 | Data | When |
 | --- | --- |
 | Your settings and registered controls | Always |
+| Saved status messages | When you add a status preset |
+| [Motion files](motion.md) in `Exports` | When you save or import an animation |
 | A VRChat session | If you link with **Remember on this PC** on |
 | The MCP token | Once you turn on MCP |
 
@@ -32,7 +34,7 @@ VRCQ does not store:
 
 ## Reading keys
 
-VRCQ looks at your assigned keys only after you turn on [Mouse & key bindings](keys.md), and only while VRChat is in front. It does not look while you use other apps.
+When [Mouse & key bindings](keys.md) is on, VRCQ checks the assigned keys for gimmicks and animations only when VRChat is in front. The default is off in 0.0.18 and on in the development build. You can turn it off under **Settings → General**.
 
 ## What a product's file cannot do
 

@@ -21,6 +21,9 @@ pub(crate) const POSE_PREFIX: &str = "VRCQ_C1_";
 pub(crate) const MAX_POSE_PARTS: usize = 32;
 pub(crate) const MAX_MANIFEST_PARTS: usize = 8192;
 pub const MAX_FILE: u64 = 512 * 1024;
+/// The largest motion file, and a message from the window that carries one as Base64.
+pub const MAX_MOTION: u64 = 32 * 1024 * 1024;
+pub const MAX_MESSAGE: usize = 44 * 1024 * 1024;
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
@@ -97,9 +100,10 @@ pub struct Sidebar {
     pub width: u16,
     /// Branches and panels the user closed. They stay as left when pages change.
     pub folded: Vec<String>,
-    /// Pages shown beside the open one, in the order they were ticked.
-    pub beside: Vec<String>,
-    /// Column widths the user dragged. The others share the space evenly.
+    // Older settings kept pages open in columns.
+    #[serde(rename = "beside", skip_serializing)]
+    _legacy_beside: serde::de::IgnoredAny,
+    /// Column widths the user dragged. Older settings also name whole pages.
     pub widths: BTreeMap<String, u16>,
 }
 impl Sidebar {
@@ -124,15 +128,16 @@ impl Sidebar {
     /// Columns inside the pose page. Keep in sync with `PANES` in ui/pose.ts.
     const PANES: [&str; 2] = ["poseList", "poseInspector"];
     /// Keep in sync with `navItems` in ui/sidebar.ts.
-    const PAGES: [&str; 15] = [
-        "avatar",
-        "vr",
-        "pose",
-        "wardrobe",
+    const PAGES: [&str; 16] = [
         "expressions",
+        "pose",
         "shapeKeys",
+        "objects",
         "deck",
+        "wardrobe",
+        "vr",
         "parameters",
+        "avatar",
         "camera",
         "user",
         "friends",
@@ -148,9 +153,29 @@ impl Default for Sidebar {
             collapsed: false,
             width: 168,
             folded: vec![],
-            beside: vec![],
+            _legacy_beside: serde::de::IgnoredAny,
             widths: BTreeMap::new(),
         }
+    }
+}
+
+/// Where a page's own window was, in physical pixels, and its size in logical ones.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WindowPlace {
+    pub x: i32,
+    pub y: i32,
+    pub width: u16,
+    pub height: u16,
+    /// The user chose the size, so it no longer follows the content.
+    pub sized: bool,
+}
+impl WindowPlace {
+    fn valid(&self) -> bool {
+        [self.x, self.y].iter().all(|n| n.abs() <= 100_000)
+            && [self.width, self.height]
+                .iter()
+                .all(|n| (100..=8000).contains(n))
     }
 }
 
@@ -234,6 +259,11 @@ pub struct Config {
     #[serde(rename = "poseKeys")]
     pub pose_keys: Vec<PoseKey>,
     pub sidebar: Sidebar,
+    /// Pages open in small windows of their own.
+    #[serde(rename = "pageWindows")]
+    pub page_windows: Vec<String>,
+    #[serde(rename = "windowPlaces")]
+    pub window_places: BTreeMap<String, WindowPlace>,
     // Older settings chose pages to show beside the open one.
     #[serde(rename = "panels", skip_serializing)]
     _legacy_panels: serde::de::IgnoredAny,
@@ -287,13 +317,15 @@ impl Default for Config {
             _legacy_pose_split: serde::de::IgnoredAny,
             pose_keys: vec![],
             sidebar: Sidebar::default(),
+            page_windows: vec![],
+            window_places: BTreeMap::new(),
             _legacy_panels: serde::de::IgnoredAny,
             status_presets: vec![],
             hot_reload: false,
             mcp: false,
             mcp_port: 9231,
             _legacy_mdns: false,
-            input: false,
+            input: true,
             focus_key: "Ctrl+Shift+Q".into(),
             presets: true,
             _legacy_unity: false,
@@ -364,7 +396,6 @@ impl Config {
             s.active_profile = first;
         }
         // The connection was a page before it became a panel.
-        s.sidebar.beside.retain(|page| page != "vrchat");
         s.sidebar.widths.remove("vrchat");
         s.check()?;
         Ok(s)
@@ -404,13 +435,15 @@ impl Config {
         if ![travel, aim, lift].iter().all(|v| (10..=200).contains(v)) {
             return Err("Use a camera sensitivity of 10–200%".into());
         }
-        let mut beside = HashSet::new();
+        let known = |page: &String| Sidebar::PAGES.contains(&page.as_str());
+        let mut open = HashSet::new();
+        if !(self.page_windows.iter()).all(|page| known(page) && open.insert(page))
+            || !self.window_places.keys().all(known)
+            || !self.window_places.values().all(WindowPlace::valid)
+        {
+            return Err("Invalid page window".into());
+        }
         if !(140..=320).contains(&self.sidebar.width)
-            || self
-                .sidebar
-                .beside
-                .iter()
-                .any(|page| !Sidebar::PAGES.contains(&page.as_str()) || !beside.insert(page))
             || self.sidebar.widths.iter().any(|(page, width)| {
                 !(Sidebar::PAGES.iter().chain(&Sidebar::PANES)).any(|name| name == page)
                     || !(40..=8000).contains(width)
@@ -645,11 +678,16 @@ fn read<T: serde::de::DeserializeOwned>(path: &Path, limit: u64) -> Res<T> {
         .map_err(|e| e.to_string())
 }
 pub fn write_json(root: &Path, name: &str, v: &impl Serialize, limit: u64) -> Res<()> {
-    use std::fs;
     let bytes = serde_json::to_vec_pretty(v).map_err(|e| e.to_string())?;
     if bytes.len() as u64 > limit {
         return Err("File too large".into());
     }
+    write_file(root, name, &bytes)
+}
+
+/// Replaces a file only once all of it is written.
+pub fn write_file(root: &Path, name: &str, bytes: &[u8]) -> Res<()> {
+    use std::fs;
     fs::create_dir_all(root).map_err(|e| e.to_string())?;
     let tmp = root.join(format!("{name}.tmp"));
     fs::write(&tmp, bytes)

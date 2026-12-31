@@ -16,7 +16,8 @@ function vrchatLink(){
    noWindows:t('Windows 版の準備待ち','Waiting for Windows build'),
    codeExpired:t('QR コードの期限切れ','QR code expired'),
    noWindow:t('ログイン画面を開けません','Could not open the sign-in window'),
-   unconfirmed:t('アバターを再確認できません','Could not confirm avatar')
+   unconfirmed:t('アバターを再確認できません','Could not confirm avatar'),
+   noEcho:t('再読み込みを確認できません','Could not confirm reload')
  }
  const label=h.linked?(h.transient?t('今回のみ','This session only'):t('連携済み','Linked')):status[h.status]
  const detail=!config.hotReload?(h.transient?t('未保存','Not saved'):t('この PC に保存済み','Saved on this PC')):

@@ -23,6 +23,9 @@ impl Focus {
             SetActiveWindow(window);
         }
     }
+    fn own() -> bool {
+        false
+    }
     fn is_game(window: HWND) -> bool {
         GAME.get() == window
     }

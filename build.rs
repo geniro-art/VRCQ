@@ -3,7 +3,8 @@
 mod logo;
 #[path = "tools/ui.rs"]
 mod ui;
-use std::{env, fs, path::PathBuf, process::Command};
+use flate2::{Compression, write::GzEncoder};
+use std::{env, fs, io::Write, path::PathBuf, process::Command};
 
 fn build_ui(dir: &std::path::Path) {
     for path in [
@@ -44,7 +45,9 @@ fn build_ui(dir: &std::path::Path) {
     );
     let css = fs::read_to_string("ui/style.css").unwrap();
     let page = ui::page().unwrap().replace("/*STYLES*/", &css);
-    fs::write(dir.join("vrcq.html"), page).unwrap();
+    let mut compressed = GzEncoder::new(Vec::new(), Compression::best());
+    compressed.write_all(page.as_bytes()).unwrap();
+    fs::write(dir.join("vrcq.html.gz"), compressed.finish().unwrap()).unwrap();
 }
 
 fn main() {

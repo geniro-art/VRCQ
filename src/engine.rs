@@ -111,6 +111,8 @@ pub struct Engine {
     // Switched off in the panel for this session, by profile name.
     disabled: BTreeSet<String>,
     gates: BTreeSet<String>,
+    // The pose being made, while its page moves between two windows.
+    pose_draft: Value,
 }
 impl Engine {
     pub fn new(root: PathBuf, simulation: bool) -> Res<Self> {
@@ -124,6 +126,7 @@ impl Engine {
         };
         let mut engine = Engine {
             posing: pose::Posing::default(),
+            pose_draft: Value::Null,
             flight: None,
             viewpoint: viewpoint::Viewpoint::default(),
             viewer: menu::Viewer::default(),
@@ -210,6 +213,14 @@ impl Engine {
         self.config.appearance.clone()
     }
 
+    /// The pages open in windows of their own, and where each was last.
+    pub fn page_windows(&self) -> Vec<(String, Option<WindowPlace>)> {
+        let places = &self.config.window_places;
+        (self.config.page_windows.iter())
+            .map(|page| (page.clone(), places.get(page).copied()))
+            .collect()
+    }
+
     pub fn tick(&mut self) {
         if self.socket.is_none() {
             return;
@@ -294,7 +305,7 @@ impl Engine {
         }
         self.release(false);
         self.send("/avatar/change", vec![Arg::String(self.avatar.clone())])?;
-        self.avatar_since = Instant::now();
+        // Only a change reported by the game establishes a new wear time.
         self.refresh = true;
         Ok(())
     }

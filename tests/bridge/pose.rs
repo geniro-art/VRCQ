@@ -105,12 +105,21 @@ fn a_global_receiver_is_reported_and_gets_the_same_values() {
     let (mut params, mut access) = receiver();
     params.insert("VRCQ/Pose/Sync/Value0".into(), json!(0));
     params.insert("VRCQ/Pose/Sync/Index0".into(), json!(false));
+    // Built with Local legs that Global leaves out.
+    let (mut mine, mut only) = receiver();
+    mine.extend(params.clone());
+    mine.insert("VRCQ/Pose/Hidden/leftLeg".into(), json!(false));
+    only.writable = mine.keys().cloned().collect();
+    r.rt.engine
+        .discovered_tree(port, Some(AV.into()), mine, only);
+    assert_eq!(r.state()["pose"]["hidden"], json!(["leftLeg"]));
     access.writable = params.keys().cloned().collect();
     r.rt.engine
         .discovered_tree(port, Some(AV.into()), params, access);
     let state = r.state();
     assert_eq!(state["pose"]["shared"], true);
     assert_eq!(state["pose"]["joints"], false);
+    assert_eq!(state["pose"]["hidden"], json!([]));
     assert_eq!(state["pose"]["avatar"], true);
 }
 
@@ -130,7 +139,10 @@ fn a_receiver_for_some_parts_gets_only_those() {
         .discovered_tree(port, Some(AV.into()), params, access);
     let state = r.state();
     assert_eq!(state["pose"]["avatar"], true);
-    assert_eq!(state["pose"]["parts"], json!(["fingers"]));
+    assert_eq!(
+        state["pose"]["parts"],
+        json!(["leftFingers", "rightFingers"])
+    );
     assert_eq!(state["pose"]["joints"], true);
     r.ok(json!({"op":"poseStart","mode":"avatar","generation":state["generation"]}));
     for slot in 55..95 {
@@ -184,16 +196,28 @@ fn a_part_requires_every_channel_to_be_writable_and_typed() {
         let state = r.state();
         assert_eq!(
             state["pose"]["parts"],
-            json!(["body", "head", "legs", "toes", "fingers"]),
+            json!([
+                "body",
+                "head",
+                "leftLeg",
+                "leftToes",
+                "rightLeg",
+                "rightToes",
+                "rightArm",
+                "leftFingers",
+                "rightFingers"
+            ]),
             "{issue}"
         );
     }
     let (mut params, access) = receiver();
     params.retain(|name, _| !name.starts_with("VRCQ/Pose/1"));
     params.retain(|name, _| {
-        ["On", "Beat", "95", "9", "42", "30", "28", "60"]
-            .iter()
-            .all(|x| !name.ends_with(&format!("Pose/{x}")))
+        [
+            "On", "Beat", "95", "9", "42", "50", "22", "30", "28", "36", "60", "80",
+        ]
+        .iter()
+        .all(|x| !name.ends_with(&format!("Pose/{x}")))
     });
     r.rt.engine
         .discovered_tree(port, Some(AV.into()), params, access);
@@ -365,24 +389,57 @@ fn saved_clips_are_listed_and_opened_by_name_only() {
     let mut r = Rig::new();
     assert_eq!(r.ok(json!({"op":"poseClips"})), json!([]));
     let frame = r.ok(json!({"op":"posePreview"}))["frame"].clone();
-    let clip = json!({"version":1,"duration_ms":400,"frame":frame,"keys":[]});
+    let mut clip = json!({"version":1,"duration_ms":400,"frame":frame,"keys":[]});
     r.ok(json!({"op":"poseExport","clip":clip}));
     let files = r.ok(json!({"op":"poseClips"}));
     assert_eq!(files.as_array().unwrap().len(), 1);
-    assert_eq!(r.ok(json!({"op":"poseClip","name":files[0]})), clip);
+    // Fingers may share a pose between the curl and each joint in another way.
+    let saved = r.ok(json!({"op":"poseClip","name":files[0]}));
+    assert_eq!(saved["duration_ms"], 400);
+    for part in ["hips", "head", "leftArm", "rightElbow", "leftKnee"] {
+        for i in 0..3 {
+            let [a, b] = [&saved, &clip].map(|c| c["frame"][part][i].as_f64().unwrap());
+            assert!((a - b).abs() < 0.02, "{part}");
+        }
+    }
+    clip = saved;
     // A chosen name stays inside the folder and never replaces a file.
     for (name, file) in [
-        ("Hello", "Hello.pose.json"),
-        ("Hello", "Hello 2.pose.json"),
-        ("../a/b.", "ab.pose.json"),
-        ("b-wave", "b-wave.pose.json"),
+        ("Hello", "Hello.vrma"),
+        ("Hello", "Hello 2.vrma"),
+        ("../a/b.", "ab.vrma"),
+        ("b-wave", "b-wave.vrma"),
     ] {
         let path = r.ok(json!({"op":"poseExport","clip":clip,"name":name}));
         let path = std::path::Path::new(path.as_str().unwrap());
         assert_eq!(path.file_name().unwrap(), file);
         assert_eq!(r.ok(json!({"op":"poseClip","name":file})), clip);
     }
-    for name in ["../settings.json", "../a.pose.json", "missing.pose.json"] {
+    let mut path = Value::Null;
+    for format in ["fbx", "bvh", "anim"] {
+        path = r.ok(json!({"op":"poseExport","clip":clip,"name":"Hello","format":format}));
+        let file = format!("Hello.{format}");
+        assert!(path.as_str().unwrap().ends_with(&file));
+        assert_eq!(
+            r.ok(json!({"op":"poseClip","name":file}))["duration_ms"],
+            400
+        );
+    }
+    let listed = r.ok(json!({"op":"poseClips"}));
+    assert_eq!(listed.as_array().unwrap().len(), 8);
+    r.rejected(json!({"op":"poseExport","clip":clip,"format":"exe"}));
+    // Files from VRCQ 0.0.18 and earlier still open.
+    let folder = std::path::Path::new(path.as_str().unwrap())
+        .parent()
+        .unwrap();
+    std::fs::write(folder.join("Old.pose.json"), clip.to_string()).unwrap();
+    assert_eq!(r.ok(json!({"op":"poseClip","name":"Old.pose.json"})), clip);
+    for name in [
+        "../settings.json",
+        "../a.vrma",
+        "missing.vrma",
+        "missing.pose.json",
+    ] {
         r.rejected(json!({"op":"poseClip","name":name}));
     }
 }
@@ -591,14 +648,12 @@ fn the_height_moves_the_body_and_then_the_camera() {
         r.peer.recv(&mut [0u8; 1024]).unwrap();
     }
     // The heartbeat goes on in between.
-    let next = |r: &mut Rig| {
-        loop {
-            let mut data = [0u8; 1024];
-            let n = r.peer.recv(&mut data).unwrap();
-            let msg = decode(&data[..n]).unwrap().remove(0);
-            if !msg.addr.ends_with("/Beat") {
-                return msg;
-            }
+    let next = |r: &mut Rig| loop {
+        let mut data = [0u8; 1024];
+        let n = r.peer.recv(&mut data).unwrap();
+        let msg = decode(&data[..n]).unwrap().remove(0);
+        if !msg.addr.ends_with("/Beat") {
+            return msg;
         }
     };
     let height = |r: &mut Rig, value: f32| {

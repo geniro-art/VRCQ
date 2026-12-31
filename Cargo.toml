@@ -54,6 +54,7 @@ windows = { version = "0.61", features = [
 
 [build-dependencies]
 base64 = "0.22"
+flate2 = "1"
 
 [dev-dependencies]
 rusqlite = { version = "0.43", default-features = false, features = ["bundled"] }

@@ -1,15 +1,14 @@
 // Lists of the linked VRChat account, shared by Wardrobe, User, Friends and Worlds.
 const isCloud=(page:string)=>['wardrobe','user','friends','worlds'].includes(page)
 let cloudLists:CloudLists={},cloudWorlds:Record<string,string>={}
-// The revision each page has. Several open pages take turns asking.
-let cloudShown:Record<string,number>={},cloudTurn=0
+// The revision each page has.
+let cloudShown:Record<string,number>={}
 let cloudOutcome:number|undefined
 const cloudFilter:Record<string,string>={}
 const chosenList:Record<string,string>={wardrobe:'mine',worlds:'recent'}
 
 function cloudRequest(){
- const pages=shownPages().filter(isCloud),page=pages[cloudTurn++%pages.length]
- return page?{cloud:page,cloudKnown:cloudShown[page]}:{}
+ return isCloud(tab)?{cloud:tab,cloudKnown:cloudShown[tab]}:{}
 }
 function receiveCloud(cloud:CloudState|null|undefined){
  if(!cloud){
@@ -46,7 +45,7 @@ function outcomeText(action:string,error:string|null){
 
 function linkPrompt(){
  return `<div class="empty"><h1>${t('先に VRChat と連携してください','Link to VRChat first')}</h1>
-   <div class="row">${btn('go:vrchat',t('VRChat と連携','Link to VRChat'),'primary','popovertarget="linkPanel"')}</div></div>`
+   <div class="row">${btn('go:vrchat',t('VRChat と連携','Link to VRChat'),'primary',ownPage?'':'popovertarget="linkPanel"')}</div></div>`
 }
 function listBar(page:string,choices:Record<string,string>){
  const search=t('名前で検索','Search by name')

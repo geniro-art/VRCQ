@@ -218,23 +218,55 @@ fn sidebar_preferences_persist() {
         invalid["value"]["widths"] = widths;
         r.rejected(invalid);
     }
-    for beside in [json!(["other"]), json!(["pose", "pose"])] {
-        let mut invalid = set(210);
-        invalid["value"]["beside"] = beside;
-        assert!(r.rt.engine.dispatch(&invalid).is_err());
-    }
     let saved = Config::load(&r.path.0).unwrap().sidebar;
-    assert_eq!(saved.beside, ["pose", "camera"]);
     assert_eq!((saved.collapsed, saved.width), (true, 210));
     assert_eq!(saved.folded, ["settings", "axes"]);
-    // The connection is a panel now. Settings that kept it open still load.
+    // Pages stood in columns before they had windows. Those settings still load.
     let file = r.path.0.join("settings.json");
-    let old = std::fs::read_to_string(&file)
-        .unwrap()
-        .replace("\"camera\"", "\"vrchat\"");
-    assert!(old.contains("vrchat"));
-    std::fs::write(&file, old).unwrap();
-    assert_eq!(Config::load(&r.path.0).unwrap().sidebar.beside, ["pose"]);
+    let mut old: Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+    assert!(old["sidebar"].get("beside").is_none());
+    old["sidebar"]["beside"] = json!(["pose", "vrchat"]);
+    std::fs::write(&file, old.to_string()).unwrap();
+    let loaded = Config::load(&r.path.0).unwrap();
+    assert_eq!(loaded.sidebar.width, 210);
+    assert!(loaded.page_windows.is_empty());
+}
+
+#[test]
+fn page_windows_are_remembered_with_their_places() {
+    let mut r = Rig::new();
+    let open = |page, open| json!({"op":"pageWindow","page":page,"open":open});
+    let place = |page, width| json!({"op":"windowPlace","page":page,"value":{"x":-1800,"y":40,"width":width,"height":320,"sized":false}});
+    r.ok(open("expressions", true));
+    r.ok(open("camera", true));
+    r.ok(open("expressions", true));
+    r.ok(place("camera", 520));
+    for invalid in [
+        open("other", true),
+        json!({"op":"pageWindow","page":"camera"}),
+        place("other", 520),
+        place("camera", 20),
+    ] {
+        r.rejected(invalid);
+    }
+    let pages = Config::load(&r.path.0).unwrap().page_windows;
+    assert_eq!(pages, ["expressions", "camera"]);
+    r.ok(open("camera", false));
+    // Its place stays for the next time.
+    let windows = r.rt.engine.page_windows();
+    assert_eq!(windows, [("expressions".into(), None)]);
+    r.ok(open("camera", true));
+    let camera = r.rt.engine.page_windows()[1].1.unwrap();
+    assert_eq!((camera.x, camera.width, camera.sized), (-1800, 520, false));
+}
+
+#[test]
+fn a_pose_moves_between_windows_once() {
+    let mut r = Rig::new();
+    r.ok(json!({"op":"poseDraft","value":{"sync":true}}));
+    let take = json!({"op":"poseDraft"});
+    assert_eq!(r.rt.engine.dispatch(&take).unwrap()["sync"], true);
+    assert!(r.rt.engine.dispatch(&take).unwrap().is_null());
 }
 
 #[test]

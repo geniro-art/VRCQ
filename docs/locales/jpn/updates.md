@@ -1,17 +1,18 @@
-VRCQ の配布ファイルと、更新のときに行う確認をまとめます。
+[vrcq.dev](https://vrcq.dev/) から配布版を入手できます。[GitHub のリリース一覧](https://github.com/geniro-art/VRCQ/releases)には、バージョンごとにファイルが並びます。検証するときは配布元とバージョンをそろえてください。
 
 ## 配布ファイル
 
 | ファイル | 内容 |
 | --- | --- |
-| `VRCQ-Setup.exe` | インストーラー |
-| `VRCQ.zip` | ZIP 版 |
+| [VRCQ-Setup.exe](https://vrcq.dev/download/VRCQ-Setup.exe) | Windows 用セットアップ。アプリ内更新でも使います |
+| `VRCQ-Installer.exe` | オンラインで版を選べるインストーラー。付属する版での手順は[インストールと更新](install.md)を参照 |
+| [VRCQ.zip](https://vrcq.dev/download/VRCQ.zip) | ZIP 版 |
 | `VRCQ-Windows.zip` | `VRCQ.zip` と同じ内容。以前の名前です |
-| `VRCQ-Guide.html` | このガイド。ダウンロードすれば、ネットにつながなくても読めます |
+| [VRCQ-Guide.html](https://github.com/geniro-art/VRCQ/releases/latest/download/VRCQ-Guide.html) | そのバージョンのガイド。ダウンロードするとオフラインで読めます |
 | `VRCQ-Emotes.unitypackage` | Unity 用の小さなサンプル |
 | `latest.json` | アプリの更新情報 |
 | `*.sig` | minisign の署名 |
-| `SHA256SUMS` | 各ファイルの SHA-256 |
+| [SHA256SUMS](https://vrcq.dev/download/SHA256SUMS) | 各ファイルの SHA-256 |
 
 ## アプリからの更新
 

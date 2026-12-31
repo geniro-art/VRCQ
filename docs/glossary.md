@@ -10,6 +10,11 @@ Words used in this guide.
 | **Gimmick** | A control made for a particular product. It appears when you wear an avatar or prefab that supports VRCQ. |
 | **Manifest** | A description of a product's controls. Either a file ending in .vrcq.json or data embedded in an avatar. |
 | **ShapeKey** | A way to deform a mesh. Used for expressions and body shapes. Also called a blendshape. |
+| **Object** | A piece of clothing or an accessory that you can [show or hide](expressions.md). Hiding a parent object hides its children too. |
+| **Runtime Pose** | A [VRCQ for Unity](unity.md) feature that lets the avatar receive body and finger movements from [Pose](avatar.md). |
+| **Local / Global** | Local changes are visible to you. Global changes can also be seen by other players. |
+| **Keyframe** | A pose at one point on the timeline. VRCQ fills in the movement between [keyframes](motion.md). |
+| **VRMA** | VRM Animation, the default format for saving motion in the development build. |
 | **Spout** | A way to share video between programs on one PC. VRCQ and OBS can receive VRChat's camera through it. |
 | **Camera Dolly** | A VRChat feature that moves the camera along a path. It requires VRC+. |
 | **Instance** | One room of a world. People in different instances of a world cannot see each other. |

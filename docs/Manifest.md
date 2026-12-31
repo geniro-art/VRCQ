@@ -15,7 +15,7 @@ Put it next to the prefab with the same name: `Lantern.prefab` gets `Lantern.vrc
     {"label": "Glow", "kind": "float", "address": "/avatar/parameters/Lantern/Glow", "min": 0, "max": 1}
   ],
   "bindings": {
-    "Lantern/Light": "F8",
+    "Lantern/Light": "L",
     "Lantern/Lift": "MouseLeft"
   }
 }
@@ -25,7 +25,7 @@ VRCQ now shows three controls.
 
 | Control | Looks like | Default key |
 | --- | --- | --- |
-| Light | ON / OFF with each press | `F8` |
+| Light | ON / OFF with each press | `L` |
 | Lift | On while held | Left click |
 | Glow | A slider from 0 to 1 | None |
 

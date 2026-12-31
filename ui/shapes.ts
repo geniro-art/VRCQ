@@ -8,7 +8,9 @@ function shapeKeyView(){
  const sections=[false,true].map(global=>{
    const meshes=groups.map(({mesh,keys},group)=>{
      const rows=keys.map((key,index)=>key.global!==global?'':shapeRow(key,
-       `data-shape-group="${group}" data-shape-index="${index}" data-generation="${state.generation}"`)).join('')
+       `data-shape-group="${group}" data-shape-index="${index}" data-generation="${state.generation}"`,
+       // With a Local slider of its own, the wearer does not see this one.
+       global&&groups.some(g=>g.mesh===mesh&&g.keys.some(k=>!k.global&&k.label===key.label))?t('他の人向け','for others'):'')).join('')
      return rows?`<details open><summary>${icon('chevron',14)}<span>${esc(mesh||'Root')}</span></summary>
        <ul class="tree-list">${rows}</ul></details>`:''
    }).join('')

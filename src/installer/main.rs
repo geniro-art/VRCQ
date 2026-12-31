@@ -10,7 +10,6 @@ mod http;
 #[path = "../instance.rs"]
 mod instance;
 #[cfg(windows)]
-#[cfg(windows)]
 mod running;
 #[cfg(windows)]
 mod windows;

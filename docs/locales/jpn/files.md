@@ -7,7 +7,7 @@ VRCQ のデータは、Windows ユーザーごとに `%LOCALAPPDATA%\VRCQ` に�
 | `settings.json` | 設定と、手動で登録した操作 | 初期設定に戻ります |
 | `mcp.token` | MCP の合い言葉 | 次に MCP をオンにすると作り直します |
 | `cloud.sqlite3` | 暗号化した VRChat のセッション | 連携が切れます |
-| `Exports` | 書き出した `.vrcq.json` | 書き出したファイルがなくなります |
+| `Exports` | アニメーションと、書き出した `.vrcq.json` | 書き出したファイルがなくなります |
 | `Avatars`、`Expressions` | 以前の形式のアバター情報 | 古いアバターで操作が出なくなることがあります |
 | `Windows` | 追加で開いたウィンドウの設定 | 追加ウィンドウが初期設定に戻ります |
 | `View` | WebView2 の作業用データ | 自動で作り直します |
@@ -16,7 +16,12 @@ VRCQ のデータは、Windows ユーザーごとに `%LOCALAPPDATA%\VRCQ` に�
 
 ## バックアップと引っ越し
 
-VRCQ を終了してから、`settings.json` をコピーします。別の PC の同じ場所に置けば、設定を引き継げます。`Manifests` のファイルも一緒にコピーしてください。
+VRCQ を終了してから、必要なファイルを移行先の同じ場所にコピーします。
+
+- 設定、キー割り当て、登録したステータスは `settings.json` にあります。
+- [自作のアニメーション](motion.md) と書き出した操作は `Exports` にあります。キー割り当てを引き継ぐには、ファイル名を変えずに移します。
+- [プロフィールごとにウィンドウ](profiles.md)を開いている場合は、`Windows\<番号>` の中の `settings.json` と `Exports` も移します。
+- `Manifests` に追加したファイルは、移行先の `VRCQ.exe` と同じ場所にある `Manifests` に入れます。
 
 `cloud.sqlite3` は、別の PC や別の Windows ユーザーでは読めません。移した先で、もう一度[連携](account.md)します。
 
@@ -29,8 +34,10 @@ VRCQ を終了してから、`settings.json` をコピーします。別の PC �
 | `osc` | `true` | OSC 通信 |
 | `port` | `0` | 送信ポート。0 は自動 |
 | `launchProfiles` | 0 番が 1 件 | 起動プロフィール。`id`、`name`、`desktop` |
-| `oscTargets` | `[0]` | つなぐプロフィールの番号 |
-| `input` | `false` | マウス・キー操作 |
+| `activeProfile` | `0` | このウィンドウで操作する起動プロフィールの番号 |
+| `profileSettings` | 空なら省略 | ほかのプロフィールの設定。番号ごとに保存 |
+| `statusPresets` | `[]` | 登録した `status` と `message` の組。プロフィールごとに最大 24 件 |
+| `input` | `true` | マウス・キー操作 |
 | `focusKey` | `"Ctrl+Shift+Q"` | ウィンドウ切替。空ならオフ |
 | `keyOverrides` | なし | 変更したキー |
 | `poseKeys` | `[]` | アニメーションのキー。`clip`、`key`、`taps`、`times`（なければ、次に押すまで繰り返す） |
@@ -47,10 +54,14 @@ VRCQ を終了してから、`settings.json` をコピーします。別の PC �
 | `unityStartupHeadless` | なし | Unity に合わせた起動を UIなし にする |
 | `locale` | `""` | 表示言語。`ja` `en` `ko` `zh` `es` `pt`、空は自動 |
 | `appearance` | | `theme`、`palette`、`accent`、`style`、`effects` |
-| `sidebar` | `{"collapsed":false,"width":168}` | 左の一覧。幅は 140〜320。`beside` は横に並べるページ、`widths` は各列と、ポーズ画面のリスト・操作パネル（`poseList`、`poseInspector`）の幅、`folded` は閉じた項目とパネル |
+| `sidebar` | `{"collapsed":false,"width":168}` | 左の一覧。幅は 140〜320。`widths` はポーズ画面のリスト・操作パネル（`poseList`、`poseInspector`）の幅、`folded` は閉じた項目とパネル |
+| `pageWindows` | `[]` | 別ウィンドウで開くページ。例: `expressions` |
+| `windowPlaces` | `{}` | 各ウィンドウの位置と大きさ。`sized` は、大きさを自分で変えた印 |
 | `library` | `[]` | 手動登録。`mode` は `auto`、`always`、`off` |
 
-自動起動のオンとオフは、このファイルではなく Windows に登録します。
+選択中のプロフィールの設定はファイルの最上位にあります。旧形式の `oscTargets` がある場合は、先頭の番号を `activeProfile` として読み込みます。次回保存時に `oscTargets` は省略されます。
+
+自動起動の設定は Windows に登録します。
 
 | 種類 | 登録先 |
 | --- | --- |
@@ -68,6 +79,8 @@ VRCQ を終了してから、`settings.json` をコピーします。別の PC �
 ほかのオプションは、自動起動や追加ウィンドウのために VRCQ が自分で使います。
 
 ## インストーラーのオプション
+
+画面を出さずにインストールする場合は、使いたいバージョンの `VRCQ-Setup.exe` をダウンロードして、次のオプションを指定します。開発版にはオンライン専用の `VRCQ-Installer.exe` もあります。[インストールと更新](install.md)も参照してください。
 
 | オプション | 動き |
 | --- | --- |

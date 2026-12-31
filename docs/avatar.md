@@ -1,6 +1,6 @@
-The pages under **Avatar** have the basic controls that work with every avatar, whether or not it supports VRCQ.
+Open **Communication** in the sidebar for the microphone, AFK, Safe Mode and chat. Under **Avatar**, choose **Pose** for movement, height and eyes, or **VR** for the hand menus. Select a panel title to collapse or expand it.
 
-**Communication** has the microphone, AFK, Safe Mode and chat. Movement, height and eyes are on the **Pose** page, and the hand menus on the **VR** page. Select the title of a panel to close or open it.
+You can try the pose editor offline. The basic controls work on any avatar once [OSC is connected](connect.md). To move individual fingers in VRChat, prepare your avatar in [Unity](unity.md).
 
 ![The Communication page with the microphone, AFK and chat](images/ui/avatar.webp)
 
@@ -15,7 +15,7 @@ Depending on your VRChat settings, click to toggle the microphone or hold the bu
 
 ## Chat
 
-1. Type a message of up to 144 characters.
+1. Type a message of up to 144 UTF-16 code units. Many emoji count as two.
 2. Select **Send now** or press `Ctrl` + `Enter` to show it to people around you.
 
 **Send draft** opens VRChat's own text box with the message filled in, so you can check it in the game before sending.
@@ -64,36 +64,9 @@ The disc on the floor of the 3D view walks in VRChat. Hold it and pull towards a
 
 Use the slider or the number to set your eye height in metres. The button at the end restores your original height. The world decides the allowed range.
 
-### Play an animation with one click
+### Play or save an animation
 
-The list to the left of the 3D view plays an animation in the editor and in VRChat with one click. Click another one to switch, or the same one again to stop. It loops until you stop it, even while the game covers VRCQ or another page is open. Editing the pose takes over from the animation.
-
-| Group | What it plays | Avatar setup |
-| --- | --- | --- |
-| **Built-in** | `VRCEmote` 1–8. The names follow VRChat's standard emotes, so your avatar may play something else. | None |
-| **VRCQ** | T-pose, seated, point, idle, wave, nod, shake head, bow, clap, cheer and dance | Body and finger control (below) from VRCQ for Unity |
-| **Custom** | The animations you added, from the `.pose.json` files in `Exports`, newest first | Same as VRCQ |
-
-In VR, the VRCQ and Custom groups also work over OSC trackers without that setup. VRCQ asks once for the tracker count and your height before it first sends from the list over OSC trackers. If you cancel, the list only plays in the editor until you turn on **Show in VRChat**. Trackers leave out the head, wrists and fingers, so nodding and shaking the head only show with body and finger control. Without either output, point, wave, clap, cheer and dance play the closest standard emote instead. The other entries are dimmed and play in the editor only.
-
-### Play an animation with a key
-
-Select the keyboard icon beside an animation and press the key you want, up to three times in a row, for example `Space` twice or `Ctrl` + `F`. Press `Esc` to stop recording, then save. To record again, select the field. You can also choose the key from the menu beside it, and set the modifiers and number of presses with the buttons below. Press the key in VRChat to play the animation.
-
-Under **Playback**, choose whether it repeats until you press the key again, or plays a set number of times, from 1 to 99, and stops by itself. With a set number, another press starts it over. The **Built-in** emotes always play until the next press, because VRChat does not report how long they are.
-
-- Keys need **Mouse & key bindings**. If it is off, the dialog offers to turn it on.
-- VRChat receives the same key, so `Space` also makes you jump.
-- If one key plays different animations for one and two presses, a single press waits 0.35 seconds.
-- For OSC trackers, send a pose from VRCQ once after each start. The key then uses the same tracker count and height.
-
-### Animate and save
-
-Use ◇ to set the first keyframe. Move forward in time, change the pose and press ◇ again. Play to interpolate between keyframes. Setting a keyframe at the same time replaces it. A clip can have up to 60 keyframes over 60 seconds.
-
-Select **Add** below the list and choose **New** to start from the pose on screen with an empty timeline, or **File** to add a `.pose.json` file to the list. A bar with everything for making an animation opens at the bottom. It closes when you save, or with ×.
-
-Enter a name there and select **Save** to add the pose and its keyframes to the list. The file goes to `Exports`. Saving never replaces an existing file. The file excludes calibration and output settings.
+Click an animation in the list to play it, then click it again to stop. To record your own motion, choose **Add → New**. Learn how to [set keyframes, assign keys and export motion files](motion.md).
 
 ### Send to VRChat
 
@@ -108,13 +81,16 @@ VRCQ picks the output: body and finger control if the avatar has it, or OSC trac
 
 ### Prepare body and finger control
 
-1. In **VRCQ for Unity** 0.0.7 or later, select the Humanoid avatar and open **Geniro → VRCQ**. Every feature of the package is in this panel.
-2. Under **Runtime Pose**, set **Visible to** to **Local** or **Global**. It is off by default. Then choose what VRCQ moves: the body, head, arms, legs, toes and fingers. For Global, also choose the **Synced size**. Save the scene and use the SDK to build for Windows. Try **Build & Test** before uploading.
-3. Enable OSC in VRChat and wear the avatar. Turn on **Show in VRChat** in VRCQ.
+1. In Unity, select your Humanoid avatar and open **Geniro → VRCQ → Runtime Pose**.
+2. In VRCQ for Unity 0.0.7, choose **Visible to**, then select which parts to move. Local and Global use the same set of parts. The development panel has separate **Local** and **Global** checkboxes and part lists. Both are off by default.
+3. Save the scene and use the SDK to build for Windows. Try **Build & Test** before uploading.
+4. Wear the avatar in VRChat, enable OSC and turn on **Show in VRChat** in VRCQ.
+
+In the development panel, select **Both** or each side separately for arms, hands, legs and toes. For each finger, choose **All** or individual joints **1** to **3** starting at the base. Drag across cells to set several at once. Global shares one bend per finger for **All** or sends each selected joint separately. You see the Global parts too.
 
 #### Local, Global and synced size
 
-VRChat shares up to 256 bits of parameters per avatar, too few for a whole pose. Global therefore sends the pose in steps. A larger size updates faster but leaves less room for your other gimmicks. The panel shows the total for the avatar. The table is for the whole body with one bend per finger. Fewer parts update faster, and each finger joint on its own takes longer.
+VRChat shares up to 256 bits of parameters per avatar, too few for a whole pose. Global therefore sends the pose in steps. A larger size updates faster but leaves less room for your other gimmicks. **Automatic** uses the bits that everything else leaves free. The panel shows the total for the avatar. The table is for the whole body with one bend per finger. Fewer parts update faster, and each finger joint on its own takes longer.
 
 | Synced size | Full update (estimate) |
 | --- | --- |

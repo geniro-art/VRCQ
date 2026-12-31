@@ -1,5 +1,7 @@
 //! Requests from the panel. MCP calls reach the same operations through `remote`.
 use super::*;
+use crate::pose::clip::Clip;
+use base64::{Engine as _, engine::general_purpose::STANDARD};
 
 impl Engine {
     pub fn set_startup(
@@ -118,6 +120,9 @@ impl Engine {
                 if v["shapeKeys"] == true {
                     state["shapeKeys"] = Value::Array(self.shape_state());
                 }
+                if v["objects"] == true {
+                    state["objects"] = Value::Array(self.object_state());
+                }
                 return Ok(state);
             }
             "appearance" => {
@@ -180,6 +185,30 @@ impl Engine {
                     self.prefer(|config| config.sidebar = sidebar)?;
                 }
             }
+            "pageWindow" => {
+                let page = v["page"].as_str().ok_or("Missing page")?.to_owned();
+                let open = v["open"].as_bool().ok_or("Expected on/off")?;
+                if self.config.page_windows.contains(&page) != open {
+                    if page == "expressions" {
+                        self.close_menu();
+                    }
+                    self.prefer(|config| {
+                        config.page_windows.retain(|name| *name != page);
+                        if open {
+                            config.page_windows.push(page);
+                        }
+                    })?;
+                }
+            }
+            "windowPlace" => {
+                let page = v["page"].as_str().ok_or("Missing page")?.to_owned();
+                let place = parse(value)?;
+                if self.config.window_places.get(&page) != Some(&place) {
+                    self.prefer(|config| {
+                        config.window_places.insert(page, place);
+                    })?;
+                }
+            }
             "statusPresets" => {
                 let presets = parse(value)?;
                 self.prefer(|config| config.status_presets = presets)?;
@@ -194,16 +223,25 @@ impl Engine {
             "camera" => return self.camera_command(name()?, &v["args"]),
             "posePreview" => return self.pose_preview(v),
             "poseImport" => {
-                return crate::pose::clip::Clip::parse(&v["clip"]).map(|clip| json!(clip));
+                let data = v["data"].as_str().ok_or("Missing file")?;
+                let bytes = STANDARD.decode(data).map_err(|e| e.to_string())?;
+                return Clip::read(name()?, &bytes).map(|clip| json!(clip));
             }
             "poseExport" => {
-                return crate::pose::clip::Clip::parse(&v["clip"])?
-                    .export(&self.root, v["name"].as_str().unwrap_or_default());
+                return Clip::parse(&v["clip"])?.export(
+                    &self.root,
+                    v["name"].as_str().unwrap_or_default(),
+                    v["format"].as_str().unwrap_or("vrma"),
+                );
             }
             "poseStart" => return self.begin_pose(v, pose::Owner::Panel),
             "posePlay" => return self.play_pose(v),
-            "poseClips" => return Ok(crate::pose::clip::Clip::list(&self.root)),
-            "poseClip" => return Ok(json!(crate::pose::clip::Clip::named(&self.root, name()?)?)),
+            "poseDraft" => match v.get("value") {
+                Some(draft) => self.pose_draft = draft.clone(),
+                None => return Ok(self.pose_draft.take()),
+            },
+            "poseClips" => return Ok(Clip::list(&self.root)),
+            "poseClip" => return Ok(json!(Clip::named(&self.root, name()?)?)),
             "poseUpdate" => return self.pose_update(v),
             "poseShift" => return self.shift_pose(v),
             "poseStop" => self.stop_pose(),
@@ -213,6 +251,7 @@ impl Engine {
             "clear" => self.log.clear(),
             "expression" => self.expression(v)?,
             "shapeKey" => self.shape_key(v, index()?)?,
+            "object" => self.object(v, index()?, flag()?)?,
             "closeExpressions" => self.close_menu(),
             "touch" | "toggle" => self.touch(v)?,
             "button" => {

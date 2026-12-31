@@ -76,6 +76,23 @@ await withPreview(process.argv[2]!,async(browser,url)=>{
  await waitField('rightFingers',0,85)
  await pick('leftHand')
  await waitField('leftGrip',2,100)
+ // In wrist space the open thumb sticks out past the index finger. Closing
+ // it brings the tip across the palm, even with the other fingers spread.
+ const thumbs=await p.evaluate(async()=>{
+   const view=await rpc('posePreview',{info:true})
+   const model=Pose3D.figure('doll',view.rig!,Pose3D.look())
+   return ['left','right'].map(side=>{
+     view.bones[side+'Hand']={p:[0,0,0],q:[0,0,0,1]}
+     const tip=(curl:number,spread:number)=>{
+       view.frame[side+'Fingers']=[curl,0,0]
+       view.frame[side+'Grip']=[100,100,spread]
+       const bones=Pose3D.posed(model,view)
+       return bones[side+'Thumb3']!.p[2]-bones[side+'Index0']!.p[2]
+     }
+     return {open:tip(0,42),peace:tip(85,100),closed:tip(100,0)}
+   })
+ })
+ for(const {open,peace,closed} of thumbs)assert.ok(open>0&&peace<0&&closed<0)
  await click('reset')
  await waitField('leftFingers',0,20)
  await pick('rightHand')
@@ -95,13 +112,16 @@ await withPreview(process.argv[2]!,async(browser,url)=>{
  await waitField('rightFingers',0,60)
  await p.fill('#poseName','Hello')
  await click('save')
- await p.waitForFunction(()=>$('#toast').textContent?.endsWith('.pose.json'))
+ await p.waitForFunction(()=>$('#toast').textContent?.endsWith('.vrma'))
  assert.ok(await track.isHidden(),'Saving closes the timeline')
  const path=await p.locator('#toast').innerText()
- const clip=JSON.parse(readFileSync(path,'utf8'))
- assert.equal(clip.keys.length,2)
- assert.equal(clip.frame.rightFingers[0],60)
- assert.ok(!('rig' in clip||'mode' in clip))
+ // A binary glTF file with the VRM extension.
+ const file=readFileSync(path)
+ assert.equal(file.toString('latin1',0,4),'glTF')
+ const gltf=JSON.parse(file.toString('utf8',20,20+file.readUInt32LE(12)))
+ assert.equal(gltf.extensions.VRMC_vrm_animation.specVersion,'1.0')
+ const clip=await p.evaluate(()=>rpc('poseClip',{name:'Hello.vrma'})) as {keys:{at_ms:number}[];duration_ms:number}
+ assert.deepEqual([clip.keys[0].at_ms,clip.duration_ms],[0,3000])
  assert.deepEqual(await p.locator('.pose-group').evaluateAll(all=>all.map(g=>[g.querySelector('h3')!.textContent,g.querySelectorAll('.pose-entry').length])),[['標準',8],['VRCQ',11],['カスタム',1]])
  // A file is added to the list and opened. New clears the timeline again.
  await p.click('#poseAdd')
@@ -112,7 +132,13 @@ await withPreview(process.argv[2]!,async(browser,url)=>{
  assert.ok(await action('play').isDisabled())
  await click('reset')
  await waitField('rightFingers',0,20)
- await p.setInputFiles('#poseFile',path)
+ // The older format opens as before, and is saved as VRMA.
+ const poses=await p.evaluate(async()=>{
+   const at=async(rightFingers:XYZ)=>(await rpc('posePreview',{edit:{rightFingers}})).frame
+   return {middle:await at([60,57,60]),rest:await at([20,14,20]),fist:await at([100,100,100])}
+ })
+ const older={version:1,duration_ms:3000,frame:poses.middle,keys:[{at_ms:0,frame:poses.rest},{at_ms:1000,frame:poses.fist}]}
+ await p.setInputFiles('#poseFile',{name:'Hello.pose.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(older))})
  await waitField('rightFingers',0,60)
  assert.ok(await action('play').isEnabled())
  await p.fill('#poseDuration','1')
@@ -441,7 +467,7 @@ await withPreview(process.argv[2]!,async(browser,url)=>{
  assert.deepEqual(await playing(),[])
  // Saved poses are in the list too.
  await click('clip:s-0')
- await live('Hello 2.pose.json')
+ await live('Hello 2.vrma')
  await click('clip:s-0')
  await live(null)
  assert.equal(await p.evaluate(()=>state.pose.mode),null)

@@ -61,9 +61,19 @@ namespace Pose3D {
            bones[key]={p,q:base.q}
            break
          }
-         const bend=-s*(values[i]/100*(i===0?.83:[1.25,1.52,1.08][j])+(curl[j]-own[j])*BEND[+(i>0)][j])
-         const spread=j===0?s*((i===0?-0.26:(i-2.4)*0.24)*values[5]/100+(i>2?1:-1)*(own[3]-Math.max(-1,curl[3]))*FAN[i]):0
-         bones[key]={p,q:compose(base.q,compose(turn(spread,up),turn(bend,forward)))}
+         const flex=values[i]/100,apart=(own[3]-Math.max(-1,curl[3]))*FAN[i]
+         const bend=flex*(i===0?.8:[1.25,1.52,1.08][j])+(curl[j]-own[j])*BEND[+(i>0)][j]
+         let local:Rotation
+         if(i===0){
+           // Oppose the thumb at its base, then curl its two outer joints
+           // across the palm. The other fingers curl around a different axis.
+           const spread=.26*values[5]/100*(1-.8*flex)+apart
+           local=j===0?compose(turn(-s*bend,forward),turn(s*(.64*flex-spread),up)):turn(s*bend,up)
+         }else{
+           const spread=j===0?(i-2.4)*.24*values[5]/100+(i>2?1:-1)*apart:0
+           local=compose(turn(s*spread,up),turn(-s*bend,forward))
+         }
+         bones[key]={p,q:compose(base.q,local)}
          parent=key
        }
      })

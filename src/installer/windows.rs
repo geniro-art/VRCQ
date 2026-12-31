@@ -10,7 +10,6 @@ use std::{
     os::windows::process::CommandExt,
     path::{Path, PathBuf},
     process::Command,
-    sync::Arc,
     thread,
 };
 use tao::{
@@ -62,7 +61,7 @@ enum Message {
     Versions(Result<Vec<Package>>),
     Picked(Option<String>),
     Download(usize, usize),
-    Prepared(Result<(Arc<Vec<u8>>, Package, String)>),
+    Prepared(Result<(Vec<u8>, Package, String)>),
     Installing,
     Finished(Result<bool>),
     Removed(Result<()>),
@@ -141,8 +140,6 @@ fn uninstall(dir: &Path) -> Result<()> {
 /// What the launching process asked for on the command line.
 #[derive(Default)]
 struct Options {
-    /// A setup that can be installed without a download.
-    bundled: Option<(Package, Arc<Vec<u8>>)>,
     /// The folder to remove, instead of installing.
     removing: Option<PathBuf>,
     confirmed: bool,
@@ -152,11 +149,7 @@ impl Options {
     fn parse(args: impl Iterator<Item = String>) -> Self {
         let mut options = Self::default();
         for arg in args {
-            if let Some(path) = arg.strip_prefix("--setup=") {
-                options.bundled = std::fs::read(path)
-                    .ok()
-                    .map(|bytes| (Package::bundled(&bytes), Arc::new(bytes)));
-            } else if let Some(path) = arg.strip_prefix("--uninstall=") {
+            if let Some(path) = arg.strip_prefix("--uninstall=") {
                 options.removing = Some(PathBuf::from(path));
             } else if arg == "--confirmed" {
                 options.confirmed = true;
@@ -257,29 +250,18 @@ impl Setup {
 
     fn prepare(&mut self, package: Package, language: String) {
         self.phase = Phase::Preparing;
-        if let Some((own, bytes)) = &self.options.bundled
-            && own.version == package.version
-        {
-            let ready = Message::Prepared(Ok((bytes.clone(), package, language)));
-            let _ = self.proxy.send_event(ready);
-            return;
-        }
         self.work(move |proxy| {
             let result = http::download(&package, |read| {
                 let _ = proxy.send_event(Message::Download(read, package.size));
             });
-            Message::Prepared(result.map(|bytes| (Arc::new(bytes), package, language)))
+            Message::Prepared(result.map(|bytes| (bytes, package, language)))
         });
     }
 
     fn list(&mut self, online: Result<Vec<Package>>) {
         let connected = online.is_ok();
-        if let Ok(list) = online {
-            self.packages = list;
-        }
-        if let Some((package, _)) = &self.options.bundled {
-            catalog::include(&mut self.packages, package.clone());
-        }
+        // A failed refresh invalidates the last selection as well.
+        self.packages = online.unwrap_or_default();
         let standard = default_dir(&self.root);
         let (installed, current) = installed().unzip();
         // An old setup would leave a second copy next to a moved one.

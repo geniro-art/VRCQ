@@ -33,14 +33,30 @@ function account(ja:boolean):CloudState{
    recent:worlds,saved:[]}}
 }
 
+async function selectHand(page:Page){
+ await page.locator('#poseFields input').first().waitFor()
+ await page.click('#poseJoint')
+ await page.click('[data-pick=rightHand]')
+ await page.locator('[data-digit]').first().waitFor()
+}
+
 const shots:[name:string,tab:string,size?:[number,number],prepare?:(page:Page)=>Promise<unknown>][]=[
  ['deck','deck'],['avatar','avatar'],['vr','vr'],
- // A selected hand shows its finger joints.
- ['pose','pose',[1300,860],async page=>{
-   await page.locator('#poseFields input').first().waitFor()
-   await page.click('#poseJoint')
-   await page.click('[data-pick=rightHand]')
-   await page.locator('[data-digit]').first().waitFor()
+ ['pose','pose',[1300,860],selectHand],
+ ['motion','pose',[1300,860],async page=>{
+   await selectHand(page)
+   await page.click('#poseAdd')
+   await page.click('[data-action="pose:new"]')
+   // The two keyframes in motion.md, one at each end of the timeline.
+   for(const [key,shape,curl] of [['Home','open',0],['End','fist',100]] as const){
+     await page.locator('#poseTime').press(key)
+     await page.click(`[data-action="pose:hand:right-${shape}"]`)
+     await page.waitForFunction(n=>document.querySelector<HTMLInputElement>('input[type=number][data-part="rightFingers"]')?.valueAsNumber===n,curl)
+     await page.click('[data-action="pose:key"]')
+   }
+   await page.fill('#poseName','Grip')
+   await page.locator('#poseName').blur()
+   await page.mouse.move(0,0)
  }],
  ['expressions','expressions',,async page=>{
    if(await page.locator('.menu-tools').count()<2)await page.locator('.menu-tools button').first().click()

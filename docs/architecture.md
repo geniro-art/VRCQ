@@ -36,7 +36,8 @@ VRCQ releases held inputs by itself when:
 | --- | --- | --- |
 | Window | `ui/` | TypeScript and CSS, bundled into the program as one HTML page |
 | Engine | `src/engine/` | OSC, choosing controls, held inputs, shot plans |
-| Settings and formats | `src/model/` | The settings file and `.vrcq.json` validation |
+| Pose and animation | `src/pose/` | Joint calculations, playback and [motion file](motion.md) conversion |
+| Settings and formats | `src/model.rs`, `src/model/` | The settings file and `.vrcq.json` validation |
 | Detection | `src/query.rs` | Reads parameters and types through OSCQuery |
 | MCP | `src/mcp/` | The HTTP server and stdio relay |
 | Account link | `src/cloud/`, `src/hot_reload/` | Lists, notifications, new avatar builds |

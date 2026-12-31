@@ -1,37 +1,37 @@
 mod focus;
 mod foreground;
+mod page;
+mod panel;
 mod sign_in;
 mod window;
 mod worker;
-use crate::{
-    package, startup,
-    update::{self, Outcome},
-};
+use crate::{package, startup, update::Outcome};
 use foreground::Focus;
+use page::{Opening, PageWindow};
+use panel::{Links, Panel, Proxy};
 use serde_json::{Value, json};
 use std::{
-    cell::{Cell, RefCell},
+    cell::RefCell,
+    collections::BTreeMap,
     env,
     path::{Path, PathBuf},
     rc::Rc,
-    sync::mpsc::Sender,
-    thread,
+    sync::Arc,
     time::{Duration, Instant},
 };
 use tao::{
     dpi::LogicalSize,
     event::{Event, WindowEvent},
-    event_loop::{ControlFlow, EventLoopBuilder, EventLoopProxy},
+    event_loop::{ControlFlow, EventLoopBuilder},
     platform::windows::{EventLoopBuilderExtWindows, WindowExtWindows},
     window::WindowBuilder,
 };
 use vrcq::{
-    model::{Appearance, Config, FocusKey, Res},
-    runtime::{self, Runtime},
+    model::{Appearance, Config, FocusKey, Res, WindowPlace},
+    runtime::Runtime,
 };
-use window::{backdrop, icon, theme};
-use worker::{Request, Worker};
-use wry::{NewWindowResponse, WebContext, WebView, WebViewBuilder};
+use worker::Worker;
+use wry::WebView;
 
 // Keep the control deck at its original size below the WebView title bar.
 const TITLEBAR_HEIGHT: f64 = 32.;
@@ -40,14 +40,20 @@ const GAME_POLL: Duration = Duration::from_secs(2);
 
 enum UiEvent {
     Update(u64, Result<Outcome, &'static str>),
+    /// Ends this window's loop. For the main window, the program.
     Exit,
+    /// Ends the program, from any window.
+    Quit,
+    Show,
     Window(u64, String),
     Script(String),
     Reply {
         id: u64,
         result: Value,
         state: bool,
-        appearance: Option<Appearance>,
+        appearance: Appearance,
+        /// Pages with a window of their own, and where each was last.
+        windows: Vec<(String, Option<WindowPlace>)>,
         unity: bool,
         focus_key: Option<FocusKey>,
     },
@@ -78,68 +84,6 @@ fn reply(web: &WebView, id: u64, result: &Value) {
     let _ = web.evaluate_script(&format!("window.receive?.({id},{result})"));
 }
 
-/// Routes page messages. Everything that can block runs on another thread.
-struct Ipc {
-    proxy: EventLoopProxy<UiEvent>,
-    requests: Sender<Request>,
-    frames: Sender<(u64, Option<usize>)>,
-    root: PathBuf,
-    updating: Rc<Cell<bool>>,
-}
-
-impl Ipc {
-    fn emit(&self, event: UiEvent) {
-        let _ = self.proxy.send_event(event);
-    }
-
-    fn receive(&self, id: u64, req: Value) {
-        match req["op"].as_str() {
-            Some("update") => self.update(id, req["version"].as_str()),
-            Some("cameraFrame") => {
-                let edge = (req["active"] == true).then(|| {
-                    req["edge"]
-                        .as_u64()
-                        .filter(|n| (1..=1920).contains(n))
-                        .unwrap_or(640) as usize
-                });
-                if self.frames.send((id, edge)).is_err() {
-                    self.emit(frame_reply(id, None));
-                }
-            }
-            Some("window") => {
-                let action = req["action"].as_str().unwrap_or_default().to_owned();
-                self.emit(UiEvent::Window(id, action));
-            }
-            _ => {
-                let _ = self
-                    .requests
-                    .send(Request::Run(id, req, self.proxy.clone()));
-            }
-        }
-    }
-
-    fn update(&self, id: u64, version: Option<&str>) {
-        if self.updating.replace(true) {
-            self.emit(UiEvent::Script(format!(
-                r#"window.receive?.({id},{{"error":"busy"}})"#
-            )));
-            return;
-        }
-        let root = self.root.clone();
-        let version = version.map(str::to_owned);
-        let reply = self.proxy.clone();
-        let task = thread::Builder::new()
-            .name("vrcq-update".into())
-            .spawn(move || {
-                let result = update::run(&root, version.as_deref());
-                let _ = reply.send_event(UiEvent::Update(id, result));
-            });
-        if task.is_err() {
-            self.emit(UiEvent::Update(id, Err("start")));
-        }
-    }
-}
-
 fn window_root(base: &Path, slot: u16) -> PathBuf {
     if slot == 0 {
         base.to_owned()
@@ -168,6 +112,7 @@ fn claim_extra_window(base: &Path, profile: Option<&str>) -> Res<u16> {
     } else {
         let mut child = settings;
         child.focus_key.clear();
+        child.page_windows.clear();
         child.mcp = false;
         // Keys reach only the window's own client. Two windows on one
         // client would press everything twice.
@@ -198,6 +143,55 @@ fn wait_for_window(switch: &mut focus::Switch, watch_unity: Option<bool>) -> boo
         }
     }
     true
+}
+
+/// The windows that show a single page, by page.
+#[derive(Default)]
+struct Pages(BTreeMap<String, PageWindow>);
+
+impl Pages {
+    /// Opens and closes windows to match the settings.
+    fn follow(&mut self, panel: &Panel, open: Vec<(String, Option<WindowPlace>)>) {
+        self.0
+            .retain(|page, window| window.is_open() && open.iter().any(|(name, _)| name == page));
+        for (page, place) in open {
+            if self.0.contains_key(&page) {
+                continue;
+            }
+            let window = &panel.window;
+            let opening = Opening {
+                page: page.clone(),
+                place,
+                near: (
+                    window.outer_position().unwrap_or_default(),
+                    window.outer_size(),
+                ),
+                index: self.0.len() as i32,
+                minimized: window.is_minimized(),
+                appearance: panel.appearance().clone(),
+                links: panel.links().clone(),
+            };
+            if let Ok(window) = PageWindow::open(opening) {
+                self.0.insert(page, window);
+            }
+        }
+    }
+}
+
+fn main_action(
+    panel: &Panel,
+    pages: &Pages,
+    name: &str,
+    least: &mut Option<u32>,
+    flow: &mut ControlFlow,
+) -> Res<()> {
+    if let Some(page) = name.strip_prefix("show:") {
+        if let Some(window) = pages.0.get(page) {
+            window.show();
+        }
+        return Ok(());
+    }
+    window::action(&panel.window, name, least, flow)
 }
 
 pub fn run() -> Res<()> {
@@ -237,7 +231,7 @@ pub fn run() -> Res<()> {
         Some("--unity-linked") => rt.engine.unity_startup_headless(),
         _ => false,
     };
-    let mut appearance = rt.engine.appearance();
+    let appearance = rt.engine.appearance();
     let mut switch = focus::Switch::new(rt.engine.focus_key());
     let mut worker = Worker::start(rt, slot, root.clone());
     if headless && !wait_for_window(&mut switch, close_with_game.then_some(targets.unity)) {
@@ -251,70 +245,37 @@ pub fn run() -> Res<()> {
             events.borrow_mut().message(unsafe { &*message.cast() })
         })
         .build();
-    let window = WindowBuilder::new()
+    let builder = WindowBuilder::new()
         .with_title(if slot == 0 {
             "VRCQ".into()
         } else {
             format!("VRCQ · {}", slot + 1)
         })
-        .with_theme(theme(appearance.theme))
-        .with_transparent(true)
-        // Clear the entire DWM frame to transparent black. Otherwise the
-        // initial client rectangle can show through a resized WebView.
-        .with_background_color((0, 0, 0, 0))
-        .with_decorations(false)
-        .with_visible(false)
-        .with_window_icon(icon())
         .with_min_inner_size(window::LEAST)
-        .with_inner_size(LogicalSize::new(1008., 580. + TITLEBAR_HEIGHT))
-        .build(&event_loop)
-        .map_err(|e| e.to_string())?;
-    switch.borrow_mut().attach(window.hwnd() as _);
-    let mut native_backdrop = backdrop(&window, appearance.effects);
+        .with_inner_size(LogicalSize::new(1008., 580. + TITLEBAR_HEIGHT));
     let proxy = event_loop.create_proxy();
     // GPU readback must never stall OSC, the timeline or the WebView.
-    let frames = crate::camera_frame::start({
-        let proxy = proxy.clone();
-        move |id, frame| {
-            let _ = proxy.send_event(frame_reply(id, frame));
-        }
+    let frames = crate::camera_frame::start(|(to, id): (Proxy, u64), frame| {
+        let _ = to.send_event(frame_reply(id, frame));
     })?;
-    let update_busy = Rc::new(Cell::new(false));
-    let ipc = Ipc {
-        proxy: proxy.clone(),
+    let mut unity = targets.unity;
+    let links = Links {
         requests: worker.requests.clone(),
         frames,
-        root: root.clone(),
-        updating: update_busy.clone(),
+        root,
+        updating: Arc::default(),
+        main: proxy.clone(),
     };
-    let mut unity = targets.unity;
-    let mut context = WebContext::new(Some(root.join("View")));
-    // WebView2 navigates to the embedded document once, using a data URI.
-    let loaded = Cell::new(false);
-    let web = WebViewBuilder::new_with_web_context(&mut context)
-        .with_transparent(true)
-        .with_html(runtime::document())
-        .with_navigation_handler(move |uri| {
-            uri.starts_with("data:text/html;charset=utf-8;base64,") && !loaded.replace(true)
-        })
-        .with_new_window_req_handler(|_, _| NewWindowResponse::Deny)
-        .with_ipc_handler(move |msg| {
-            if msg.body().len() <= 1024 * 1024
-                && let Ok(req) = serde_json::from_str::<Value>(msg.body())
-                && let Some(id) = req["id"].as_u64()
-            {
-                ipc.receive(id, req);
-            }
-        })
-        .build(&window)
-        .map_err(|e| format!("WebView2: {e}"))?;
+    let mut panel = Panel::open(&event_loop, builder, appearance, links, proxy, None)?;
+    switch.borrow_mut().attach(panel.window.hwnd() as _);
+    let mut pages = Pages::default();
     if linked && !headless {
-        window.set_minimized(true)
+        panel.window.set_minimized(true)
     }
-    window.set_visible(true);
+    panel.window.set_visible(true);
     if headless {
         // This window was explicitly requested by a second, manual launch.
-        window.set_focus();
+        panel.window.set_focus();
     }
     let mut least = None;
     let mut last_check = Instant::now();
@@ -322,61 +283,36 @@ pub fn run() -> Res<()> {
     event_loop.run(move |event, _, flow| {
         *flow = ControlFlow::WaitUntil(last_check + UI_POLL);
         match event {
-            Event::UserEvent(UiEvent::Exit) => *flow = ControlFlow::Exit,
-            Event::UserEvent(UiEvent::Update(id, result)) => {
-                let result = match result {
-                    Ok(Outcome::Checked(version, portable)) => {
-                        json!({"data":{"version":version,"portable":portable}})
-                    }
-                    Ok(Outcome::Ready(child)) => {
-                        let _ = worker
-                            .requests
-                            .send(Request::Install(id, child, proxy.clone()));
-                        return;
-                    }
-                    Err(error) => json!({"error":error}),
-                };
-                update_busy.set(false);
-                reply(&web, id, &result);
+            Event::UserEvent(UiEvent::Exit | UiEvent::Quit) => *flow = ControlFlow::Exit,
+            Event::UserEvent(UiEvent::Update(id, result)) => panel.updated(id, result),
+            Event::UserEvent(UiEvent::Show) => {
+                panel.window.set_minimized(false);
+                panel.window.set_focus();
             }
             Event::UserEvent(UiEvent::Script(script)) => {
-                let _ = web.evaluate_script(&script);
+                let _ = panel.web.evaluate_script(&script);
             }
             Event::UserEvent(UiEvent::Window(id, action)) => {
-                let result = match window::action(&window, &action, &mut least, flow) {
+                let result = match main_action(&panel, &pages, &action, &mut least, flow) {
                     Ok(()) => json!({"data":null}),
                     Err(e) => json!({"error":e}),
                 };
-                reply(&web, id, &result);
+                reply(&panel.web, id, &result);
             }
             Event::UserEvent(UiEvent::Reply {
                 id,
-                mut result,
+                result,
                 state,
-                appearance: next,
+                appearance,
+                windows,
                 unity: watch_unity,
                 focus_key,
             }) => {
                 unity = watch_unity;
                 switch.borrow_mut().configure(focus_key);
-                if state && result["data"].is_object() {
-                    result["data"]["window"] = json!({
-                        "pinned": window.is_always_on_top(),
-                        "maximized": window.is_maximized(),
-                        "backdrop": native_backdrop,
-                        "focusBlocked": switch.borrow().blocked,
-                    });
-                }
-                if let Some(next) = next {
-                    if appearance.theme != next.theme {
-                        window.set_theme(theme(next.theme));
-                    }
-                    if appearance.effects != next.effects {
-                        native_backdrop = backdrop(&window, next.effects);
-                    }
-                    appearance = next;
-                }
-                reply(&web, id, &result);
+                let blocked = switch.borrow().blocked;
+                panel.answer(id, result, state, appearance, blocked);
+                pages.follow(&panel, windows);
             }
             Event::WindowEvent {
                 event: WindowEvent::CloseRequested,
@@ -387,10 +323,10 @@ pub fn run() -> Res<()> {
             Event::MainEventsCleared if last_check.elapsed() >= UI_POLL => {
                 last_check = Instant::now();
                 switch.borrow_mut().maintain();
-                window::settle_least(&window, &mut least);
+                window::settle_least(&panel.window, &mut least);
                 if startup::wait_for_show(0) {
-                    window.set_minimized(false);
-                    window.set_focus()
+                    panel.window.set_minimized(false);
+                    panel.window.set_focus()
                 }
                 if close_with_game && last_game.elapsed() >= GAME_POLL {
                     last_game = Instant::now();

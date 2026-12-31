@@ -221,6 +221,14 @@ pub(super) struct Tree {
     pub icons: Vec<String>,
     #[serde(skip)]
     pub shapes: Vec<ShapeGroup>,
+    /// Parents come before their children.
+    #[serde(skip)]
+    pub objects: Vec<Object>,
+}
+
+pub(super) struct Object {
+    pub item: Item,
+    pub depth: usize,
 }
 
 pub(super) struct ShapeGroup {
@@ -354,6 +362,7 @@ impl Tree {
             }
         }
         tree.separate_shapes();
+        tree.separate_objects();
         // VRChat adds Quick Actions at runtime. Never trust a manifest to define it.
         tree.menus[0].push(Item {
             label: "Quick Actions".into(),
@@ -413,6 +422,73 @@ impl Tree {
             }
             emptied = parents;
         }
+    }
+
+    // Runtime Object exports a folder of switches for Local and Global. The
+    // children of an object are in a folder with its label. A folder with
+    // anything else in it stays in Expression.
+    fn separate_objects(&mut self) {
+        let mut objects = Vec::new();
+        let mut rows = std::mem::take(&mut self.menus[0]);
+        rows.retain(|row| {
+            let Some(menu) = row.menu.filter(|_| row.parameter.is_none()) else {
+                return true;
+            };
+            let mut found = Vec::new();
+            let only = self.collect_objects(menu, 0, &mut BTreeSet::from([0]), &mut found);
+            if !only || found.is_empty() {
+                return true;
+            }
+            objects.append(&mut found);
+            false
+        });
+        self.menus[0] = rows;
+        self.objects = objects;
+    }
+
+    fn is_object(&self, item: &Item) -> bool {
+        item.kind == Kind::Toggle
+            && item.value == 1.
+            && item.parameter.as_ref().is_some_and(|key| {
+                key.strip_prefix("VRCQ_OB_L_")
+                    .or_else(|| key.strip_prefix("VRCQ_OB_G_"))
+                    .is_some_and(|s| s.len() == 16 && s.bytes().all(|c| c.is_ascii_hexdigit()))
+                    && self.types.get(key) == Some(&Scalar::Bool)
+            })
+    }
+
+    /// False if the folder holds something else.
+    fn collect_objects(
+        &self,
+        menu: usize,
+        depth: usize,
+        seen: &mut BTreeSet<usize>,
+        found: &mut Vec<Object>,
+    ) -> bool {
+        if depth >= MAX_DEPTH || !seen.insert(menu) {
+            return false;
+        }
+        let rows = &self.menus[menu];
+        let (switches, folders): (Vec<_>, Vec<_>) =
+            rows.iter().partition(|item| self.is_object(item));
+        if folders.iter().any(|folder| {
+            folder.menu.is_none()
+                || folder.parameter.is_some()
+                || !switches.iter().any(|item| item.label == folder.label)
+        }) {
+            return false;
+        }
+        switches.into_iter().all(|item| {
+            found.push(Object {
+                item: item.clone(),
+                depth,
+            });
+            folders
+                .iter()
+                .filter(|folder| folder.label == item.label)
+                .filter_map(|folder| folder.menu)
+                .all(|child| self.collect_objects(child, depth + 1, seen, found))
+        })
     }
 
     pub fn item(&self, path: &[usize]) -> Option<&Item> {

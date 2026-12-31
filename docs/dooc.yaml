@@ -6,11 +6,19 @@ system:
     default_layout: false
 document:
   title: VRCQ Guide
-  url: index.md
+  url: README.md
   icon: images/icon.svg
   sidebar:
     title: {eng: VRCQ Guide, jpn: VRCQ ガイド}
   children:
+    - document:
+        title: vrcq.dev
+        url: website.md
+        icon: icons/worlds.svg
+    - document:
+        title: Find a task
+        url: index.md
+        icon: icons/use.svg
     - document:
         title: Getting started
         url: start.dooc.yaml

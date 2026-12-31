@@ -36,15 +36,6 @@ impl Package {
         })
     }
 
-    /// The setup file that opened this window. It needs no download.
-    pub fn bundled(bytes: &[u8]) -> Self {
-        Self {
-            version: env!("CARGO_PKG_VERSION").into(),
-            size: bytes.len(),
-            digest: format!("{:x}", Sha256::digest(bytes)),
-        }
-    }
-
     pub fn read(&self, mut reader: impl Read, mut progress: impl FnMut(usize)) -> Result<Vec<u8>> {
         let mut bytes = vec![0; self.size];
         let mut read = 0;
@@ -75,14 +66,6 @@ pub fn language<'a>(tag: &str, chosen: &'a str) -> &'a str {
     } else {
         "en"
     }
-}
-
-/// Offer the bundled version in order, even offline or before it is published.
-pub fn include(packages: &mut Vec<Package>, bundled: Package) {
-    packages.retain(|p| p.version != bundled.version);
-    let key = version(&bundled.version);
-    let at = packages.partition_point(|p| version(&p.version) > key);
-    packages.insert(at, bundled);
 }
 
 pub fn list(mut get: impl FnMut(&str) -> Result<Vec<u8>>) -> Result<Vec<Package>> {
@@ -157,19 +140,19 @@ mod tests {
     }
 
     #[test]
-    fn the_bundled_version_is_listed_once_in_order() {
-        let own = Package::bundled(b"setup");
-        own.check(b"setup").unwrap();
-        let mut packages = Vec::new();
-        for expected in [1, 1] {
-            include(&mut packages, own.clone());
-            assert_eq!(packages.len(), expected);
-        }
-        let items = [item("v65535.0.0"), item("v0.0.1")];
-        let mut packages = list(|_| Ok(serde_json::to_vec(&items).unwrap())).unwrap();
-        include(&mut packages, own.clone());
-        let versions: Vec<_> = packages.iter().map(|p| p.version.as_str()).collect();
-        assert_eq!(versions, ["65535.0.0", own.version.as_str(), "0.0.1"]);
+    fn the_online_installer_never_downloads_itself() {
+        let mut release = item("v1.0.0");
+        let mut installer = release["assets"][0].clone();
+        installer["name"] = json!("VRCQ-Installer.exe");
+        installer["size"] = json!(42);
+        release["assets"]
+            .as_array_mut()
+            .unwrap()
+            .insert(0, installer);
+        assert_eq!(Package::from_release(&release).unwrap().size, 3);
+        release["assets"].as_array_mut().unwrap().pop();
+        assert!(Package::from_release(&release).is_none());
+        assert!(list(|_| Ok(b"[]".to_vec())).unwrap().is_empty());
     }
 
     #[test]

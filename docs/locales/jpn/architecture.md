@@ -36,7 +36,8 @@ VRCQ は Rust で書いた 1 つの Windows アプリです。画面は WebView2
 | --- | --- | --- |
 | 画面 | `ui/` | TypeScript と CSS。1 つの HTML にまとめて実行ファイルに入れます |
 | エンジン | `src/engine/` | OSC の送受信、操作の選択、押下の管理、撮影計画 |
-| 設定と形式 | `src/model/` | 設定ファイル、`.vrcq.json` の検証 |
+| ポーズとアニメーション | `src/pose/` | 関節の計算、再生、[モーションファイル](motion.md)の変換 |
+| 設定と形式 | `src/model.rs`、`src/model/` | 設定ファイル、`.vrcq.json` の検証 |
 | 検出 | `src/query.rs` | OSCQuery でパラメーターと型を読みます |
 | MCP | `src/mcp/` | HTTP サーバーと stdio の中継 |
 | アカウント連携 | `src/cloud/`、`src/hot_reload/` | 一覧、通知、アバターの更新確認 |

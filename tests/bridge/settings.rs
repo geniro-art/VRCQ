@@ -12,7 +12,7 @@ fn installer_changes_only_the_language() {
     Config::set_language(&root.0, "ja").unwrap();
     let config = Config::load(&root.0).unwrap();
     assert_eq!(config.locale, "ja");
-    assert!(config.osc);
+    assert!(config.osc && config.input);
     let mut settings = json!({"locale":"ja","hotReload":true,"otherVersion":{"keys":[1,2]}});
     fs::write(&path, settings.to_string()).unwrap();
     Config::set_language(&root.0, "en").unwrap();
@@ -121,19 +121,19 @@ fn each_profile_keeps_its_own_settings() {
     assert_eq!(json!(load().appearance.palette), "neon");
     ok(theme("mono"));
     ok(presets(json!([])));
-    ok(json!({"op":"settings","input":true,"locale":"en"}));
+    ok(json!({"op":"settings","input":false,"locale":"en"}));
     ok(json!({"op":"settings","activeProfile":0}));
     let zero = load();
     assert_eq!(json!(zero.appearance.palette), "neon");
     assert_eq!(zero.status_presets.len(), 1);
-    assert!(!zero.input);
+    assert!(zero.input);
     // The language belongs to the window.
     assert_eq!(zero.locale, "en");
     // A new number keeps the settings. A removed profile leaves none behind.
     ok(json!({"op":"settings","launchProfiles":[{"id":0},{"id":5}]}));
     ok(json!({"op":"settings","activeProfile":5}));
     assert_eq!(json!(load().appearance.palette), "mono");
-    assert!(load().input);
+    assert!(!load().input);
     ok(json!({"op":"settings","launchProfiles":[{"id":0}]}));
     assert_eq!(json!(load().appearance.palette), "neon");
     let text = fs::read_to_string(root.0.join("settings.json")).unwrap();

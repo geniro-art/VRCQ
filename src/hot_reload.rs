@@ -5,11 +5,12 @@ pub(crate) mod api;
 pub(crate) mod pipeline;
 #[cfg(any(windows, test))]
 mod session;
+mod watch;
 #[cfg(windows)]
 mod windows;
 
 use crate::{engine::Engine, model::Res};
-use api::{Build, Device, Error, Reply, Request, valid_cookie};
+use api::{Device, Error, Reply, Request, valid_cookie};
 use serde_json::{Value, json};
 use std::{
     collections::BTreeMap,
@@ -17,24 +18,9 @@ use std::{
     thread,
     time::{Duration, Instant},
 };
+use watch::Watch;
 
-// Periodic checks cover missed events, including re-uploads that produce no
-// notification. Only a matching push can bring a check forward.
-const POLL: Duration = Duration::from_secs(60);
-const RECONCILE: Duration = Duration::from_secs(600);
-const SETTLE: Duration = Duration::from_secs(2);
-const MIN_GAP: Duration = Duration::from_secs(5);
 const QR_RETRY: Duration = Duration::from_secs(15);
-
-struct Watch {
-    id: String,
-    epoch: u64,
-    build: Option<Build>,
-    notified: Option<Instant>,
-    // Before sending a change, confirm the ID on a fresh OSCQuery tree.
-    confirm: Option<(u64, Instant, Build)>,
-    sent: bool,
-}
 
 /// What the sign-in window reports. It never sees or passes on a password.
 #[derive(Debug, PartialEq)]
@@ -293,7 +279,7 @@ impl HotReload {
                 if self.pipeline.poll(auth, worn, now)
                     && let Some(w) = &mut self.watch
                 {
-                    w.notified.get_or_insert(now);
+                    w.notify(now);
                 }
             } else {
                 self.pipeline.stop();
@@ -312,7 +298,11 @@ impl HotReload {
             self.job = None;
             self.accept(result, e, now);
         }
-        self.confirm(e, now);
+        if let Some(w) = &mut self.watch
+            && let Err(err) = w.tick(e, now)
+        {
+            self.error = Some(err);
+        }
         if let Some(device) = &self.device {
             if self.approval_at.is_some_and(|at| now >= at) {
                 self.approval_at = Some(now + device.interval);
@@ -330,24 +320,9 @@ impl HotReload {
         let online = self.streaming();
         let w = self.watch.as_mut()?;
         let auth = self.session.as_ref()?;
-        if w.confirm.is_some() {
+        if !w.check_due(now, self.last_check, online && self.error.is_none()) {
             return None;
         }
-        let interval = if let Some(event) = w.notified {
-            // Batch bursts and allow the package metadata to become visible.
-            if now < event + SETTLE {
-                return None;
-            }
-            MIN_GAP
-        } else if online && w.build.is_some() && self.error.is_none() {
-            RECONCILE
-        } else {
-            POLL
-        };
-        if self.last_check.is_some_and(|at| now < at + interval) {
-            return None;
-        }
-        w.notified = None;
         self.last_check = Some(now);
         Some(Request::Avatar {
             id: w.id.clone(),
@@ -358,31 +333,18 @@ impl HotReload {
     fn track(&mut self, e: &Engine) {
         // The account and browser approval outlive the optional avatar watch.
         let target = e.reload_target().filter(|_| e.hot_reload_enabled());
-        if self.watch.as_ref().map(|w| (w.id.as_str(), w.epoch)) == target {
+        if self.watch.as_ref().map(Watch::target) == target {
+            return;
+        }
+        if let (Some((id, epoch)), Some(w)) = (target, &mut self.watch)
+            && w.acknowledge(id, epoch)
+        {
             return;
         }
         // Discard the receiver even for A -> B -> A while HTTP was in flight.
         self.job = None;
         self.error = None;
-        // VRChat may echo /avatar/change after our own reload request.
-        // Keep its new baseline so a second upload before the next poll is visible.
-        if let (Some((id, epoch)), Some(w)) = (target, &mut self.watch)
-            && id == w.id
-            && w.sent
-            && epoch == w.epoch.wrapping_add(1)
-        {
-            w.epoch = epoch;
-            w.confirm = None;
-            return;
-        }
-        self.watch = target.map(|(id, epoch)| Watch {
-            id: id.into(),
-            epoch,
-            build: None,
-            notified: None,
-            confirm: None,
-            sent: false,
-        });
+        self.watch = target.map(|(id, epoch)| Watch::new(id, epoch));
     }
 
     fn sign_out(&mut self) {
@@ -393,6 +355,11 @@ impl HotReload {
 
     #[cfg_attr(not(windows), expect(unused_variables))]
     fn failed(&mut self, error: Error, e: &mut Engine, now: Instant) {
+        if error != Error::NoWindows
+            && let Some(w) = &mut self.watch
+        {
+            w.stop_rechecks();
+        }
         match error {
             Error::Session => {
                 #[cfg(windows)]
@@ -461,55 +428,12 @@ impl HotReload {
                 self.track(e);
             }
             Reply::Avatar(build) => {
-                let Some(w) = self.watch.as_mut() else { return };
-                if e.reload_target() != Some((&w.id, w.epoch)) {
-                    return;
-                }
-                let changed = match &w.build {
-                    Some(previous) if build.older_than(previous) => return,
-                    Some(previous) => build.changed(previous),
-                    None => build.uploaded_after(e.avatar_since()),
-                };
-                if !changed {
-                    w.sent = false;
-                    w.build = Some(build);
-                } else if let Some((rev, _)) = e.avatar_tree() {
-                    e.refresh = true;
-                    w.confirm = Some((rev, now + Duration::from_secs(8), build));
-                } else {
-                    self.apply(e, build);
+                if let Some(w) = &mut self.watch
+                    && e.reload_target() == Some(w.target())
+                {
+                    w.observe(build, e.avatar_since());
                 }
             }
-        }
-    }
-
-    fn confirm(&mut self, e: &mut Engine, now: Instant) {
-        let Some(w) = self.watch.as_mut() else { return };
-        let Some((before, expires, _)) = &w.confirm else {
-            return;
-        };
-        if now >= *expires {
-            w.confirm = None;
-            self.error = Some(Error::Unconfirmed);
-        } else if e
-            .avatar_tree()
-            .is_some_and(|(rev, valid)| valid && rev > *before)
-        {
-            let (_, _, build) = w.confirm.take().unwrap();
-            self.apply(e, build);
-        }
-    }
-
-    fn apply(&mut self, e: &mut Engine, build: Build) {
-        let Some(w) = &mut self.watch else { return };
-        if e.reload_target() != Some((&w.id, w.epoch)) || !e.hot_reload_enabled() {
-            return;
-        }
-        if e.reload_avatar(&w.id).is_ok() {
-            w.sent = true;
-            w.build = Some(build);
-        } else {
-            self.error = Some(Error::Unconfirmed);
         }
     }
 
@@ -540,22 +464,14 @@ impl HotReload {
             }
         } else if self.signing_in || self.device.is_some() {
             "pending"
-        } else if self.job.is_some() || w.is_some_and(|w| w.confirm.is_some()) {
+        } else if self.job.is_some() {
             "checking"
         } else if self.session.is_none() {
             "unlinked"
         } else if !e.hot_reload_enabled() {
             "linked"
         } else if let Some(w) = w {
-            if w.sent {
-                "sent"
-            } else if w.build.is_some() && self.streaming() {
-                "watching"
-            } else if w.build.is_some() {
-                "polling"
-            } else {
-                "waiting"
-            }
+            w.status(self.streaming())
         } else {
             "idle"
         };
@@ -566,7 +482,7 @@ impl HotReload {
             "code":self.device.as_ref().map(|d| &d.user_code),
             "qrWait":self.qr_wait(Instant::now()),
             "qr":self.device.as_ref().map(|d| &d.qr),
-            "version":w.and_then(|w| w.build.as_ref()).map(|b| b.version),
+            "version":w.and_then(Watch::version),
         })
     }
 }

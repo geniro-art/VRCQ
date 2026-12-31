@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | Check for updates | Looks for a new version. [Install and update](install.md) | |
 | Display language | 日本語, English, 한국어, 简体中文, Español, Português | Auto |
-| Mouse & key bindings | Uses gimmicks with keys. [Keys and mouse](keys.md) | Off |
+| Mouse & key bindings | [Gimmick keys](keys.md) and [animation shortcuts](motion.md) | On for a fresh install of the development build, off in 0.0.18 |
 | Switch windows | The key that goes to and from VRChat | `Ctrl`+`Shift`+`Q` |
 | Detect compatible avatars | Shows matching controls by itself | On |
 | Pause gimmicks while the in-game camera is open | Prevents accidents while shooting | On |

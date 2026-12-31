@@ -96,6 +96,12 @@ svg{flex:none}
 .stack,#fields{display:grid;gap:10px}
 
 #titlebar{display:flex;position:relative;flex:none;height:32px;user-select:none;app-region:drag}
+/* A window for one page has no list. Its title bar says which page it is. */
+#pageTitle{display:none;align-self:center;margin-left:12px;font-size:12.5px;letter-spacing:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+[data-page] #stage>header,[data-page] #titlebar>[data-action="window:maximize"]{display:none}
+[data-page] #pageTitle{display:block}
+[data-page] #titlebar>button{width:38px}
+[data-page] main{padding:6px 12px 12px}
 #caption{--mark:20px;flex:none}
 #caption svg{display:block;width:var(--mark);height:var(--mark)}
 #titlebar>button{app-region:no-drag;width:46px;min-height:0;border:0;border-radius:0;padding:0;cursor:default;background:transparent;outline-offset:-3px}
@@ -109,11 +115,24 @@ svg{flex:none}
 #titlebar [aria-pressed=true] svg{fill:currentColor}
 #titlebar:not([data-maximized]) [data-action="window:maximize"] svg:last-child,
 #titlebar[data-maximized] [data-action="window:maximize"] svg:first-child,
-body:has(#titlebar:is([hidden],[data-maximized])) #top-edge{display:none}
-#top-edge{display:flex;position:fixed;z-index:9;inset:0 0 auto;height:4px;app-region:no-drag;touch-action:none}
-[data-resize=nw]{width:8px;cursor:nw-resize}
-[data-resize=n]{flex:1;cursor:n-resize}
-[data-resize=ne]{width:8px;cursor:ne-resize}
+body:has(#titlebar:is([hidden],[data-maximized])) #window-edges{display:none}
+/* Keep the scrollbar thumb clear of the strip used for resizing. */
+body:has(#titlebar:not([hidden],[data-maximized])) main::-webkit-scrollbar{width:10px;height:10px}
+body:has(#titlebar:not([hidden],[data-maximized])) main::-webkit-scrollbar-thumb:vertical{border-right-width:5px}
+body:has(#titlebar:not([hidden],[data-maximized])) main::-webkit-scrollbar-thumb:horizontal{border-bottom-width:5px}
+#window-edges{
+  position:fixed;z-index:9;inset:0;pointer-events:none;display:grid;
+  grid-template:10px 1fr 10px / 10px 1fr 10px
+}
+[data-resize]{pointer-events:auto;app-region:no-drag;touch-action:none}
+[data-resize=nw]{cursor:nw-resize}
+[data-resize=n]{height:4px;cursor:n-resize}
+[data-resize=ne]{cursor:ne-resize}
+[data-resize=w]{width:4px;cursor:w-resize}
+[data-resize=e]{grid-column:3;justify-self:end;width:4px;cursor:e-resize}
+[data-resize=sw]{cursor:sw-resize}
+[data-resize=s]{align-self:end;height:4px;cursor:s-resize}
+[data-resize=se]{cursor:se-resize}
 
 /* Sidebar. The icons keep their place as it collapses. */
 header{
@@ -144,16 +163,18 @@ nav button[aria-current]:not([data-open]){background:var(--pressed-bg)}
 nav button[aria-current]:not([data-open])::before{background:var(--accent-ink)}
 .nav-row{position:relative;flex:none;display:flex}
 .nav-row>button:first-child{padding-right:36px}
-.nav-row:has(>input)>button:first-child{padding-right:25px}
+.nav-row:has(>.nav-window)>button:first-child{padding-right:30px}
 /* A zero-width column keeps the rows themselves at full width. */
 .nav-pages{display:grid;grid-template-columns:minmax(0,1fr) 0}
-.nav-pages button{padding-right:22px}
-nav input[type=checkbox]{position:relative;z-index:1;width:14px;height:14px;max-width:none;margin:0 0 0 -20px;align-self:center;opacity:.62}
-.nav-row>input[type=checkbox]{position:absolute;right:6px;top:calc(50% - 7px)}
-nav input[type=checkbox]:is(:hover,:focus-visible,:checked){opacity:1}
-header[data-collapsed] nav input{display:none}
+.nav-pages button:not(.nav-window){padding-right:28px}
+nav .nav-window{position:relative;z-index:1;width:30px;height:auto;min-height:0;align-self:stretch;margin-left:-30px;padding:0;justify-content:center;opacity:.5}
+.nav-row>.nav-window{position:absolute;right:0;top:0;height:100%}
+nav .nav-window::before{content:none}
+nav .nav-window:is(:hover,:focus-visible,[aria-pressed=true]){opacity:1}
+nav .nav-window[aria-pressed=true]{color:var(--accent-ink)}
+header[data-collapsed] .nav-window{display:none}
 header[data-collapsed] .nav-pages{grid-template-columns:minmax(0,1fr)}
-header[data-collapsed] .nav-pages button{padding-right:0}
+header[data-collapsed] .nav-pages button:not(.nav-window){padding-right:0}
 nav .nav-fold{position:absolute;right:0;top:0;width:36px;height:100%;padding:0;justify-content:center}
 nav .nav-fold::before{content:none}
 header[data-collapsed] .nav-fold{display:none}
@@ -161,16 +182,16 @@ header[data-collapsed] .nav-row>button:first-child{padding-right:0}
 .nav-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;text-align:left}
 .nav-label>span{display:inline-block;transform-origin:left;white-space:nowrap;vertical-align:top}
 .nav-pages{flex:none}
-.nav-pages button{height:clamp(18px,var(--page-height),30px);padding-left:42px;gap:8px}
+.nav-pages button:not(.nav-window){height:clamp(18px,var(--page-height),30px);padding-left:42px;gap:8px}
 /* The guide runs from the parent's icon to each page's icon. */
-.nav-pages button::after{
+.nav-pages button:not(.nav-window)::after{
   content:"";position:absolute;left:24px;top:0;width:13px;height:calc(50% + 1px);
   border:solid var(--divider);border-width:0 0 1px 1px
 }
-.nav-pages button:first-child::after{top:-7px;height:calc(50% + 8px)}
-.nav-pages button:not(:first-child)::after{top:-50%;height:calc(100% + 1px)}
-.nav-pages button[aria-current]::after,.nav-pages button:has(~[aria-current])::after{border-left-color:var(--accent-ink)}
-.nav-pages button[aria-current]::after{border-bottom-color:var(--accent-ink);z-index:1}
+.nav-pages button:not(.nav-window):first-child::after{top:-7px;height:calc(50% + 8px)}
+.nav-pages button:not(.nav-window):not(:first-child)::after{top:-50%;height:calc(100% + 1px)}
+.nav-pages button:not(.nav-window)[aria-current]::after,.nav-pages button:not(.nav-window):has(~[aria-current])::after{border-left-color:var(--accent-ink)}
+.nav-pages button:not(.nav-window)[aria-current]::after{border-bottom-color:var(--accent-ink);z-index:1}
 /* Divide the available height among the visible pages. Leave an extra
    two pixels for each top-level row, even with the connection stacked. */
 header>nav{
@@ -185,8 +206,8 @@ header>nav .nav-row>button:first-child{height:clamp(20px,var(--page-height) + 2p
 #sidebar-edge:is(:hover,:active,:focus-visible){background:linear-gradient(var(--accent-line),var(--accent-line)) center/2px no-repeat;outline:0}
 /* The name floats beside its icon, outside the scrolling list. */
 header[data-collapsed] nav button{anchor-name:--nav;anchor-scope:--nav}
-header[data-collapsed] .nav-pages button{padding-left:16px}
-header[data-collapsed] .nav-pages button::after{top:-7px;height:14px;width:0;border-bottom:0}
+header[data-collapsed] .nav-pages button:not(.nav-window){padding-left:16px}
+header[data-collapsed] .nav-pages button:not(.nav-window)::after{top:-7px;height:14px;width:0;border-bottom:0}
 header[data-collapsed] .nav-label{
   position:fixed;position-anchor:--nav;left:calc(anchor(right) + 6px);top:anchor(center);transform:translateY(-50%);padding:4px 9px;opacity:0;pointer-events:none;
   border-radius:var(--control-radius);font-size:12px;line-height:18px
@@ -311,28 +332,8 @@ dialog:has(.osc-guide){width:min(780px,95vw)}
 #pages{flex:1;min-height:0;display:flex}
 main{min-width:0;container:page/inline-size;overflow:auto;flex:1;display:flex;flex-direction:column;padding:clamp(10px,2vh,18px) clamp(12px,2.4vw,28px)}
 main>*{margin-inline:auto;width:min(100%,840px);flex:none}
-/* Ticked pages stand in columns that share the window. sizeColumns sets their
-   shares and keeps the window wide enough. A small screen scrolls sideways. */
-#pages:has(>.side){overflow:auto hidden}
-/* More panes than fit, as in a maximized window: a bar thick enough to grab. */
-#pages::-webkit-scrollbar{height:14px}
-#pages::-webkit-scrollbar-track{border-top:1px solid var(--divider);background:var(--page)}
-#pages::-webkit-scrollbar-thumb{border:3px solid transparent;background-clip:padding-box;background-color:color-mix(in srgb,var(--accent-ink) 40%,var(--muted))}
-#pages::-webkit-scrollbar-thumb:is(:hover,:active){background-color:var(--accent-ink)}
-#pages:has(>.side)>main{padding-inline:clamp(10px,1.2cqi,18px)}
-main.side{border-left:1px solid var(--divider)}
 .column-edge{position:relative;z-index:4;flex:none;width:9px;margin-inline:-4px -5px;cursor:col-resize;touch-action:none}
 .column-edge:is(:hover,:active,:focus-visible){background:linear-gradient(var(--accent-line),var(--accent-line)) center/2px no-repeat;outline:0}
-main>.side-title{width:100%;margin-bottom:8px}
-.side-title h2{font-size:14px}
-/* A column grows open and folds away, and its neighbors glide along. */
-@media(prefers-reduced-motion:no-preference){
-  .side{animation:side-open .26s cubic-bezier(.2,.8,.2,1)}
-  #pages>.side[data-leaving]{animation:side-open .2s cubic-bezier(.4,0,.8,.4) reverse forwards;overflow:hidden;pointer-events:none}
-  @keyframes side-open{from{flex:0 0 0px;min-width:0;padding-inline:0;border-left-width:0;opacity:0}}
-  nav input[type=checkbox]:checked:after{animation:tick .18s ease-out}
-  @keyframes tick{from{opacity:0;scale:.4}}
-}
 :is(#content,.content){display:flex;flex-direction:column;align-items:stretch;gap:10px;flex:auto}
 :is(#content,.content)>.section:not(:first-child){margin-top:6px}
 /* The light of the effect lies on a card. Its color stays clear, so the window shows through. */
@@ -626,8 +627,8 @@ main:has(.input-pad,.input-utility)>*{width:min(100%,1000px)}
 .menu-quick .menu-row{justify-content:flex-start}
 .menu-native{display:flex;align-items:center;gap:7px;padding:3px 7px;min-height:32px;color:var(--muted)}
 .menu-native small{font-size:12px}
-main:has(#expressions,#shapeKeys){scrollbar-gutter:stable}
-:is(#expressions,#shapeKeys) button{user-select:none}
+main:has(#expressions,#shapeKeys,#objects){scrollbar-gutter:stable}
+:is(#expressions,#shapeKeys,#objects) button{user-select:none}
 .menu-row{
   width:100%;text-align:left;border:0;gap:7px;padding:3px 7px;min-height:32px;
   background:transparent;outline-offset:-2px;color:var(--muted)
@@ -657,17 +658,20 @@ main:has(#expressions,#shapeKeys){scrollbar-gutter:stable}
 .menu-axes output{flex:none;min-width:5em;text-align:right}
 .shape-search{padding:8px}
 .shape-search input{width:100%}
-#shapeKeys .shape-search{padding:2px 0 6px}
-#shapeKeys section{padding:10px 0}
-#shapeKeys :is(h3,summary){display:flex;align-items:center;gap:7px;min-height:32px;padding:0 7px}
-#shapeKeys h3{margin:0;color:var(--ink);font-size:14px}
-#shapeKeys h3 svg{color:var(--tree-icon)}
-#shapeKeys h3 small{font-size:12px;color:var(--muted)}
+:is(#shapeKeys,#objects) .shape-search{padding:2px 0 6px}
+:is(#shapeKeys,#objects) section{padding:10px 0}
+:is(#shapeKeys,#objects) :is(h3,summary){position:relative;display:flex;align-items:center;gap:7px;min-height:32px;padding:0 7px}
+:is(#shapeKeys,#objects) h3{margin:0;color:var(--ink);font-size:14px}
+:is(#shapeKeys,#objects) h3 svg{color:var(--tree-icon)}
+:is(#shapeKeys,#objects) h3 small{font-size:12px;color:var(--muted)}
 #shapeKeys summary{border-radius:var(--control-radius);cursor:pointer;color:var(--muted);list-style:none}
 #shapeKeys summary span{overflow-wrap:anywhere}
 #shapeKeys summary:hover{background:var(--hover-bg);color:var(--ink)}
 #shapeKeys details[open] summary svg{transform:rotate(90deg)}
-#shapeKeys p{color:var(--muted);text-align:center}
+:is(#shapeKeys,#objects) p{color:var(--muted);text-align:center}
+/* An object is not visible while its parent is off. */
+#objects .menu-row[aria-checked=false]+ul{opacity:.55}
+#objects .menu-row{width:100%}
 .shape-row:not([hidden]){display:flex;align-items:center;gap:6px;padding:2px 7px}
 .shape-row label{flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(60px,1.2fr) 4em;align-items:center;gap:12px}
 .shape-row span{overflow-wrap:anywhere}

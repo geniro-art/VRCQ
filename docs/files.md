@@ -7,7 +7,7 @@ VRCQ keeps its data in `%LOCALAPPDATA%\VRCQ`, separately for each Windows user. 
 | `settings.json` | Settings and controls you registered | Everything returns to defaults |
 | `mcp.token` | The MCP token | A new one is made when you next turn on MCP |
 | `cloud.sqlite3` | Your encrypted VRChat session | You are unlinked |
-| `Exports` | Exported `.vrcq.json` files | Those files are gone |
+| `Exports` | Animations, and exported `.vrcq.json` files | Those files are gone |
 | `Avatars`, `Expressions` | Avatar data in an older format | Controls may disappear on older avatars |
 | `Windows` | Settings of extra windows | Extra windows return to defaults |
 | `View` | Working data of WebView2 | It is made again |
@@ -16,7 +16,12 @@ Only the `Manifests` folder is elsewhere, next to `VRCQ.exe`.
 
 ## Back up or move to another PC
 
-Close VRCQ and copy `settings.json`. Put it in the same place on the other PC to carry over your settings. Copy your files in `Manifests` too.
+Close VRCQ before copying any files.
+
+- Copy `settings.json` for your preferences, shortcuts and saved statuses.
+- Copy `Exports` for [custom animations](motion.md) and exported controls. Keep the same file names so shortcuts still find them.
+- If you use extra [profile windows](profiles.md), copy their `settings.json` and `Exports` from `Windows\<number>` too.
+- Copy your own files in `Manifests` into the folder next to `VRCQ.exe` on the new PC.
 
 `cloud.sqlite3` cannot be read on another PC or by another Windows user. [Link](account.md) again after moving.
 
@@ -29,8 +34,10 @@ Change settings in the window when you can. If you edit the file, close VRCQ fir
 | `osc` | `true` | OSC connection |
 | `port` | `0` | Send port. 0 is Auto |
 | `launchProfiles` | One, number 0 | Launch profiles: `id`, `name`, `desktop` |
-| `oscTargets` | `[0]` | Profile numbers to connect |
-| `input` | `false` | Mouse & key bindings |
+| `activeProfile` | `0` | The launch profile this window controls |
+| `profileSettings` | Omitted when empty | Settings of the other profiles, by profile number |
+| `statusPresets` | `[]` | Up to 24 saved `status` and `message` pairs per profile |
+| `input` | `true` | Mouse & key bindings |
 | `focusKey` | `"Ctrl+Shift+Q"` | Switch windows. Empty is off |
 | `keyOverrides` | None | Keys you changed |
 | `poseKeys` | `[]` | Animation keys: `clip`, `key`, `taps`, `times` (missing: repeats until the next press) |
@@ -47,10 +54,14 @@ Change settings in the window when you can. If you edit the file, close VRCQ fir
 | `unityStartupHeadless` | None | Start with Unity without a window |
 | `locale` | `""` | `ja` `en` `ko` `zh` `es` `pt`, or empty for Auto |
 | `appearance` | | `theme`, `palette`, `accent`, `style`, `effects` |
-| `sidebar` | `{"collapsed":false,"width":168}` | The page list. Width is 140–320. `beside` lists the pages shown side by side, `widths` their widths and those of the pose page's list and controls (`poseList`, `poseInspector`), `folded` the closed branches and panels |
+| `sidebar` | `{"collapsed":false,"width":168}` | The page list. Width is 140–320. `widths` are those of the pose page's list and controls (`poseList`, `poseInspector`), `folded` the closed branches and panels |
+| `pageWindows` | `[]` | Pages open in their own windows, such as `expressions` |
+| `windowPlaces` | `{}` | The place and size of each of those windows. With `sized`, you chose the size |
 | `library` | `[]` | Manual registration. `mode` is `auto`, `always` or `off` |
 
-Whether automatic startup is on is stored in Windows, not in this file.
+Settings for the active profile appear at the top level. When reading an older file, VRCQ uses the first number in `oscTargets` as `activeProfile`. It leaves `oscTargets` out the next time it saves.
+
+Windows stores the automatic startup setting separately.
 
 | Edition | Stored in |
 | --- | --- |
@@ -68,6 +79,8 @@ Whether automatic startup is on is stored in Windows, not in this file.
 VRCQ uses a few other options itself for automatic startup and extra windows.
 
 ## Installer options
+
+For a silent install, download `VRCQ-Setup.exe` for the version you need. The options below apply to that package. The development build also includes a separate online installer, `VRCQ-Installer.exe`. See [Install and update](install.md).
 
 | Option | Behavior |
 | --- | --- |

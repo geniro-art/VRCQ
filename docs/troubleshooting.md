@@ -69,9 +69,23 @@ Add [VRCQ for Unity](unity.md) to your project and upload the avatar again. If y
 </details>
 
 <details>
+<summary>ShapeKey or Object is empty</summary>
+
+Check the [Unity package](unity.md) version and select the keys or objects you need. Build for Windows, wear that build and leave **Send port** on Auto. Clear the search field. If a switch is on but an item stays hidden, check its parents under [Object](expressions.md).
+
+</details>
+
+<details>
+<summary>A pose moves in the editor but not in VRChat</summary>
+
+Turn on **Show in VRChat** on the [Pose page](avatar.md). Check the chain and use an avatar built with **Runtime Pose** for fingers. In VR, OSC trackers can move part of the body. They leave out the head, wrists and fingers.
+
+</details>
+
+<details>
 <summary>Wardrobe, Friends or Worlds do not work</summary>
 
-Check your [account link](account.md). If it says **Link again**, do so. If it says **Rate limited**, wait a while. Refreshing over and over can make the wait longer.
+For Wardrobe, also check the [OSC connection](connect.md). Check your [account link](account.md). If it says **Link again**, do so. If it says **Rate limited**, wait a while. Refreshing over and over can make the wait longer.
 
 </details>
 

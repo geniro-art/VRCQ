@@ -36,29 +36,38 @@ DESKTOP_FILES = ("examples/Studio/portrait.json",)
 EMOTES = ("VRCQ Emotes.prefab", "VRCQ Emotes.vrcq.json")
 
 
+def embedded_asset(binary: bytes, name: str, skip: int = 0) -> Path:
+    # Different Cargo profiles can leave several copies of each build output.
+    for path in (EXE.parent / "build").glob(f"vrcq-*/out/{name}"):
+        asset = path.read_bytes()[skip:]
+        if asset and asset in binary:
+            return path
+    raise AssertionError(f"Rebuild the Windows executable with {name}")
+
+
 def validate_build():
     if not __debug__:
         raise SystemExit("Run packaging with Python assertions enabled")
     if not EXE.is_file():
         raise SystemExit("Build vrcq.exe first")
     data = EXE.read_bytes()
-    assert data.startswith(b"MZ") and f'VRCQ {VERSION}"'.encode() in data, (
+    page = gzip.decompress(embedded_asset(data, "vrcq.html.gz").read_bytes())
+    assert data.startswith(b"MZ") and f'VRCQ {VERSION}"'.encode() in page, (
         "Rebuild the Windows executable"
     )
     assert VERSION.encode("utf-16le") in data, "Windows version resource is out of date"
     for path in (Path.home(), ROOT):
-        assert (
-            str(path).encode() not in data and str(path).encode("utf-16le") not in data
-        )
+        assert str(path).encode() not in data and str(path).encode() not in page
+        assert str(path).encode("utf-16le") not in data
     assert b"mscoree.dll" not in data.lower() and b"hostfxr.dll" not in data.lower()
-    assert b"__VERSION__" not in data and b"/*CODE*/" not in data, "Invalid desktop UI"
+    assert b"__VERSION__" not in page and b"/*CODE*/" not in page, "Invalid desktop UI"
     for path in (ROOT / "ui").glob("*.ts"):
         if path.name in ("preview.ts", "types.d.ts"):
             continue
         js = path.parent / "dist" / path.with_suffix(".js").name
-        assert js.read_bytes() in data, f"Rebuild the desktop UI for {path.name}"
+        assert js.read_bytes() in page, f"Rebuild the desktop UI for {path.name}"
     for name in ("style.css", "osc-guide.svg"):
-        assert (ROOT / "ui" / name).read_bytes() in data, (
+        assert (ROOT / "ui" / name).read_bytes() in page, (
             f"Rebuild the desktop UI for {name}"
         )
 
@@ -203,10 +212,8 @@ def desktop_files(out):
 
 
 def built_icon():
-    # Select the icon used by this executable even with multiple Cargo profiles.
-    binary = EXE.read_bytes()
-    icons = (EXE.parent / "build").glob("vrcq-*/out/app.ico")
-    return next(p for p in icons if p.read_bytes()[22:] in binary)
+    # Windows embeds the image without the ICO header.
+    return embedded_asset(EXE.read_bytes(), "app.ico", skip=22)
 
 
 def setup_inputs():
@@ -276,8 +283,9 @@ def package_setup(stage):
     desktop_files(stage)
     installer.compile(stage, VERSION, *setup_inputs())
     SETUP.mkdir(exist_ok=True)
-    (stage / installer.SETUP).replace(SETUP / installer.SETUP)
-    print(f"Ready: {(SETUP / installer.SETUP).relative_to(ROOT)} (unsigned)")
+    for name in installer.EXECUTABLES:
+        (stage / name).replace(SETUP / name)
+        print(f"Ready: {(SETUP / name).relative_to(ROOT)} (unsigned)")
 
 
 # Each of these stages its files in a temporary directory.

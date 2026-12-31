@@ -47,13 +47,15 @@ Invites and answers are sent only when you press a button. VRCQ never replies fo
 
 ## Change your profile and status
 
-Open **User** in the page list.
+Open **User** in the page list. You can edit your profile with VRChat closed.
+
+<img src="images/site/user-en.webp" width="680" alt="The User page with a status selector and saved messages">
 
 - **Status** is **Join Me**, **Online**, **Ask Me** or **Do Not Disturb**.
 - **Status message** takes up to 32 characters.
-- You can also edit your **Pronouns** and **Bio**.
+- **Pronouns** takes up to 32 characters and **Bio** up to 512.
 
-Select **Save** to apply. **Keep** stores a color and message, so that you can switch to them later with one press.
+Select **Save** to apply your changes or **Undo** to discard them. **Keep** stores up to 24 combinations of status and message for this profile. Select a saved status to apply it in one click.
 
 ## Status messages
 

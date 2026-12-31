@@ -1,8 +1,4 @@
-初めて使う人は、上から順に読んでください。10 分ほどで、VRCQ から自分のアバターを動かせるようになります。
-
-1. [インストールと更新](install.md)：VRCQ を PC に入れます。
-2. [VRChat とつなぐ](connect.md)：VRChat の OSC をオンにして接続します。
-3. [アバター](avatar.md)：ジャンプやチャットを試します。
+表情やポーズを変えたり、写真を撮ったりする操作は[公式サイトのデモ](https://vrcq.dev/#demo)で試せます。自分のアバターを操作するには、[Windows 版をインストール](install.md)し、VRChat で [OSC をオン](connect.md)にします。
 
 ## 必要なもの
 
@@ -14,11 +10,16 @@
 
 .NET、WSL、PowerShell、Unity は必要ありません。
 
-## あると使える機能が増えるもの
+## 使いたい機能に合わせて準備する
 
-| 追加するもの | 使えるようになること |
+| やりたいこと | 必要なもの |
 | --- | --- |
-| VRCQ に対応したアバターや作品 | [専用ギミック](gimmicks.md)のボタンとキー操作 |
-| [VRCQ for Unity](unity.md) を入れてビルドしたアバター | [Expression Menu](expressions.md) の操作 |
-| VRChat アカウントとの[連携](account.md) | 着替え、フレンド、ワールド、ホットリロード |
-| VRC+ | [Camera Dolly](shots.md) を使った撮影 |
+| チャットの下書き、マイクの操作、身長の調整 | [OSC で接続](connect.md)。アカウント連携や Unity は不要です |
+| 3D モデルでポーズを作る | [ポーズ](avatar.md)を開きます。VRChat が終了していても使えます |
+| ポーズをアバターに反映する | **Runtime Pose** を設定したアバター。VR では OSC トラッカーで一部の部位を動かすこともできます |
+| [カメラ](camera.md)の映像を確認する | VRChat でカメラを開き、Spout をオンにします |
+| [Expression Menu](expressions.md) を開く | [VRCQ for Unity](unity.md) を入れてビルドしたアバター |
+| シェイプキーやオブジェクトを個別に調整する | 対応する Unity パッケージで **Runtime ShapeKey** か **Runtime Object** の対象を選び、再ビルドします |
+| [専用ギミック](gimmicks.md)をキーで使う | 対応アバターや作品を用意し、[キー操作](keys.md)をオンにします |
+| 着替え、ユーザー、フレンド、ワールド、ホットリロード | [VRChat アカウントと連携](account.md)。着替えには OSC 接続も必要です |
+| [Camera Dolly](shots.md) でカメラを動かす | VRC+ |

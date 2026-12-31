@@ -11,7 +11,7 @@ use crate::{
     model::{Res, renumbered},
 };
 use serde_json::{Value, json};
-use std::path::PathBuf;
+use std::{io::Read, path::PathBuf};
 pub struct Runtime {
     pub engine: Engine,
     hot_reload: HotReload,
@@ -140,5 +140,10 @@ impl Runtime {
     }
 }
 pub fn document() -> String {
-    include_str!(concat!(env!("OUT_DIR"), "/vrcq.html")).to_owned()
+    let bytes = include_bytes!(concat!(env!("OUT_DIR"), "/vrcq.html.gz"));
+    let mut html = String::new();
+    flate2::bufread::GzDecoder::new(&bytes[..])
+        .read_to_string(&mut html)
+        .expect("Invalid embedded VRCQ page");
+    html
 }

@@ -16,7 +16,7 @@ namespace PoseEditor {
  let cycle=0
  // The list entry being played, and the session it runs in once sent.
  let current='',sentTo=0,sentAt=0,saved:string[]=[]
- let count=3,height=1.7,trackersReady=false,asked=false,told=false,sync=false,syncAt=0,paintedKeys='',clipTitle='',creating=false
+ let count=3,height=1.7,trackersReady=false,asked=false,told=false,sync=false,syncAt=0,paintedKeys='',clipTitle='',clipFormat='vrma',creating=false
  // The part under the pointer, in the 3D view or in the list of joints.
  let lit='',pointed:{x:number;y:number}|undefined
  // Moves the body in every pose, in shares of the hip height: right, up and forward.
@@ -148,7 +148,7 @@ namespace PoseEditor {
            ${btn('pose:new',icon('keyframe',15)+t('新規','New'),'ghost','role="menuitem"')}
            ${btn('pose:open',icon('folderOpen',15)+t('ファイル','File'),'ghost','role="menuitem"')}
          </div>
-         <input id="poseFile" type="file" accept=".json" hidden>
+         <input id="poseFile" type="file" accept=".vrma,.fbx,.bvh,.anim,.glb,.json" hidden>
        </div>
        <div id="poseStage" class="panel">
          <canvas class="pose-ground"></canvas>${walkPad()}
@@ -210,6 +210,7 @@ namespace PoseEditor {
        <output id="poseClock"></output><span>/</span>
        <input id="poseDuration" type="number" min=".1" max="60" step=".1" value="${duration/1000}" aria-label="${t('長さ（秒）','Length (s)')}"><span>s</span>
        <input id="poseName" type="text" maxlength="60" placeholder="${t('名前','Name')}" aria-label="${t('名前','Name')}" value="${esc(clipTitle)}">
+       <select id="poseFormat" aria-label="${t('ファイル形式','File format')}" title="${t('ファイル形式','File format')}">${choice('vrma','VRMA',clipFormat)}${choice('fbx','FBX',clipFormat)}${choice('bvh','BVH',clipFormat)}${choice('anim','Unity',clipFormat)}</select>
        ${btn('pose:save',icon('save',15)+`<span>${t('保存','Save')}</span>`,'','')}
        ${iconButton('close','cross',t('閉じる','Close'))}
      </div>
@@ -498,11 +499,14 @@ namespace PoseEditor {
    const hint=$('#poseHeadHint')
    if(!hint)return
    const kind=armPart(selected)
-   const group={Arm:'arms',Shoulder:'arms',Elbow:'arms',Hand:'arms',Leg:'legs',Knee:'legs',Foot:'legs',head:'head',neck:'head'}[kind]??'body'
-   const missing=(kind==='Hand'?[group,'fingers']:[group]).some(name=>!state.pose.parts.includes(name))
+   const group={Arm:'Arm',Shoulder:'Arm',Elbow:'Arm',Hand:'Arm',Leg:'Leg',Knee:'Leg',Foot:'Leg',head:'head',neck:'head'}[kind]??'body'
+   const sides=isBoth()?['left','right']:[sideOf(selected)]
+   const groups=(kind==='Hand'?[group,'Fingers']:[group]).flatMap(name=>/^[A-Z]/.test(name)?sides.map(side=>side+name):name)
+   const missing=groups.some(name=>!state.pose.parts.includes(name))
    const message=!live()?''
      :state.pose.avatar&&missing?t('このアバターでは、この部位の一部または全部を動かせません。範囲は VRCQ for Unity の Runtime Pose で選べます。','This avatar does not let VRCQ move all of this part. Choose the parts under Runtime Pose in VRCQ for Unity.')
      :kind==='Hand'&&state.pose.trackers&&!state.pose.avatar?t('指を動かすには、VRCQ for Unity で Runtime Pose をオンにして、アバターをアップロードし直してください。','To move the fingers, turn on Runtime Pose in VRCQ for Unity and upload the avatar again.')
+     :state.pose.avatar&&groups.some(name=>state.pose.hidden.includes(name))?t('この部位の一部または全部は、他の人には見えません。範囲は VRCQ for Unity の Runtime Pose で選べます。','Others do not see all of this part move. Choose the parts under Runtime Pose in VRCQ for Unity.')
      :kind==='Hand'&&state.pose.avatar&&!state.pose.joints?t('他の人には、指は1本ずつまとめた曲げで見えます。','Others see one bend for each finger.')
      :selected!=='head'||state.pose.mode==='avatar'?''
      :!state.pose.avatar?t('頭と視点を別々に動かすには、VRCQ for Unity で Runtime Pose を有効にしてアバターを再ビルドしてください。','To move the head independently of your view, enable Runtime Pose in VRCQ for Unity and rebuild the avatar.')
@@ -859,6 +863,22 @@ namespace PoseEditor {
    paintOutput()
    restyle()
    resume()
+   takeOver().catch(fail)
+ }
+ /** Leaves the pose and its connection to the window that shows this page next. */
+ export async function handOver(){
+   if(!view)return
+   pause()
+   await rpc('poseDraft',{value:{...snapshotPose(),sync}})
+   sync=false
+   sentTo=0
+   current=''
+ }
+ async function takeOver(){
+   const draft=await rpc('poseDraft') as Draft&{sync:boolean}|null
+   if(!draft||!lastRoot)return
+   sync=draft.sync
+   restore(draft)
  }
 
  export function closeScene(){
@@ -1225,7 +1245,7 @@ namespace PoseEditor {
  function paintTrack(){
    if(!lastRoot)return
    byAction('remove').disabled=!keys.some(k=>k.at_ms===time)
-   byAction('key').disabled=keys.length>=60&&byAction('remove').disabled
+   byAction('key').disabled=keys.length>=500&&byAction('remove').disabled
    byAction('play').disabled=keys.length<2
    input('poseTime').max=String(duration)
    input('poseDuration').min=String(Math.max(.1,(keys.at(-1)?.at_ms??0)/1000))
@@ -1487,6 +1507,7 @@ namespace PoseEditor {
  }
  function timeline(){
    input('poseName').oninput=()=>{clipTitle=input('poseName').value}
+   select('poseFormat').onchange=()=>{clipFormat=select('poseFormat').value}
    input('poseTime').oninput=()=>{pause();seek(+input('poseTime').value);paintTrack()}
    input('poseDuration').onchange=()=>{
      const inputLength=input('poseDuration')
@@ -1575,6 +1596,12 @@ namespace PoseEditor {
    creating=on
    $('#poseTrack').hidden=!on
  }
+ const base64=(file:File)=>new Promise<string>((done,fail)=>{
+   const reader=new FileReader()
+   reader.onload=()=>done(String(reader.result).split(',')[1]??'')
+   reader.onerror=()=>fail(reader.error)
+   reader.readAsDataURL(file)
+ })
  function files(){
    const field=input('poseFile')
    field.onchange=async()=>{
@@ -1582,10 +1609,10 @@ namespace PoseEditor {
      field.value=''
      if(!file)return
      try{
-       if(file.size>262144)throw new Error(t('ポーズファイルが大きすぎます。','Pose file is too large.'))
-       const clip=await rpc('poseImport',{clip:JSON.parse(await file.text())}) as {frame:PoseFrame;keys:Key[];duration_ms:number}
+       if(file.size>32*1024*1024)throw new Error(t('ポーズファイルが大きすぎます。','Pose file is too large.'))
+       const clip=await rpc('poseImport',{name:file.name,data:await base64(file)}) as Clip
        // The file joins the list and opens here. Only a click or Sync sends it.
-       const name=file.name.replace(/(\.pose)?\.json$/i,'')
+       const name=file.name.replace(/\.(pose\.json|json|vrma|fbx|bvh|anim|glb)$/i,'')
        await rpc('poseExport',{clip:{version:1,frame:clip.frame,keys:clip.keys,duration_ms:clip.duration_ms},name})
        await refreshSaved()
        if(!lastRoot)return
@@ -1660,7 +1687,7 @@ namespace PoseEditor {
        create(true)
        return input('poseName').focus()
      case 'save':{
-       const path=await rpc('poseExport',{clip:{version:1,frame:view.frame,keys,duration_ms:duration},name:clipTitle}) as string
+       const path=await rpc('poseExport',{clip:{version:1,frame:view.frame,keys,duration_ms:duration},name:clipTitle,format:clipFormat}) as string
        await refreshSaved()
        if(lastRoot)create(false)
        return toast(path)

@@ -5,7 +5,7 @@ Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new()
 $work = Join-Path ([IO.Path]::GetTempPath()) ('VRCQ install test ' + [guid]::NewGuid().ToString('N'))
-$exe = Join-Path $work 'VRCQ-Setup.exe'
+$exe = Join-Path $work 'VRCQ-Installer.exe'
 $setup = $null
 $process = $null
 try {
@@ -26,8 +26,11 @@ try {
         Start-Sleep -Milliseconds 250
         if ($setup.HasExited) { throw "Setup exited early $($setup.ExitCode)" }
         if (!$process) {
-            # Setup opens its embedded window as a child process.
+            # Existing download links to the full package go through Picker.exe.
             $child = Get-CimInstance Win32_Process -Filter "ParentProcessId=$($setup.Id)" | Select-Object -First 1
+            if ($child -and $child.Name -eq 'Picker.exe') {
+                $child = Get-CimInstance Win32_Process -Filter "ParentProcessId=$($child.ProcessId)" | Select-Object -First 1
+            }
             if (!$child) { continue }
             $process = [Diagnostics.Process]::GetProcessById($child.ProcessId)
         }
@@ -72,7 +75,11 @@ try {
     }
     # Process.CloseMainWindow can pick the event loop's invisible helper window.
     $window.GetCurrentPattern([Windows.Automation.WindowPattern]::Pattern).Close()
-    if (!$process.WaitForExit(5000) -or !$setup.WaitForExit(5000)) { throw 'The window did not close' }
+    if (!$process.WaitForExit(5000)) { throw 'The version selector did not close' }
+    if (!$setup.WaitForExit(5000)) {
+        $setup.Refresh()
+        throw "The installer did not exit after closing its window ($($setup.MainWindowTitle))"
+    }
     Write-Output "PASS installer $($version.ProductVersion)"
 } finally {
     if ($process -and !$process.HasExited) {

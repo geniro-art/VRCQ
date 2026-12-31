@@ -24,17 +24,23 @@ pub(crate) const VIEW: &str = "VRCQ/Pose/View";
 
 // Same slots as the optional Unity editor helper. Leave eye look and
 // visemes to VRChat. Slots 95+ drive RootT and RootQ.
-/// The parts an avatar was built to receive, and where their slots start and end. Toes come after the legs.
-pub(crate) const GROUPS: [(&str, &[(usize, usize)]); 6] = [
+/// The parts an avatar was built to receive, and where their slots start and end. Toes come after their leg.
+pub(crate) const GROUPS: [(&str, &[(usize, usize)]); 10] = [
     ("body", &[(0, 9), (95, 105)]),
     ("head", &[(9, 15)]),
-    ("legs", &[(21, 28), (29, 36)]),
-    ("toes", &[(28, 29), (36, 37)]),
-    ("arms", &[(37, 55)]),
-    ("fingers", &[(55, 95)]),
+    ("leftLeg", &[(21, 28)]),
+    ("leftToes", &[(28, 29)]),
+    ("rightLeg", &[(29, 36)]),
+    ("rightToes", &[(36, 37)]),
+    ("leftArm", &[(37, 46)]),
+    ("rightArm", &[(46, 55)]),
+    ("leftFingers", &[(55, 75)]),
+    ("rightFingers", &[(75, 95)]),
 ];
 /// A receiver built with Global has this if others see every finger joint too.
 pub(crate) const JOINTS: &str = "VRCQ/Pose/Joints";
+/// Comes before the name of each part that only the wearer sees, in a receiver built with Global.
+pub(crate) const HIDDEN: &str = "VRCQ/Pose/Hidden/";
 
 impl Rig {
     pub fn trackers(&self, frame: &Frame, count: usize, height: f32) -> Vec<(V, V)> {
@@ -150,6 +156,24 @@ fn swing_angles(swing: Q, a: V, b: V, twist: f32) -> V {
     V(angle(a), angle(b), twist)
 }
 
+/// The reverse of `decompose`.
+fn compose(V(a, b, twist): V, axes: [V; 3], rest: [f32; 2]) -> Q {
+    let half = |v: f32| (v * 0.5).to_radians().tan();
+    let swing = |x: V, y: V, a: f32, b: f32| {
+        let v = x * half(a) + y * half(b);
+        Q(v.0, v.1, v.2, 1.).normalized()
+    };
+    let neutral = swing(axes[0], axes[1], rest[0], rest[1]);
+    let back = neutral.inverse();
+    let [x, y, t] = axes.map(|v| back * v);
+    swing(x, y, a, b) * Q::axis(t, twist) * back
+}
+
+/// The reverse of `tip`, where the roll comes last.
+fn untip(V(a, b, roll): V, [x, y, t]: [V; 3]) -> Q {
+    Q::axis(t, roll) * compose(V(a, b, 0.), [x, y, t], [0., 0.])
+}
+
 // The Humanoid elbow and knee hinges can be tilted in the T-pose. Match
 // the projected length along the upper bone, then turn the bend plane
 // around it. Fade that turn near full extension where the plane is unstable.
@@ -192,6 +216,42 @@ fn tip(rotation: Q, [a, b, t]: [V; 3]) -> V {
     swing_angles(Q::axis(t, -roll) * rotation, a, b, roll)
 }
 
+/// The axes that the muscles of an arm turn about.
+struct ArmAxes {
+    up: V,
+    back: V,
+    t: V,
+    hinge: V,
+    wrist: V,
+}
+
+impl ArmAxes {
+    fn of(rig: &Rig, side: Side, axes: Option<&calibration::Arm>) -> Self {
+        if let Some(axes) = axes {
+            let t = axes.up.cross(axes.back).normalized();
+            return Self {
+                up: axes.up,
+                back: t.cross(axes.up),
+                t,
+                hinge: axes.hinge,
+                wrist: axes.roll,
+            };
+        }
+        let s = side.sign;
+        let [_, arm, elbow, hand, ..] = side.arm;
+        let t = (rig.0[&arm] - rig.0[&elbow]).normalized() * s;
+        let wrist = (rig.0[&hand] - rig.0[&elbow]).normalized() * -s;
+        let up = (V::Z - V::Y * 0.065).reject(t).normalized() * s;
+        Self {
+            up,
+            back: t.cross(up),
+            t,
+            hinge: (V::Y + V::Z * 0.193).reject(wrist).normalized() * s,
+            wrist,
+        }
+    }
+}
+
 fn arm_muscles(rig: &Rig, frame: &Frame, side: Side, axes: Option<&calibration::Arm>) -> [f32; 9] {
     let s = side.sign;
     let [clavicle, arm, elbow, hand, ..] = side.arm;
@@ -200,16 +260,13 @@ fn arm_muscles(rig: &Rig, frame: &Frame, side: Side, axes: Option<&calibration::
     let V(bend, twist, _) = frame[elbow];
     let V(curl, tilt, _) = frame[hand];
     let forearm = (rig.0[&hand] - rig.0[&elbow]).normalized();
-    let (up, back, t, hinge, wrist_axis) = if let Some(axes) = axes {
-        let t = axes.up.cross(axes.back).normalized();
-        (axes.up, t.cross(axes.up), t, axes.hinge, axes.roll)
-    } else {
-        let t = (rig.0[&arm] - rig.0[&elbow]).normalized() * s;
-        let wrist_axis = forearm * (-s);
-        let up = (V::Z - V::Y * 0.065).reject(t).normalized() * s;
-        let hinge = (V::Y + V::Z * 0.193).reject(wrist_axis).normalized() * s;
-        (up, t.cross(up), t, hinge, wrist_axis)
-    };
+    let ArmAxes {
+        up,
+        back,
+        t,
+        hinge,
+        wrist: wrist_axis,
+    } = ArmAxes::of(rig, side, axes);
     // The clavicle has only two swing axes. Carry the residual rotation
     // into the upper arm so the elbow follows the intended orientation.
     let direction = (rig.0[&clavicle] - rig.0[&arm]).normalized() * s;
@@ -277,10 +334,112 @@ fn leg_muscles(rig: &Rig, frame: &Frame, side: Side) -> [f32; 8] {
     ]
 }
 
+/// The rotation of every bone for the muscles of a body, with the hips at
+/// rest. The reverse of the body in `Rig::channels`, in whole muscles.
+pub(super) fn unwind(rig: &Rig, m: &[f32; 55]) -> BTreeMap<Part, Q> {
+    let at = |p: Part| rig.0[&p];
+    let mut turns = BTreeMap::new();
+    let mut parent = Q::ID;
+    // Unity's upper chest bends with the chest of the doll.
+    for (part, next, i) in [
+        (Spine, Chest, 0),
+        (Chest, Neck, 3),
+        (Chest, Neck, 6),
+        (Neck, Head, 9),
+        (Head, Head, 12),
+    ] {
+        let mut up = (at(next) - at(part)).normalized();
+        if up.1 < 0.2 {
+            up = V::Y;
+        }
+        let right = V::X.reject(up).normalized();
+        let axes = [right * -1., up.cross(right), up];
+        parent = parent * compose(V(m[i], m[i + 1], m[i + 2]) * 40., axes, [0., 0.]);
+        turns.insert(part, parent);
+    }
+    for (n, side) in SIDES.into_iter().enumerate() {
+        let s = side.sign;
+        let scale = |v: f32, below: f32, above: f32| v * if v < 0. { below } else { above };
+        let [clavicle, arm, elbow, hand, ..] = side.arm;
+        let m_arm = &m[37 + n * 9..46 + n * 9];
+        let ArmAxes {
+            up,
+            back,
+            t,
+            hinge,
+            wrist,
+        } = ArmAxes::of(rig, side, None);
+        let direction = (at(clavicle) - at(arm)).normalized() * s;
+        let vertical = V::Z.reject(direction).normalized() * s;
+        let shoulder = turns[&Chest]
+            * compose(
+                V(scale(m_arm[0], 15., 30.), m_arm[1] * 15., 0.),
+                [vertical, direction.cross(vertical), direction],
+                [0., 0.],
+            );
+        let upper = shoulder
+            * compose(
+                V(
+                    scale(m_arm[2], 60., 100.),
+                    m_arm[3] * 100.,
+                    (m_arm[4] + 0.065) * 90.,
+                ),
+                [up, back, t],
+                [38.6, 31.2],
+            );
+        let lower = upper * Q::axis(hinge, (m_arm[5] - 1.) * 80.);
+        let up = V::Z.reject(wrist).normalized() * s;
+        let wrist = untip(
+            V(m_arm[7] * 80., m_arm[8] * 40., (m_arm[6] - 0.122) * 90.),
+            [up, wrist.cross(up), wrist],
+        );
+        turns.extend([
+            (clavicle, shoulder),
+            (arm, upper),
+            (elbow, lower),
+            (hand, lower * wrist),
+        ]);
+
+        let [leg, knee, foot] = side.leg;
+        let m_leg = &m[21 + n * 8..29 + n * 8];
+        let t = (at(leg) - at(knee)).normalized() * s;
+        let ankle = (at(foot) - at(knee)).normalized() * -s;
+        let hinge = V::X.reject(ankle).normalized() * -1.;
+        let axis = V::X.reject(t).normalized();
+        let upper = compose(
+            V(scale(m_leg[0], 90., 50.), m_leg[1] * 60., m_leg[2] * 60.),
+            [axis, axis.cross(t), t],
+            [30., 0.],
+        );
+        let lower = upper * Q::axis(hinge, (m_leg[3] - 1.) * 80.);
+        let sole = lower
+            * untip(
+                V(m_leg[5] * 50., m_leg[6] * 30., m_leg[4] * 90.),
+                [V::X, V::Z * s, ankle],
+            );
+        turns.extend([
+            (leg, upper),
+            (knee, lower),
+            (foot, sole),
+            (side.toes, sole * Q::axis(V::X, m_leg[7] * 50.)),
+        ]);
+    }
+    turns
+}
+
 impl Rig {
+    /// Unity's unit of length for a body: the height of its center of mass.
+    pub(super) fn human_scale(&self) -> f32 {
+        let raised = self.0.iter().map(|(part, p)| {
+            let p = *p + V::Y;
+            (*part, Bone { p, q: Q::ID })
+        });
+        self.root_motion(&raised.collect()).1.recip()
+    }
+
     // Humanoid's body frame follows both hip and shoulder pivots. A chest
     // turn changes that frame even when the pelvis should stay still.
-    fn root_rotation(&self, bones: &Bones) -> Q {
+    pub(super) fn root_rotation(&self, bones: &Bones) -> Q {
         let orientation = |[a, b, c, d]: [V; 4]| {
             let up = (a + b - c - d).normalized();
             let right = (a - b + c - d).reject(up).normalized();
@@ -310,7 +469,7 @@ impl Rig {
     // RootT tracks the center of mass in units of humanScale. In particular,
     // raising the legs for a seated pose must not drive the pelvis backwards.
     // Approximate the Humanoid mass distribution with the pivots we have.
-    fn root_motion(&self, bones: &Bones) -> V {
+    pub(super) fn root_motion(&self, bones: &Bones) -> V {
         let mut delta = V::ZERO;
         if let Some(avatar) = &self.1 {
             for (&part, &mass) in &avatar.mass {

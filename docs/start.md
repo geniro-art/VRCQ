@@ -1,8 +1,4 @@
-New to VRCQ? Read these pages in order. In about ten minutes you will be moving your avatar from VRCQ.
-
-1. [Install and update](install.md): put VRCQ on your PC.
-2. [Connect to VRChat](connect.md): turn on OSC in VRChat.
-3. [Avatar](avatar.md): try a jump or a chat message.
+Try the [browser demo](https://vrcq.dev/#demo) to see how expressions, poses and photos work. To control your own avatar, [install the Windows app](install.md) and [turn on OSC](connect.md) in VRChat.
 
 ## What you need
 
@@ -14,11 +10,16 @@ New to VRCQ? Read these pages in order. In about ten minutes you will be moving 
 
 You do not need .NET, WSL, PowerShell or Unity.
 
-## Optional extras
+## Which features need setup?
 
-| Add | To get |
+| I want to… | What I need |
 | --- | --- |
-| An avatar or product that supports VRCQ | Buttons and keys under [Gimmicks](gimmicks.md) |
-| An avatar built with [VRCQ for Unity](unity.md) | The [Expression Menu](expressions.md) page |
-| A [linked](account.md) VRChat account | Wardrobe, Friends, Worlds and Hot reload |
-| VRC+ | [Camera Dolly](shots.md) shots |
+| Send a draft, use the mic or adjust height | [Connect over OSC](connect.md). No account link or Unity setup |
+| Pose the 3D figure | Open [Pose](avatar.md) even when VRChat is closed |
+| Apply a pose to my avatar | An avatar with **Runtime Pose**, or OSC trackers in VR for partial tracking |
+| See the live [camera](camera.md) preview | Open the camera in VRChat and turn on Spout |
+| Use the [Expression Menu](expressions.md) | An avatar built with [VRCQ for Unity](unity.md) |
+| Adjust individual ShapeKeys or objects | Select them under **Runtime ShapeKey** or **Runtime Object** in a compatible Unity package and rebuild |
+| Use [Gimmicks](gimmicks.md) with keys | A supported avatar or product and [key bindings](keys.md) switched on |
+| Use Wardrobe, User, Friends, Worlds or Hot reload | [Link a VRChat account](account.md). Changing avatars also needs OSC |
+| Move the camera with [Camera Dolly](shots.md) | VRC+ |

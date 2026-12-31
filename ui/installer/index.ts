@@ -127,9 +127,8 @@
     if (stage === 'prepare') return t('インストールの準備をしています。','Preparing the installation.')
     if (stage === 'download') return t('GitHub から選んだバージョンを取得しています。','Fetching the selected release from GitHub.')
     if (older()) return t('古い版に戻します。先に設定をバックアップしてください。','This replaces a newer version. Back up your settings first.')
-    if (!catalog?.versions.length && !catalog?.online) return t('接続を確認してバージョン欄をもう一度開いてください。','Check your connection and reopen the version menu.')
-    if (!catalog?.versions.length) return t('インストールできる正式版がありません。','No stable releases are available.')
-    if (!catalog.online) return t('オフラインです。このファイルに含まれる版をインストールできます。','You are offline. The version in this file is available.')
+    if (!catalog?.online) return t('接続を確認してバージョン欄をもう一度開いてください。','Check your connection and reopen the version menu.')
+    if (!catalog.versions.length) return t('インストールできる正式版がありません。','No stable releases are available.')
     if (!target) return t('バージョンを選び直してください。','Please select a version again.')
     return ''
   }
